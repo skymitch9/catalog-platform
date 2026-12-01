@@ -69,6 +69,21 @@ export async function probeHealth() {
       if (t.hasVersion) {
         check(t.area, 'H6', 'GET', url, 'version present (APP_VERSION bound)', typeof body.version === 'string', `version=${JSON.stringify(body.version)}`);
       }
+      // The audiobook sweep runs every 4 h inside both libraries and refuses in
+      // silence: /api/health itself stays 200. Two missed ticks, or a last attempt
+      // that failed, must turn this row red.
+      if (t.service === 'library-catalog') {
+        const tick = body.detail.audiobookSweep?.fullTick;
+        check(
+          t.area,
+          'H7',
+          'GET',
+          url,
+          'audiobook sweep: a full tick succeeded in the last 9 h and the last attempt did not fail',
+          typeof tick?.hoursSinceSuccess === 'number' && tick.hoursSinceSuccess <= 9 && tick.lastAttemptFailed === false,
+          JSON.stringify(tick)?.slice(0, 300) ?? 'no fullTick in the answer',
+        );
+      }
     }
   }
 }
