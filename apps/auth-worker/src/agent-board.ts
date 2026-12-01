@@ -631,14 +631,23 @@ agentBoardRoutes.post('/estate/ops/agent-board', async (c: Context<AppBindings>)
   // ⚠️ READ BEFORE WRITE, so the stamps can be per-SECTION. The previous board
   // is what tells us which sections this push actually moved; without it every
   // push would restamp everything, which is the bug (contract §9). A read that
-  // FAILS is not fatal — treat it as "no previous board", which stamps every
-  // section now. That errs toward saying fresh for one push only, and the
-  // alternative (refusing the write) would lose the push entirely.
+  // FAILS refuses the push: without the stored board nothing can be carried, and
+  // one hiccup would delete every project card and home section the body lacks.
+  // Every pusher comes again. (A missing TABLE is left to the write below, whose
+  // answer names the migration.)
   let previous: AgentBoardRow | null = null;
   try {
     previous = await readRow(c.env.DB);
-  } catch {
-    previous = null;
+  } catch (err) {
+    if (!/no such table/i.test((err as Error).message || '')) {
+      return c.json(
+        {
+          error: 'agent_board_read_failed',
+          detail: 'The estate database could not read the stored board, so it was not replaced. Nothing was stored; push again.',
+        },
+        503,
+      );
+    }
   }
   let previousBoard: unknown = null;
   try {

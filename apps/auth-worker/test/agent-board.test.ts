@@ -682,6 +682,45 @@ test('home sections: an unreadable stored board carries nothing and does not los
   assert.deepEqual(answer.home_sections_carried, []);
 });
 
+test('a stored board that cannot be READ refuses the push, and nothing is overwritten', async () => {
+  for (const sections of ['', 'project_x', 'storage']) {
+    const db = seededD1({ ...container(), project_other: { card: 1 } });
+    const before = JSON.stringify(db.row);
+    const broken = {
+      ...db,
+      prepare(sql: string) {
+        if (/^SELECT/i.test(sql)) throw new Error('D1_ERROR: internal error');
+        return db.prepare(sql);
+      },
+    };
+    const res = await agentBoardRoutes.request(
+      '/estate/ops/agent-board',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${SECRET}`, ...(sections ? { 'X-Estate-Sections': sections } : {}) },
+        body: JSON.stringify({ processing: { from: 'container' } }),
+      },
+      { DB: broken, ESTATE_CONDUCTOR_TOKEN: SECRET } as never,
+    );
+    assert.equal(res.status, 503);
+    const body = (await res.json()) as { error: string; detail: string };
+    assert.equal(body.error, 'agent_board_read_failed');
+    assert.match(body.detail, /Nothing was stored/);
+    assert.equal(JSON.stringify(db.row), before);
+  }
+});
+
+test('a missing table keeps its own answer, which names the migration', async () => {
+  const gone = { prepare() { throw new Error('D1_ERROR: no such table: agent_board'); } };
+  const res = await agentBoardRoutes.request(
+    '/estate/ops/agent-board',
+    { method: 'POST', headers: { Authorization: `Bearer ${SECRET}` }, body: JSON.stringify({ processing: {} }) },
+    { DB: gone, ESTATE_CONDUCTOR_TOKEN: SECRET } as never,
+  );
+  assert.equal(res.status, 503);
+  assert.equal(((await res.json()) as { error: string }).error, 'agent_board_table_missing');
+});
+
 test('home sections: a carried section counts toward the size cap, and the refusal stores nothing', async () => {
   const db = seededD1({ logs: 'x'.repeat(AGENT_BOARD_MAX_BYTES - 1000) });
   const before = db.row!.board;
