@@ -1406,6 +1406,14 @@ there is no "look it up".** A rebuild re-mints all of them.
 > | `library_catalog/apps/worker/.dev.vars` | **13** (8 credentials + 5 local dev config) |
 > | **Total** | **16**, verified by `op item list --vault Estate` — titles only |
 >
+> **Added 2026-12-01** (owner's hand, each item read back equal to its file; values
+> not read by any session): nine documents in `Estate`, the files of both repos'
+> `docs/access/keys/` (seven) and the `.dev.vars` of `discord-worker` and
+> `index-worker` (the latter two had no second copy before). The three
+> `ESTATE_CONDUCTOR_TOKEN`, `ESTATE_EVENTS_TOKEN` and `CLAUDE_USAGE_TOKEN` items of
+> 2026-08-26 stay the masters; the new documents are copies of the files in use and
+> were NOT compared with them. Copies also remain in `Private`.
+>
 > ⚠️ **The vault does NOT change any 🔴 NONE below.** A vault holds what somebody
 > could read; every 🔴 NONE row is a secret nothing on this machine can read, so
 > there was nothing to put in it. Those rows still need a **mint-and-set-both-sides**
