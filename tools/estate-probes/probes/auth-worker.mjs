@@ -605,4 +605,43 @@ export async function probeAuthWorker() {
     const acao = header(membersApex, 'access-control-allow-origin');
     check(AREA, 'A49', 'OPTIONS', membersUrl, `no access-control-allow-origin, even for ${APEX_ORIGIN} (server-to-server; it carries email)`, acao === null, `ACAO=${acao}`);
   }
+
+  // --- GET /api/machine/drive-directory — EVERY MEMBER'S ADDRESS (2026-12-01) --
+  //
+  // The pipeline's Drive check reads it with its own machine key. The probes pin
+  // it SHUT, and its CORS ABSENT. 503 `drive_directory_key_unminted` is as good as
+  // 401: it is the answer while no key exists (before the first, after a revoke).
+  const directoryUrl = `${AUTH_ORIGIN}/api/machine/drive-directory`;
+  for (const [id, label, init] of [
+    ['A50', 'no bearer', {}],
+    ['A51', 'a garbage bearer', { headers: { Authorization: GARBAGE_BEARER } }],
+  ]) {
+    const r = await get(directoryUrl, init);
+    const body = JSON.stringify(r.json ?? r.text ?? '');
+    check(
+      AREA,
+      id,
+      'GET',
+      directoryUrl,
+      `${label} → 401, or 503 while no key exists; worded, and not one address`,
+      r.ok &&
+        (r.status === 401 || (r.status === 503 && r.json?.error === 'drive_directory_key_unminted')) &&
+        typeof r.json?.detail === 'string' &&
+        r.json?.users === undefined &&
+        !body.includes('@'),
+      r.ok ? `status=${r.status} error=${r.json?.error}` : `request failed: ${r.error}`,
+    );
+  }
+  const directoryApex = await options(directoryUrl, {
+    headers: { Origin: APEX_ORIGIN, 'Access-Control-Request-Method': 'GET' },
+  });
+  check(
+    AREA,
+    'A52',
+    'OPTIONS',
+    directoryUrl,
+    `no access-control-allow-origin, even for ${APEX_ORIGIN} (machine only; it carries email)`,
+    directoryApex.ok && header(directoryApex, 'access-control-allow-origin') === null,
+    directoryApex.ok ? `ACAO=${header(directoryApex, 'access-control-allow-origin')}` : `request failed: ${directoryApex.error}`,
+  );
 }

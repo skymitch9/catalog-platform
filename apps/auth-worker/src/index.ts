@@ -32,6 +32,7 @@ import { shelfTokenRoutes } from './shelf-token.js';
 import { machineKeyRoutes } from './machine-keys.js';
 import { estateDocsRoutes } from './estate-docs.js';
 import { factsRoutes } from './facts.js';
+import { driveDirectoryRoutes } from './drive-directory.js';
 import { backupsRoutes } from './backups.js';
 import { R2_PRUNE_CRON, r2PruneRoutes, scheduledR2Prune } from './r2-prune.js';
 import { ESTATE_PROBES_CRON, runScheduledProbes } from './estate-probes.js';
@@ -308,6 +309,9 @@ app.route('/api', shelfParityRoutes);
 // Claude budget meter — a session POSTs with a bearer, devops reads in a browser.
 app.route('/api', claudeUsageRoutes);
 app.route('/api', factsRoutes);
+// Members' addresses and statuses for the pipeline's Drive check. A machine
+// door: no browser calls it, so it deliberately has no CORS mount.
+app.route('/api', driveDirectoryRoutes);
 app.route('/api', backupsRoutes);
 // Backup RETENTION's on-demand door (2026-09-05) — the same bucket as the line
 // above, the same requireDevops() gate, and the only DESTRUCTIVE surface in

@@ -219,6 +219,28 @@ Then post one reading and reload this page — Last used should show a moment ag
     rotateHow: 'Generate above → update the conductor’s environment on the owner’s machine within the 24 h grace window.',
   },
   {
+    id: 'drive-directory-read',
+    label: 'Drive directory reader — the audiobook pipeline',
+    tag: "READS every member's address and status FROM us",
+    body: "Lets the audiobook pipeline's Drive check (STEP 8, drive_role_parity.py) read who is approved, pending or revoked, without a Cloudflare login on the machine that runs it. One address, GET /api/machine/drive-directory. It writes nothing.",
+    blast: "⚠️ A leaked one shows EVERY member's e-mail address and status (approved, pending or revoked) to whoever holds it, and keeps showing the current list until it is revoked. It shows no names and no roles. It can change nothing and is accepted on no other route.",
+    livesAt: "the audiobook pipeline's environment (ESTATE_DIRECTORY_KEY), on the machine that runs STEP 8",
+    mode: 'self-service',
+    prefix: 'drivedir_',
+    kvKey: 'drive:directory:token',
+    installHow: `In the environment of the machine that runs the audiobook pipeline, set both:
+  ESTATE_DIRECTORY_URL=https://auth.heygabi.ai/api/machine/drive-directory
+  ESTATE_DIRECTORY_KEY=<the value>
+⚠️ The line shown when it is generated starts TOKEN=; install only the part after it.
+Then check it landed, without printing it:
+  python scripts/drive_role_parity.py
+"UNREADABLE" beside Estate directory means it did not, and says why.
+⚠️ Last used stays "never" for this key on purpose: recording a use would write
+the key record back, which could undo a revoke made in the same minute.`,
+    origin: 'Minted on this page — 32 bytes of CSPRNG as base64url, stored only as a SHA-256 hash. It has no hand-minted predecessor.',
+    rotateHow: 'Generate above, then set ESTATE_DIRECTORY_KEY where the pipeline runs within the 24 h grace window. Nothing else holds it. If it may have leaked, tick "Kill the old key immediately": a grace window is a day of continued reading.',
+  },
+  {
     id: 'app-tokens',
     label: 'Sister service keys (×5)',
     tag: 'library · games · index · audiobook · discord-docs',

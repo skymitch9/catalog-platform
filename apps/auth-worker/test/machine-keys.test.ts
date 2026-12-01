@@ -199,7 +199,16 @@ test('the self-service keys are exactly the ones this Worker verifies', () => {
   const ss = KEY_REGISTRY.filter((k) => k.mode === 'self-service').map((k) => k.id).sort();
   // `shelf-config` joined 2026-08-22 with the connection form: the pipeline PC
   // reads host/path/user/port through it instead of them being relayed by hand.
-  assert.deepEqual(ss, ['claude-usage', 'conductor', 'shelf-config', 'shelf-parity', 'worker-events']);
+  // `drive-directory-read` joined 2026-12-01: the pipeline's Drive check reads
+  // members' addresses and statuses with it instead of a Cloudflare login.
+  assert.deepEqual(ss, [
+    'claude-usage',
+    'conductor',
+    'drive-directory-read',
+    'shelf-config',
+    'shelf-parity',
+    'worker-events',
+  ]);
 });
 
 test('⚠️ the Claude usage key has NO legacy env leg', () => {
