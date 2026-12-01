@@ -156,3 +156,4 @@
 2026-11-23T00:51:20.293Z	estate-auth	6868136	claude-session	139ca396-a08d-4f28-9b77-b35143d41d44	GET /api/estate/members (library-only roster)
 2026-12-01T19:23:00Z	heygabi-home	24a7b49	claude-session (GABI)	c5704a45	/privacy page (owner: "Yes deploy privacy page"); verify:home passed on the repeat at 12:22 Phoenix
 2026-12-01T20:35:56.032Z	estate-auth	5223a2e	claude-session (GABI)	d265f2bc-fb9d-4f25-866f-ca1167d35168	GET /api/machine/drive-directory (G1; owner: Yes: deploy G1 and G2 and make the limited keys); rollback: wrangler rollback 139ca396
+2026-12-01T23:08:35.673Z	estate-auth	0890dd3	claude-session (GABI)	f5886089-da9f-4355-97ec-ce882c0cf353	home sections guard, docs stores retired, revoke race, sweep probe (owner: push, merge and deploy the auth Worker release 0890dd3 and the keys page); rollback: wrangler rollback d265f2bc
