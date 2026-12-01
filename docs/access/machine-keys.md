@@ -9,8 +9,9 @@
 > private, so a name here is fine"* is one short step from *"so a value is
 > fine"*, which is exactly why the premise is corrected rather than quietly
 > dropped. **Treat every commit as published.**
-> Last verified: **2026-12-01** for the `drive-directory-read` rows only, against
-> the code and its tests (nothing deployed, no key minted); **2026-08-20** for the key table; **2026-09-05** for the
+> Last verified: **2026-12-01** for the `drive-directory-read` rows, Storage and the
+> last-used and revoke gotchas only, against the code and its tests (nothing
+> deployed, no key minted); **2026-08-20** for the key table; **2026-09-05** for the
 > public/private premise only — ⚠️ no key, mode or rotation claim below was
 > re-measured that day.
 
@@ -80,9 +81,15 @@ a rotation that is routine, documented, and overdue by default.
 Self-service keys are **SHA-256 hashes in KV**, never values:
 
 ```
-{ current:  { hash, fp, created_at, created_by, last_used_at },
-  previous: { hash, fp, grace_until } | null }
+{ current:  { hash, fp, created_at, created_by, last_used_at, use_count },
+  previous: { ...the same, grace_until } | null }
 ```
+
+Only a mint and a revoke write that record. A use is recorded in an entry of its
+own, `<record>:used:<first 16 of the hash>` = `{ last_used_at, use_count }`, so it
+can never undo a revoke (it could until 2026-12-01: the stamp wrote the whole
+record back). Records written before that keep their own two fields, which the
+page adds in; nothing is migrated. Entries are never deleted (one per key used).
 
 ⚠️ **There is no route that returns a key.** Not to the owner, not to a later
 session, not to a KV dump. A lost key is **replaced, never recovered** — that is
@@ -111,12 +118,22 @@ Otherwise removing a legacy env secret makes every wrong bearer get told to run
 `wrangler secret put` — confidently wrong directions at a credential that is
 deliberately gone. `checkRegistryAuth` is the single place this is handled.
 
-⚠️ **`drive-directory-read` shows "Last used: never" for ever, on purpose.**
-Recording a use (`stampUsed`) writes back the record read before the check, and a
-KV read can be about a minute old, so a call made just after a revoke can put the
-revoked key back. `src/drive-directory.ts` therefore never writes; its one log line
-per call is the record of use. To revoke EVERY value of a key on the page, revoke
-each listed row.
+⚠️ **Only `shelf-parity` and `claude-usage` record their uses.** The other four
+show "Last used: never" for ever, because their routes never call `stampUsed`
+(measured in the code 2026-12-01). For `drive-directory-read` that is on purpose;
+its one log line per call is the record of use. For `conductor` it means the
+"Last used should show a moment ago" in its install steps cannot come true, and
+for `conductor` and `worker-events` step 1 of *Retiring a legacy secret* below.
+
+⚠️ **A revoke is not instant everywhere.** KV is eventually consistent: another
+location may accept the key from its cached copy for 60 s or more. And a mint or
+a second revoke made from such a stale copy writes it back: a mint can return a
+just-revoked key to its 24 h grace window. After a revoke, wait two minutes
+before minting (or mint with *Kill the old key immediately*), then reload the
+page and check what it lists.
+
+⚠️ **Revoking the CURRENT key promotes a previous one that is still in its grace
+window, and it stops expiring.** After a leak use *Revoke all (leaked)*.
 
 ## Retiring a legacy secret
 

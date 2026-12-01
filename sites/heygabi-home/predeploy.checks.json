@@ -436,7 +436,10 @@
         "header is the collapse point, carrying its description AND its button. Losing it would either drop the",
         "four unrotatable credentials from the inventory or strand a button away from what it does.",
         "⚠️ window.confirm is pinned because NO ROTATION MAY BE ONE CLICK (owner rule). These buttons look alike",
-        "on purpose; the named confirmation is what stops a mis-click becoming a rotation."
+        "on purpose; the named confirmation is what stops a mis-click becoming a rotation.",
+        "⚠️ 'Revoke only this key' + 'STAYS VALID' + 'Revoke all (leaked)' (2026-12-01): revoking the current key",
+        "promotes a previous one still in its grace window and drops its expiry. The button, the question and the",
+        "way out are what stop somebody revoking one key after a leak and leaving the other alive."
       ],
       "path": "/status/api/api.js",
       "mustContain": [
@@ -448,7 +451,10 @@
         "last_used_at",
         "rotateHow",
         "window.confirm",
-        "createElement('details')"
+        "createElement('details')",
+        "Revoke only this key",
+        "STAYS VALID",
+        "Revoke all (leaked)"
       ]
     },
     {

@@ -101,6 +101,7 @@
   .akey-slot { font-size: var(--et-text-micro); color: var(--et-muted); font-family: var(--et-font-label, inherit); }
   .akey-meta li { border-top: 0; padding: .15rem 0; }
   .linkbtn.danger { color: var(--et-danger); }
+  .key-card > .key-actions { margin-top: var(--et-space-2); }
   /* Multi-line install steps: preserve the newlines the registry wrote. */
   .key-facts .v.pre {
     white-space: pre-wrap; font-family: var(--et-font-mono);
@@ -278,8 +279,8 @@
       <li><strong>Rotating is safe by default.</strong> The old key keeps working for
         <strong>24 hours</strong>, so a mistyped paste cannot take a machine down while you fix it.</li>
       <li><strong>Think it leaked?</strong> Tick <em>kill the old key immediately</em>, or use
-        <em>Revoke this key</em> on the exact key you want gone. Grace is the wrong
-        behaviour when the point is that the old value must stop working now.</li>
+        <em>Revoke all (leaked)</em> where two keys are live. Either way a killed key can
+        work for about a minute more.</li>
       <li>⚠️ <strong>A key still being used after you rotated means the rotation never finished.</strong>
         Each live key shows its own <em>Uses</em> and <em>Last used</em> &mdash; that is how you tell.</li>
       <li><strong>Nothing here can be looked up afterwards.</strong> Only a hash is stored, so a lost

@@ -130,7 +130,7 @@ function showOnce(host, data) {
 
   box.append(el('p', 'key-body', data.previous_valid_until
     ? `The previous key keeps working until ${when(data.previous_valid_until)}, so nothing breaks if this paste goes wrong.`
-    : 'Any previous key has been revoked immediately.'));
+    : 'Any previous key is revoked. It can work for about a minute more.'));
 
   host.append(box);
   val.focus();
@@ -153,7 +153,15 @@ function renderSelfService(card, key) {
     // CURRENT key -- every rotate mints a new one -- so a key created by mistake
     // could only ever be replaced, never removed. That is the gap this closes.
     for (const k of active) {
-      card.append(activeKeyRow(key, k, active.length));
+      card.append(activeKeyRow(key, k, active.find((o) => o !== k)));
+    }
+    // After a leak, revoking one key is a trap while a second one is live: the
+    // other keeps working, and the previous one even stops expiring.
+    if (active.length > 1) {
+      card.append(revokeControl(key, 'all', 'Revoke all (leaked)',
+        'Revoke EVERY ' + key.label + ' key ('
+        + active.map((k) => k.fingerprint + '\u2026').join(' and ') + ')?\n\n'
+        + 'Within about a minute they all stop working. ' + nothingLeft(key)));
     }
   }
 
@@ -181,7 +189,7 @@ function renderSelfService(card, key) {
     const killNow = rotating && revoke.checked;
     const prompt = killNow
       ? 'Kill the old ' + key.label + ' key immediately?\n\n'
-        + 'Whatever is using it stops working the moment you continue, until the new '
+        + 'Whatever is using it stops working, within about a minute, until the new '
         + 'key is installed at:\n  ' + key.livesAt + '\n\nUse this only if you think it leaked.'
       : rotating
         ? 'Rotate the ' + key.label + ' key?\n\n'
@@ -234,8 +242,16 @@ function renderSelfService(card, key) {
   });
 }
 
-/** One live key: what it is, how it has been used, and a way to kill just it. */
-function activeKeyRow(key, k, activeCount) {
+/** What is true once no minted key is left. */
+function nothingLeft(key) {
+  return key.legacy_present
+    ? 'No minted key will remain \u2014 only the original hand-installed secret still works.'
+    : 'NOTHING will be able to authenticate until you generate and install a new one.';
+}
+
+/** One live key: what it is, how it has been used, and a way to kill just it.
+ *  `other` is the second live key, when there is one. */
+function activeKeyRow(key, k, other) {
   const box = el('div', 'active-key');
 
   const line = el('div', 'active-line');
@@ -255,22 +271,25 @@ function activeKeyRow(key, k, activeCount) {
   meta.append(factRow('Uses', String(k.use_count)));
   box.append(meta);
 
-  const kill = el('button', 'linkbtn danger', 'Revoke this key');
+  const tail = other
+    ? 'The ' + other.slot + ' key (' + other.fingerprint + '\u2026) STAYS VALID'
+      + (other.slot === 'previous' ? ' and no longer expires' : '')
+      + '.\n\nIf a key leaked, cancel and use "Revoke all (leaked)".'
+    : nothingLeft(key);
+  box.append(revokeControl(key, k.slot, other ? 'Revoke only this key' : 'Revoke this key',
+    'Revoke ' + (other ? 'ONLY ' : '') + 'the ' + k.slot + ' ' + key.label + ' key ('
+    + k.fingerprint + '\u2026)?\n\nIt stops working within about a minute. ' + tail));
+  return box;
+}
+
+/** A revoke button for one slot, with the question it asks first. */
+function revokeControl(key, slot, label, question) {
+  const kill = el('button', 'linkbtn danger', label);
   kill.type = 'button';
   const kstatus = el('span', 'key-status');
 
   kill.addEventListener('click', async () => {
-    const others = activeCount - 1;
-    const tail = others > 0
-      ? others + ' other key on this credential stays valid.'
-      : key.legacy_present
-        ? 'No minted key will remain \u2014 only the original hand-installed secret still works.'
-        : 'NOTHING will be able to authenticate until you generate and install a new one.';
-    const ok = window.confirm(
-      'Revoke the ' + k.slot + ' ' + key.label + ' key (' + k.fingerprint + '\u2026)?\n\n'
-      + 'It stops working immediately. ' + tail,
-    );
-    if (!ok) return;
+    if (!window.confirm(question)) return;
 
     kill.disabled = true;
     kstatus.textContent = 'Revoking...';
@@ -280,7 +299,7 @@ function activeKeyRow(key, k, activeCount) {
     const r = await authedFetch(KEYS_URL + '/' + encodeURIComponent(key.id) + '/revoke', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ slot: k.slot }),
+      body: JSON.stringify({ slot }),
     });
     kill.disabled = false;
 
@@ -302,8 +321,7 @@ function activeKeyRow(key, k, activeCount) {
 
   const acts = el('div', 'key-actions');
   acts.append(kill, kstatus);
-  box.append(acts);
-  return box;
+  return acts;
 }
 
 /**
