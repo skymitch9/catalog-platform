@@ -460,3 +460,243 @@ test('⚠️ THE MERGE, end to end through the route: two projects push, both su
   stored = JSON.parse(db.row!.board);
   assert.deepEqual(Object.keys(stored).sort(), ['agents', 'processing', 'project_a', 'project_b']);
 });
+
+// ---------------------------------------------------------------------------
+// Home sections (2026-12-01): processing / storage / logs — contract §9.
+//
+// They are written by a container on a server, while project cards are still
+// pushed from the PC with a draft that holds an OLD copy of the three. All of
+// these go through the route: a rule nobody calls is not a rule.
+// ---------------------------------------------------------------------------
+
+const HOME = ['processing', 'storage', 'logs'] as const;
+const OLD_STAMP = '2026-12-01T00:00:00.000Z';
+
+type HomePushAnswer = {
+  section_pushed_at: Record<string, string>;
+  sections_moved: string[];
+  project_sections_carried: string[];
+  home_sections_carried: string[];
+};
+
+/** A row as the container left it: every section stored, every stamp old. */
+function seededD1(board: Record<string, unknown>, stamps?: Record<string, string> | null) {
+  const db = fakeD1();
+  const map = stamps === undefined ? Object.fromEntries(Object.keys(board).map((k) => [k, OLD_STAMP])) : stamps;
+  void db.prepare('INSERT').bind(1, JSON.stringify(board), OLD_STAMP, 'container', map && JSON.stringify(map)).run();
+  return db;
+}
+
+/** `sections: null` sends NO X-Estate-Sections header at all. */
+async function homePush(db: ReturnType<typeof fakeD1>, board: unknown, sections: string | null) {
+  const res = await agentBoardRoutes.request(
+    '/estate/ops/agent-board',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${SECRET}`,
+        'Content-Type': 'application/json',
+        ...(sections === null ? {} : { 'X-Estate-Sections': sections }),
+      },
+      body: JSON.stringify(board),
+    },
+    { DB: db, ESTATE_CONDUCTOR_TOKEN: SECRET } as never,
+  );
+  assert.equal(res.status, 200, await res.clone().text());
+  const answer = (await res.json()) as HomePushAnswer;
+  return {
+    answer,
+    stored: JSON.parse(db.row!.board) as Record<string, unknown>,
+    stamps: JSON.parse(db.row!.section_pushed_at!) as Record<string, string>,
+  };
+}
+
+const container = (): Record<string, unknown> => ({
+  agents: ['a-old'],
+  processing: { from: 'container', n: 1 },
+  storage: { from: 'container', n: 2 },
+  logs: { from: 'container', n: 3 },
+});
+const pcDraft = (): Record<string, unknown> => ({
+  agents: ['a-new'],
+  processing: { from: 'pc-draft' },
+  storage: { from: 'pc-draft' },
+  logs: { from: 'pc-draft' },
+});
+
+for (const name of HOME) {
+  test(`⚠️ home sections: a project push cannot roll "${name}" back to the PC draft's old copy`, async () => {
+    const db = seededD1(container());
+    const { stored, stamps } = await homePush(db, { ...pcDraft(), project_x: { name: 'X' } }, 'project_x');
+    assert.deepEqual(stored[name], container()[name], 'the stored copy must win');
+    assert.equal(stamps[name], OLD_STAMP, 'and its stamp must not move');
+    assert.deepEqual(stored.project_x, { name: 'X' });
+    assert.deepEqual(stored.agents, ['a-new'], 'agents are not a home section: the body wins');
+    assert.notEqual(stamps.project_x, OLD_STAMP);
+  });
+
+  test(`home sections: a stored "${name}" stays when a declaring push's body lacks it`, async () => {
+    const db = seededD1(container());
+    const body: Record<string, unknown> = { ...pcDraft(), project_x: {} };
+    delete body[name];
+    const { stored, stamps } = await homePush(db, body, 'project_x');
+    assert.deepEqual(stored[name], container()[name]);
+    assert.equal(stamps[name], OLD_STAMP);
+  });
+
+  test(`home sections: "${name}" declared takes the body's copy, and only it moves`, async () => {
+    const db = seededD1(container());
+    const { answer, stored, stamps } = await homePush(db, pcDraft(), name);
+    assert.deepEqual(stored[name], { from: 'pc-draft' });
+    assert.notEqual(stamps[name], OLD_STAMP);
+    const others = HOME.filter((h) => h !== name);
+    for (const other of others) {
+      assert.deepEqual(stored[other], container()[other]);
+      assert.equal(stamps[other], OLD_STAMP);
+    }
+    assert.deepEqual(answer.home_sections_carried, [...others].sort());
+    assert.deepEqual(answer.project_sections_carried, []);
+    assert.ok(!answer.sections_moved.some((s) => (others as readonly string[]).includes(s)));
+  });
+
+  test(`home sections: "${name}" declared but absent from the body is REMOVED, stamp and all`, async () => {
+    const db = seededD1(container());
+    const body = pcDraft();
+    delete body[name];
+    const { answer, stored, stamps } = await homePush(db, body, name);
+    assert.ok(!(name in stored));
+    assert.ok(!(name in stamps));
+    assert.ok(!answer.home_sections_carried.includes(name));
+  });
+
+  test(`home sections: "${name}" only in the body (nothing stored) is the body's copy`, async () => {
+    const before = container();
+    delete before[name];
+    const db = seededD1(before);
+    const { answer, stored, stamps } = await homePush(db, { ...pcDraft(), project_x: {} }, 'project_x');
+    assert.deepEqual(stored[name], { from: 'pc-draft' });
+    assert.notEqual(stamps[name], OLD_STAMP);
+    assert.ok(name in stamps, 'a section nobody had is new, so it is stamped');
+    assert.ok(!answer.home_sections_carried.includes(name), 'taken from the body is not carried');
+  });
+}
+
+test('home sections: a push that declares NOTHING behaves as before — the body wins, and an absent one goes', async () => {
+  // push-processing-board declares nothing on purpose.
+  for (const header of [null, '', ' , ,']) {
+    const db = seededD1(container());
+    const body: Record<string, unknown> = { ...pcDraft(), storage: container().storage };
+    delete body.logs;
+    const { answer, stored, stamps } = await homePush(db, body, header);
+    assert.deepEqual(stored.processing, { from: 'pc-draft' }, `header ${JSON.stringify(header)}`);
+    assert.notEqual(stamps.processing, OLD_STAMP);
+    assert.deepEqual(stored.storage, container().storage);
+    assert.equal(stamps.storage, OLD_STAMP, 'undeclared and unchanged keeps its stamp, as before');
+    assert.ok(!('logs' in stored), 'whole-board last-write-wins, as before');
+    assert.deepEqual(answer.home_sections_carried, []);
+  }
+});
+
+test('home sections: an undeclared push onto a row with no stamps still stamps now, as before', async () => {
+  const db = seededD1(container(), null);
+  const { stamps } = await homePush(db, container(), null);
+  for (const name of HOME) assert.ok(Number.isFinite(Date.parse(stamps[name]!)));
+});
+
+test('⚠️ home sections: a carried section with NO stored stamp stays without one — never "just now"', async () => {
+  const db = seededD1(container(), { agents: OLD_STAMP, storage: OLD_STAMP });
+  const { answer, stamps } = await homePush(db, { ...pcDraft(), project_x: {} }, 'project_x');
+  assert.ok(!('processing' in stamps), 'a carried section must not be stamped fresh');
+  assert.ok(!('logs' in stamps));
+  assert.equal(stamps.storage, OLD_STAMP);
+  assert.ok(!answer.sections_moved.includes('processing'));
+});
+
+test('home sections: project and home sections are carried side by side, under their own names', async () => {
+  const db = seededD1({ ...container(), project_a: { phase: 'stored' } });
+  const { answer, stored, stamps } = await homePush(
+    db,
+    { ...pcDraft(), project_a: { phase: 'STALE' }, project_b: { phase: 'new' } },
+    'project_b',
+  );
+  assert.deepEqual(answer.project_sections_carried, ['project_a']);
+  assert.deepEqual(answer.home_sections_carried, ['logs', 'processing', 'storage']);
+  assert.deepEqual(stored.project_a, { phase: 'stored' });
+  assert.equal(stamps.project_a, OLD_STAMP);
+  assert.deepEqual(stored.project_b, { phase: 'new' });
+});
+
+test('home sections: a project carried onto a row with no stamps is stamped now, exactly as before', async () => {
+  // The stamp rule for a carried HOME section must not leak into projects.
+  const db = seededD1({ ...container(), project_a: { phase: 'stored' } }, null);
+  const { stamps } = await homePush(db, { project_b: {} }, 'project_b');
+  assert.ok(Number.isFinite(Date.parse(stamps.project_a!)));
+});
+
+test('home sections: a conductor push that declares agents, events and usage carries all three', async () => {
+  const db = seededD1({ ...container(), events: ['e-old'], usage: { pct: 1 } });
+  const { stored } = await homePush(db, { agents: [], events: ['e-new'], usage: { pct: 2 } }, 'agents, events,usage');
+  assert.deepEqual(stored, {
+    agents: [],
+    events: ['e-new'],
+    usage: { pct: 2 },
+    processing: container().processing,
+    storage: container().storage,
+    logs: container().logs,
+  });
+});
+
+test('⚠️ home sections: agents, events and usage get NO protection — a declaring push that lacks them drops them', async () => {
+  // Pinned because it is the sharp edge: three names are protected and this is
+  // still not a partial update. A pusher without the conductor's draft deletes
+  // the conductor's sections (contract §9).
+  const db = seededD1({ ...container(), events: ['e'], usage: { pct: 1 } });
+  const { stored } = await homePush(db, { processing: { from: 'container', n: 9 } }, 'processing');
+  assert.deepEqual(stored, {
+    processing: { from: 'container', n: 9 },
+    storage: container().storage,
+    logs: container().logs,
+  });
+});
+
+test('home sections: the names are exact — processing2 and Logs are ordinary sections', async () => {
+  const db = seededD1({ processing2: 'old', Logs: 'old' });
+  const { answer, stored } = await homePush(db, { processing2: 'new', Logs: 'new', project_x: {} }, 'project_x');
+  assert.equal(stored.processing2, 'new');
+  assert.equal(stored.Logs, 'new');
+  assert.deepEqual(answer.home_sections_carried, []);
+});
+
+test('home sections: a stored null is a stored copy, and is carried like any other', async () => {
+  const db = seededD1({ ...container(), processing: null });
+  const { answer, stored } = await homePush(db, { ...pcDraft(), project_x: {} }, 'project_x');
+  assert.equal(stored.processing, null);
+  assert.ok(answer.home_sections_carried.includes('processing'));
+});
+
+test('home sections: an unreadable stored board carries nothing and does not lose the push', async () => {
+  const db = fakeD1();
+  void db.prepare('INSERT').bind(1, 'not json', OLD_STAMP, 'x', null).run();
+  const { answer, stored } = await homePush(db, { ...pcDraft(), project_x: {} }, 'project_x');
+  assert.deepEqual(stored.processing, { from: 'pc-draft' });
+  assert.deepEqual(answer.home_sections_carried, []);
+});
+
+test('home sections: a carried section counts toward the size cap, and the refusal stores nothing', async () => {
+  const db = seededD1({ logs: 'x'.repeat(AGENT_BOARD_MAX_BYTES - 1000) });
+  const before = db.row!.board;
+  const res = await agentBoardRoutes.request(
+    '/estate/ops/agent-board',
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SECRET}`, 'X-Estate-Sections': 'project_x' },
+      body: JSON.stringify({ project_x: 'y'.repeat(2000) }),
+    },
+    { DB: db, ESTATE_CONDUCTOR_TOKEN: SECRET } as never,
+  );
+  assert.equal(res.status, 400);
+  const body = (await res.json()) as { error: string; detail: string };
+  assert.equal(body.error, 'board_too_large');
+  assert.match(body.detail, /home section/);
+  assert.equal(db.row!.board, before);
+});

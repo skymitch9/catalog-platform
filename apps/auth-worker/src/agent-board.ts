@@ -267,6 +267,9 @@ function stableStringify(value: unknown): string {
  *
  * A section that DISAPPEARS from the board loses its stamp — there is nothing
  * left for it to be the age of.
+ *
+ * `homeCarried` (carryHomeSections) keep the stamp they had, or stay without
+ * one: a copy nobody wrote must never be stamped "now".
  */
 export function stampSections(
   previousBoard: unknown,
@@ -274,6 +277,7 @@ export function stampSections(
   previousStamps: SectionStamps,
   nowIso: string,
   declared: string[] = [],
+  homeCarried: readonly string[] = [],
 ): SectionStamps {
   const next = nextBoard && typeof nextBoard === 'object' && !Array.isArray(nextBoard)
     ? (nextBoard as Record<string, unknown>)
@@ -287,6 +291,10 @@ export function stampSections(
   for (const key of Object.keys(next)) {
     const changed = !(key in prev) || stableStringify(prev[key]) !== stableStringify(next[key]);
     const carried = previousStamps[key];
+    if (homeCarried.includes(key)) {
+      if (carried) stamps[key] = carried;
+      continue;
+    }
     stamps[key] = declaredSet.has(key) || changed || !carried ? nowIso : carried;
   }
   return stamps;
@@ -334,7 +342,7 @@ export function isProjectSection(key: string): boolean {
  *   every non-project key                       → the body, exactly as before this rule
  *
  * ⚠️ NON-PROJECT SECTIONS ARE UNTOUCHED BY THIS — whole-board last-write-wins,
- * as contract §9 has always said. This is the smallest change that lets many
+ * as contract §9 has always said (carryHomeSections() protects three of them). This is the smallest change that lets many
  * projects share one row; it is not a general partial-update mechanism.
  */
 export function carryProjectSections(
@@ -361,6 +369,44 @@ export function carryProjectSections(
     carried.push(key);
   }
   return { board: out, carried: carried.sort() };
+}
+
+/** The sections a container on a server writes. Contract §9. */
+export const HOME_SECTIONS: readonly string[] = ['processing', 'storage', 'logs'];
+
+/**
+ * The same protection for the home sections, on a push that DECLARES something.
+ *
+ * Project cards are pushed from a PC whose draft holds an old copy of these
+ * three; without this a project push would roll the pages back, and
+ * stampSections() would stamp the old copy fresh because it changed.
+ *
+ *   nothing declared at all         → the body, as ever (push-processing-board)
+ *   declared, in the body           → the body's copy
+ *   declared, absent from the body  → removed
+ *   undeclared, stored              → the STORED copy, whatever the body says
+ *   undeclared, only in the body    → the body's copy
+ *
+ * ⚠️ `agents`, `events` and `usage` are NOT protected: a push without them
+ * still deletes them.
+ */
+export function carryHomeSections(
+  previousBoard: unknown,
+  nextBoard: Record<string, unknown>,
+  declared: string[] = [],
+): { board: Record<string, unknown>; carried: string[] } {
+  const prev = previousBoard && typeof previousBoard === 'object' && !Array.isArray(previousBoard)
+    ? (previousBoard as Record<string, unknown>)
+    : {};
+  const board = { ...nextBoard };
+  const carried: string[] = [];
+  if (declared.length === 0) return { board, carried };
+  for (const key of HOME_SECTIONS) {
+    if (declared.includes(key) || !(key in prev)) continue;
+    board[key] = prev[key];
+    carried.push(key);
+  }
+  return { board, carried: carried.sort() };
 }
 
 /**
@@ -602,24 +648,26 @@ agentBoardRoutes.post('/estate/ops/agent-board', async (c: Context<AppBindings>)
   }
   const declared = parseDeclaredSections(c.req.header('X-Estate-Sections'));
   const merged = carryProjectSections(previousBoard, parsed.board as Record<string, unknown>, declared);
-  const storedText = JSON.stringify(merged.board);
+  const home = carryHomeSections(previousBoard, merged.board, declared);
+  const storedText = JSON.stringify(home.board);
   if (new TextEncoder().encode(storedText).length > AGENT_BOARD_MAX_BYTES) {
     return c.json(
       {
         error: 'board_too_large',
         detail:
-          `With every project section carried over, that board would be ${new TextEncoder().encode(storedText).length} bytes ` +
-          `and the limit is ${AGENT_BOARD_MAX_BYTES}. Trim a project's deliverables or the event feed and push again.`,
+          `With the project and home sections carried over, that board would be ${new TextEncoder().encode(storedText).length} bytes ` +
+          `and the limit is ${AGENT_BOARD_MAX_BYTES}. Trim a project's deliverables, the event feed or a home section and push again.`,
       },
       400,
     );
   }
   const sectionStamps = stampSections(
     previousBoard,
-    merged.board,
+    home.board,
     parseSectionStamps(previous?.section_pushed_at),
     pushedAt,
     declared,
+    home.carried,
   );
 
   try {
@@ -667,5 +715,6 @@ agentBoardRoutes.post('/estate/ops/agent-board', async (c: Context<AppBindings>)
     section_pushed_at: sectionStamps,
     sections_moved: Object.keys(sectionStamps).filter((k) => sectionStamps[k] === pushedAt),
     project_sections_carried: merged.carried,
+    home_sections_carried: home.carried,
   });
 });

@@ -1,7 +1,9 @@
 # Agent board — the pushed state blob   (Information Reference)
 
 > **Audience:** Claude sessions and whoever writes the next pusher.
-> **Status:** TRACKED. Last verified: **2026-09-27** for §11 only (per-project
+> **Status:** TRACKED. Last verified: **2026-12-01** for §9's home-section rule
+> only (read off `carryHomeSections()` and its tests; NOT against the live
+> Worker). **2026-09-27** for §11 only (per-project
 > sections) — read off `project-cards.js`, `push-project-board.mjs` and
 > `carryProjectSections()`, all exercised by tests and a headless render with a
 > stubbed board; ⚠️ NOT yet against the live Worker (auth-worker not deployed
@@ -342,8 +344,26 @@ four times an hour, and the page would render that correctly and honestly as
 | | |
 |---|---|
 | **Canonical board file** | `.local/agent-board.json` — **gitignored**, this repo is public |
-| **Rule** | every pusher READ-MODIFY-WRITES it and pushes it **whole** — ⚠️ except that `project_*` sections are protected by the Worker (§11) |
-| **Who owns what** | conductor → `agents`, `events`, `usage` · home pipeline → `processing` |
+| **Rule** | every pusher READ-MODIFY-WRITES it and pushes it **whole** — ⚠️ except that the Worker protects `project_*` sections (§11) and the three home sections (below) |
+| **Who owns what** | conductor → `agents`, `events`, `usage` · home pipeline → `processing`, `storage`, `logs` |
+
+**The home sections — `processing`, `storage`, `logs` (2026-12-01,
+`carryHomeSections()`).** A container on a server will write them while project
+cards still come from the PC, whose draft holds an OLD copy of the three. On a
+push that **declares at least one section** in `X-Estate-Sections`:
+
+| The home section is | Stored result |
+|---|---|
+| declared, in the body | the body's copy |
+| declared, **absent** from the body | removed |
+| **undeclared**, already stored | the **stored** copy, whatever the body says; its stamp does not move |
+| undeclared, only in the body | the body's copy |
+
+A push that declares **nothing** is whole-board last-write-wins for the three,
+as before: `push-processing-board.mjs` declares nothing on purpose. The POST's
+answer lists `home_sections_carried`. ⚠️ `agents`, `events` and `usage` are NOT
+protected: a pusher without the conductor's draft (the container included)
+deletes them whether or not it declares its section.
 
 ⚠️ **You cannot recover a section you did not write.** The read door is
 `requireDevops()`, so no script can fetch the live board back to merge against —
@@ -518,7 +538,7 @@ last saw. So the **Worker** now protects project sections
 | `project_x` declared, **absent** from the body | removed — the one way to retire a project |
 | `project_x` **undeclared**, already stored | the **stored** copy, whatever the body says |
 | `project_x` undeclared, only in the body | the body's copy (a draft healing a lost race) |
-| any non-project key | the body, exactly as §9 — whole-board last-write-wins, unchanged |
+| any non-project key | not this rule: §9 — whole-board last-write-wins, except the three home sections |
 
 Carried sections keep their stamps (content unchanged), so a processing push
 never makes a project look fresh. The POST's answer lists
