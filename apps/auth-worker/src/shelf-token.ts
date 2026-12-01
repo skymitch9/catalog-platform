@@ -51,10 +51,13 @@
  *
  * ── WHAT IS STORED ──────────────────────────────────────────────────────────
  *
- * One KV key, {@link TOKEN_KEY}, replaced whole:
+ * One KV key, {@link TOKEN_KEY}, replaced whole, and ONLY by mint and revoke:
  *
- *   { current:  { hash, fp, created_at, created_by, last_used_at },
- *     previous: { hash, fp, grace_until } | null }
+ *   { current:  { hash, fp, created_at, created_by, last_used_at, use_count },
+ *     previous: { ...the same, grace_until } | null }
+ *
+ * and one entry per key that has been used, {@link stampKey}, written only by
+ * {@link stampUsed}: { last_used_at, use_count }.
  *
  * ⚠️ GENERALISED 2026-08-20 by src/machine-keys.ts, which owns the estate-wide
  * registry. The primitives below take an optional prefix and KV key so every
@@ -75,7 +78,7 @@ import { requireDevops } from './middleware/auth.js';
 
 export const shelfTokenRoutes = new Hono<AppBindings>();
 
-/** The one key. Read-modify-write; at two parity reports a day, uncontended. */
+/** The record that decides which keys are accepted. */
 export const TOKEN_KEY = 'shelf:parity:token';
 
 /**
@@ -108,6 +111,8 @@ export type TokenSide = {
   fp: string;
   created_at: string;
   created_by: string;
+  /** Both hold what a version before 2026-12-01 recorded in here. Nothing adds to
+   *  them any more; {@link withStamps} adds what {@link stampUsed} recorded. */
   last_used_at: string | null;
   /** Successful authenticated reports. Older records predate it — read `?? 0`. */
   use_count?: number;
@@ -241,8 +246,35 @@ export async function readRecord(kv: KVNamespace, key: string = TOKEN_KEY): Prom
   }
 }
 
-/** Stamp last-used after a report lands. Best-effort: a failed stamp must
- *  never fail the report it is describing. */
+/** Where one key's last use is kept. ⚠️ NAMED BY THE KEY, NOT BY ITS SLOT: a key
+ *  changes slot on a rotation and on a promotion, and its history goes with it. */
+export function stampKey(key: string, side: TokenSide): string {
+  return `${key}:used:${side.hash.slice(0, 16)}`;
+}
+
+type Stamp = { last_used_at: string; use_count: number };
+
+/** An entry that is not exactly a stamp is no stamp. It is telemetry, so it is
+ *  never an error either. */
+function parseStamp(raw: string | null): Stamp | null {
+  try {
+    const { last_used_at, use_count } = JSON.parse(raw ?? 'null') as Stamp;
+    if (new Date(last_used_at).toISOString() !== last_used_at) return null;
+    return Number.isSafeInteger(use_count) && use_count >= 0 ? { last_used_at, use_count } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stamp last-used after a report lands. Best-effort: a failed stamp must
+ * never fail the report it is describing.
+ *
+ * ⚠️ IT NEVER WRITES `key` ITSELF. KV has no compare-and-swap, so writing back a
+ * record read earlier undoes any revoke or mint that landed in between. It did
+ * that until 2026-12-01: a revoked key could start working again. `rec` is used
+ * here for the entry's name only, and two uses at once may count as one.
+ */
 export async function stampUsed(
   kv: KVNamespace,
   rec: TokenRecord,
@@ -256,12 +288,44 @@ export async function stampUsed(
     // the grace window exists to make visible: a rotation nobody finished.
     const side = slot === 'previous' ? rec.previous : rec.current;
     if (!side) return;
-    side.last_used_at = when;
-    side.use_count = (side.use_count ?? 0) + 1;
-    await kv.put(key, JSON.stringify(rec));
+    const name = stampKey(key, side);
+    const was = parseStamp(await kv.get(name, 'text'));
+    const stamp: Stamp = { last_used_at: when, use_count: (was?.use_count ?? 0) + 1 };
+    await kv.put(name, JSON.stringify(stamp));
   } catch {
     /* the parity number is the payload; its telemetry is not worth a 500 */
   }
+}
+
+/**
+ * A copy of the record with each key's last use filled in. ⚠️ FOR SHOWING ONLY:
+ * never verify against it and never store it. A stamp that is missing, corrupt
+ * or unreadable leaves what the record itself says, which is how a record
+ * written before the stamps moved out still shows its history.
+ */
+export async function withStamps(
+  kv: KVNamespace,
+  rec: TokenRecord | null,
+  key: string = TOKEN_KEY,
+): Promise<TokenRecord | null> {
+  if (!rec) return null;
+  const stamped = async <T extends TokenSide>(side: T): Promise<T> => {
+    try {
+      const stamp = parseStamp(await kv.get(stampKey(key, side), 'text'));
+      if (!stamp) return side;
+      // ISO strings, so the later one is the greater one. Uses add up: the two
+      // places never count the same use.
+      const inside = side.last_used_at;
+      return {
+        ...side,
+        last_used_at: inside && inside > stamp.last_used_at ? inside : stamp.last_used_at,
+        use_count: (side.use_count ?? 0) + stamp.use_count,
+      };
+    } catch {
+      return side;
+    }
+  };
+  return { current: await stamped(rec.current), previous: rec.previous && (await stamped(rec.previous)) };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -283,7 +347,7 @@ shelfTokenRoutes.get('/estate/shelf/parity/token', requireDevops(), async (c) =>
     return c.json({ error: 'shelf_token_corrupt' }, 500);
   }
   return c.json({
-    token: publicView(rec, Date.now()),
+    token: publicView(await withStamps(kv, rec), Date.now()),
     legacy_secret_present: Boolean(c.env.SHELF_PARITY_TOKEN),
   });
 });
@@ -354,6 +418,6 @@ shelfTokenRoutes.post('/estate/shelf/parity/token', requireDevops(), async (c) =
     revoked_immediately: revokeNow,
     previous_valid_until: previous ? previous.grace_until : null,
     env_line: `SHELF_PARITY_TOKEN=${token}`,
-    token_view: publicView(rec, now),
+    token_view: publicView(await withStamps(kv, rec), now),
   });
 });

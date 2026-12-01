@@ -14,11 +14,8 @@
  * open the Drive folder, so a failed read, a row that is not two strings and an
  * empty table are all 503, never a short list.
  *
- * ⚠️ `stampUsed` IS DELIBERATELY NOT CALLED. It writes back the record that was
- * read before the check, and a KV read can be about a minute old, so a call made
- * just after a revoke could put the revoked key back. For the key that guards
- * every member's address, "Last used" on /status/api is not worth that. The
- * log line below is the record of use.
+ * ⚠️ `stampUsed` IS DELIBERATELY NOT CALLED: this address writes nothing, not
+ * even telemetry. The log line below is the record of use.
  */
 
 import { Hono } from 'hono';

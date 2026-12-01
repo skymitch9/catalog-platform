@@ -44,8 +44,12 @@
  *
  * One KV record per self-service key, at the id in {@link KEY_REGISTRY}:
  *
- *   { current: { hash, fp, created_at, created_by, last_used_at },
- *     previous: { hash, fp, grace_until } | null }
+ *   { current: { hash, fp, created_at, created_by, last_used_at, use_count },
+ *     previous: { ...the same, grace_until } | null }
+ *
+ * ⚠️ ONLY MINT AND REVOKE WRITE IT. What a use records lives in an entry of its
+ * own (shelf-token.ts, stampKey), so no use can undo a revoke.
+ * ⚠️ KV is eventually consistent: after a revoke, another place may accept the key from its copy for 60 s or more.
  *
  * The shelf key keeps its original `shelf:parity:token` key so the record
  * written before this refactor is still the record read after it. A registry
@@ -63,6 +67,7 @@ import {
   readRecord,
   sha256Hex,
   verifyToken,
+  withStamps,
   type TokenPrevious,
   type TokenRecord,
 } from './shelf-token.js';
@@ -237,8 +242,7 @@ Then check it landed, without printing it (this reports and changes nothing):
 "UNREADABLE" beside Estate directory means it did not, and says why. A row count
 proves it only on a machine WITHOUT a wrangler login: where there is one, names
 that never reached the script mean the old path, which prints a count too.
-⚠️ Last used stays "never" for this key on purpose: recording a use would write
-the key record back, which could undo a revoke made in the same minute.`,
+⚠️ Last used stays "never" for this key: its uses are not recorded here.`,
     origin: 'Minted on this page — 32 bytes of CSPRNG as base64url, stored only as a SHA-256 hash. It has no hand-minted predecessor.',
     rotateHow: 'Generate above, then set ESTATE_DIRECTORY_KEY where the pipeline runs within the 24 h grace window. Nothing else holds it. If it may have leaked, tick "Kill the old key immediately": a grace window is a day of continued reading.',
   },
@@ -393,7 +397,7 @@ machineKeyRoutes.get('/estate/keys', requireDevops(), async (c) => {
     let corrupt = false;
     if (def.mode === 'self-service' && kvKey) {
       try {
-        view = publicView(await readRecord(kv, kvKey), now);
+        view = publicView(await withStamps(kv, await readRecord(kv, kvKey), kvKey), now);
       } catch {
         corrupt = true;
       }
@@ -487,7 +491,7 @@ machineKeyRoutes.post('/estate/keys/:id', requireDevops(), async (c) => {
     revoked_immediately: revokeNow,
     previous_valid_until: previous ? previous.grace_until : null,
     env_line: `${def.legacyEnv ?? 'TOKEN'}=${token}`,
-    token_view: publicView(rec, now),
+    token_view: publicView(await withStamps(kv, rec, def.kvKey), now),
   });
 });
 
@@ -562,8 +566,8 @@ machineKeyRoutes.post('/estate/keys/:id/revoke', requireDevops(), async (c) => {
       remaining: 0,
       legacy_still_accepted: legacy,
       warning: legacy
-        ? 'Every minted key is gone. Only the original hand-installed secret still works.'
-        : '⚠️ Nothing can authenticate on this route now. Generate a key and install it.',
+        ? 'Every minted key is revoked, everywhere within about a minute. Only the original hand-installed secret still works.'
+        : '⚠️ Within about a minute nothing can authenticate on this route. Generate a key and install it.',
       token_view: publicView(null, now),
     });
   }
@@ -572,7 +576,12 @@ machineKeyRoutes.post('/estate/keys/:id/revoke', requireDevops(), async (c) => {
     if (!prevLive) return c.json({ error: 'no_previous', detail: 'No previous key is in its grace window.' }, 404);
     rec.previous = null;
     await kv.put(def.kvKey, JSON.stringify(rec));
-    return c.json({ revoked: 'previous', remaining: 1, legacy_still_accepted: legacy, token_view: publicView(rec, now) });
+    return c.json({
+      revoked: 'previous',
+      remaining: 1,
+      legacy_still_accepted: legacy,
+      token_view: publicView(await withStamps(kv, rec, def.kvKey), now),
+    });
   }
 
   // slot === 'current'
@@ -585,9 +594,9 @@ machineKeyRoutes.post('/estate/keys/:id/revoke', requireDevops(), async (c) => {
       revoked: 'current',
       remaining: 1,
       promoted_previous: true,
-      note: 'The previous key was still in its grace window, so it is now the only key. It was not revoked, because you did not ask for that.',
+      note: 'The previous key was still in its grace window, so it is now the only key and no longer expires. It was not revoked, because you did not ask for that.',
       legacy_still_accepted: legacy,
-      token_view: publicView(promoted, now),
+      token_view: publicView(await withStamps(kv, promoted, def.kvKey), now),
     });
   }
 
@@ -597,8 +606,8 @@ machineKeyRoutes.post('/estate/keys/:id/revoke', requireDevops(), async (c) => {
     remaining: 0,
     legacy_still_accepted: legacy,
     warning: legacy
-      ? 'No minted key remains. Only the original hand-installed secret still works.'
-      : '⚠️ Nothing can authenticate on this route now. Generate a key and install it.',
+      ? 'No minted key remains, everywhere within about a minute. Only the original hand-installed secret still works.'
+      : '⚠️ Within about a minute nothing can authenticate on this route. Generate a key and install it.',
     token_view: publicView(null, now),
   });
 });
