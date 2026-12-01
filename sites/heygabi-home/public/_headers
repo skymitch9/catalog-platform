@@ -477,6 +477,18 @@
 # is live on a PLAIN reload, never a hard refresh. This site is a handful
 # of small files; if a large rarely-changing asset class ever appears,
 # carve it out with its own longer rule rather than weakening this one.
+# /privacy: one static page for the Google app skyfi-backup (owner: "Yes tomorrow" / "Can we do this now", 2026-12-01).
+# No script, no cookie, not linked. Both forms, see TRAILING SLASH above.
+/privacy
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/privacy/
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer

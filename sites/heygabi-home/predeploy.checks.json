@@ -16,6 +16,22 @@
   "pages": [
     {
       "_why": [
+        "The public page Google's Branding screen for the private app skyfi-backup points at (owner order 2026-12-01).",
+        "Its text is the owner-approved text; it must stay free of scripts and links."
+      ],
+      "path": "/privacy/",
+      "mustContain": [
+        "Private app: skyfi-backup",
+        "Limited Use requirements",
+        "</html>"
+      ],
+      "mustNotContain": [
+        "<script",
+        "<a "
+      ]
+    },
+    {
+      "_why": [
         "data-catalog-kind is the ONLY static trace of the 'request a catalog' + (2026-09-05). The button itself",
         "is injected by assets/apex-request-catalog.js AFTER a signed-in probe, so it can never be asserted from",
         "here — an unauthenticated fetch sees the hook and nothing else, which is exactly the shape of the gate.",
