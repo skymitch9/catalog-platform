@@ -45,6 +45,9 @@
 > right and the COUNTS certainly are not. Re-run the drill rather than trusting
 > the numbers.
 >
+> ⚠️ **2026-12-01:** the four `docs/*` stores were retired (§2a, §11.2 step 1,
+> §11.3, §11.4, §12). Edited against the repo only; nothing was drilled that day.
+>
 > ---
 >
 > ## ⚠️ SEVEN OF THE TEN RECOMMENDATIONS WERE IMPLEMENTED ON 2026-08-18
@@ -288,6 +291,12 @@ store in a new folder called GABI_backup on drive"*.
 **Three homes, none of them Cloudflare.** The layout under each root is the
 bucket's own key grammar — `<kind>/<store>/<STAMP><suffix>` — so a mirrored
 file *is* the object, byte for byte, under the name you would have fetched.
+
+⚠️ **The four `docs/*` stores are RETIRED (2026-12-01)** and the mirror no
+longer fetches or prunes them; the copies already here and in Drive stay as
+history and end on the day of the switch-off. Restore the docs from git instead:
+[`backup-restore.md`](backup-restore.md) §6b. The rest of this passage is how it
+worked until then.
 
 ⚠️ **The four `docs/*` stores were NOT in the mirror until 2026-10-02.** The
 mirror finds keys by reading `backup.yml` run logs, and the docs backups are
@@ -1361,6 +1370,9 @@ the other three**, because it is the repo that can read their backups.
 1. **Clone the four repos.** Nothing else can start; every `wrangler.toml`,
    migration and script lives here. Git is the only part of the estate with no
    restore procedure at all — it is already distributed (`backup-restore.md` §8).
+   ⚠️ One docs tree is NOT on GitHub: clone `audiobook_catalog`'s from
+   `/srv/git/audiobook-docs.git` on docker1, or from the bundle in the encrypted
+   Drive copy (`hl:git-bundles`). `backup-restore.md` §6b.
 2. **Re-mint `CLOUDFLARE_API_TOKEN`** and log wrangler in. Until this exists you
    cannot create a database or a bucket.
 3. **Create the D1 databases**, then **import from the mirror** (§3b/§3c — and
@@ -1531,10 +1543,12 @@ Use the file-redirect transport (`access/agent-board.md` §3).
 📖 **The complete, cross-repo credential map is
 `audiobook_catalog/docs/access/CREDENTIALS.md`** — 7 Workers, 8 environments, 6
 custody stores, with rotation rituals. ⚠️ It is **gitignored on purpose** (the
-aggregation is the sensitive artifact, not any single name), so it survives only
-on this machine. **In a machine-loss rebuild that file is gone**, and this table
-plus `wrangler secret list` per Worker is what you have. That is a real, named
-weakness of the current custody design.
+aggregation is the sensitive artifact, not any single name), so it is not on
+GitHub. The audiobook docs tree is in a private repository on the server, with
+encrypted off-site bundles, since 2026-12-01 (`backup-restore.md` §6b); look for
+the file there first (⚠️ that this ONE file is in it was not checked). **If it is
+not there and this machine is gone**, this table plus `wrangler secret list` per
+Worker is what you have.
 
 ### 11.4 What a rebuild CANNOT recover
 
@@ -1547,6 +1561,8 @@ weakness of the current custody design.
   is absent from the dump and the expected-collection check warns on every run
   (§4.1).
 - ⚠️ **`CREDENTIALS.md` itself**, if the machine is the casualty (§11.3).
+  **2026-12-01:** look first in the private docs repository on the server or its
+  encrypted bundles (`backup-restore.md` §6b). Not checked, not drilled.
   ✅ **Partly answered 2026-08-26:** the 1Password vault `Estate` survives the
   machine and now holds **16 values**, each with a note recording which holders
   receive it — so for those, the custody record is no longer only in a file on
@@ -1629,6 +1645,7 @@ it works, and not a measurement.**
 | R2 dump is faithful to live bytes | ✅ **Drilled** 2026-08-17 | §5, sha256 per bucket |
 | R2 `put` (restore an object) | ❌ **NOT verified** | production write, §8 item 3 |
 | A restored DB actually serves traffic | ❌ **NOT verified** | §8 item 7 |
+| Restore the docs from the server's repository or a bundle | ❌ **NOT verified here** | `backup-restore.md` §6b (2026-12-01) |
 | **Full rebuild from git + blobs (§11)** | ❌ **NOT verified** | the sequence has never been run |
 
 ---

@@ -89,43 +89,22 @@ export const KNOWN_BACKUP_PREFIXES = [
   // "every byte in the bucket is backed up".
   'r2/ebooks-gated',
   'r2/estate-docs-gated',
-  // ⚠️ THE DOCS TREES, ADDED 2026-08-21 — and this list is exactly the trap
-  // its own header comment warns about. `scripts/backup-docs.mjs` started
-  // writing these prefixes and the retention job started pruning them on the
-  // same day, and for a few hours they were absent HERE, which would have made
-  // them invisible to /status while being backed up and pruned perfectly well.
-  // A store has to be added in all three places or one of them lies.
-  //
-  // 🔴 These carry the estate's ONLY copy of three of the four `docs/` trees —
-  // they are gitignored, so a clone does not have them. They also contain
-  // `access/keys/`, i.e. raw key material.
-  'docs/catalog-platform',
-  'docs/audiobook_catalog',
-  'docs/library_catalog',
-  'docs/board_game_catalog',
 ] as const;
 
 /**
- * The prefixes in `estate-backups` that `backup.yml` does NOT write.
+ * Stores whose writer is switched off. Retired 2026-12-01: the four docs trees
+ * are in git now (docs/access/backup-restore.md §6b). Their old generations
+ * stay in the bucket as history, so they are in NO list above: not graded, and
+ * above all not pruned — nothing refills them.
  *
- * ⚠️ THERE ARE TWO CLASSES OF STORE NOW, AND CONFLATING THEM BREAKS A GUARD.
- * Everything in `KNOWN_BACKUP_PREFIXES` is graded here and pruned by the
- * retention job, but the `docs/*` objects are written by
- * `catalog-platform/scripts/backup-docs.mjs` on the OWNER'S MACHINE — they
- * cannot be written by CI, because three of the four `docs/` trees exist only
- * there and a CI run would archive the one that is committed and silently omit
- * the rest.
+ * ⚠️ Nothing reads this at runtime; the tests assert these four never come
+ * back. `r2/estate-docs-gated` is another store and stays.
  *
- * So the invariants the tests enforce are deliberately different shapes:
- *   retention args      == KNOWN_BACKUP_PREFIXES                    (exact)
- *   backup.yml matrices == KNOWN_BACKUP_PREFIXES minus THIS list    (exact)
- *
- * A new CI-written store still cannot drift. Removing this distinction would
- * either make the matrix test fail forever or force `docs/*` out of the grade,
- * and the second is worse: it would hide the staleness of the estate's only
- * copy of three documentation trees.
+ * Every store left is written by `backup.yml`, so both invariants are exact:
+ *   retention args      == KNOWN_BACKUP_PREFIXES
+ *   backup.yml matrices == KNOWN_BACKUP_PREFIXES
  */
-export const LOCALLY_WRITTEN_PREFIXES = [
+export const RETIRED_BACKUP_PREFIXES = [
   'docs/catalog-platform',
   'docs/audiobook_catalog',
   'docs/library_catalog',
@@ -261,9 +240,9 @@ export const BACKUP_STALE_RED_MS = 45 * 24 * 3600_000;
  * premise rather than the numbers.
  *
  * ⚠️ The fix is NOT to shrink the calendar thresholds globally. Not every store
- * is cron-driven: the `docs/*` prefixes are written by a script somebody runs
- * by hand, and a single 36-hour threshold would flip them amber permanently and
- * teach everyone to ignore the row. So cadence is declared PER KIND, and a kind
+ * need be cron-driven: the `docs/*` prefixes (retired 2026-12-01) were written
+ * by hand, and a single 36-hour threshold would have flipped them amber
+ * permanently and taught everyone to ignore the row. So cadence is declared PER KIND, and a kind
  * with no cadence keeps the exposure grading — which was always right for it.
  *
  * Once a kind HAS a known cadence, the grade answers a sharper question:
@@ -284,16 +263,12 @@ export const BACKUP_RED_CADENCE_MULTIPLE = 2.5;
  *
  * ⚠️ This is a claim about the schedule, so it must be changed in the same
  * commit as the schedule. `d1`, `firestore` and `r2` are the daily 09:12 UTC
- * cron in `backup.yml`. `docs` is `scripts/backup-docs.mjs`, run by hand on the
- * owner's machine — it CANNOT run in CI, because three of the four trees exist
- * only there. The day a scheduled task runs it (docs/TODO.md K4), give `docs`
- * a cadence here **in that same change**.
+ * cron in `backup.yml`. The one `null` kind, `docs`, was retired 2026-12-01.
  */
 export const BACKUP_KIND_CADENCE_MS: Record<string, number | null> = {
   d1: 24 * 3600_000,
   firestore: 24 * 3600_000,
   r2: 24 * 3600_000,
-  docs: null, // manual until K4 schedules it
 };
 
 /**
@@ -325,7 +300,6 @@ export const BACKUP_KIND_LABELS: Record<string, string> = {
   d1: 'Catalog databases — SQL exports',
   firestore: 'Audiobook catalog — Firestore document dump',
   r2: 'Cover images & gated files — R2 bucket archives',
-  docs: 'Documentation trees — the only copy of three of them',
 };
 
 export type BackupState = 'ok' | 'warn' | 'danger';
@@ -469,11 +443,10 @@ export function gradeBackups(summary: BackupsSummary, nowMs: number): BackupsGra
   );
 
   // ⚠️ THE ROLL-UP GRADES ON THE SLOWEST CADENCE PRESENT, not the fastest.
-  // It spans every kind, including on-demand ones, so judging it at 36 h would
-  // paint the whole estate amber because somebody has not hand-run the docs
-  // backup today. `null` (no cadence) is the slowest of all and wins outright:
-  // the per-kind rows are where a missed nightly run is caught, and that is the
-  // row a reader is sent to.
+  // It spans every kind, and an on-demand one (`null`) is the slowest of all and
+  // wins outright: judging it at 36 h would paint the whole estate amber for a
+  // store nobody schedules. Since the docs stores were retired (2026-12-01)
+  // every kind is daily, so the roll-up is graded at 36 h / 60 h.
   const cadences = [...byKind.keys()].map((k) => BACKUP_KIND_CADENCE_MS[k] ?? null);
   const overallCadence = cadences.includes(null)
     ? null

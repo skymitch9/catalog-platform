@@ -107,14 +107,11 @@ test('the mirror derives its store list from the real backup.yml', async () => {
   assert.ok(prefixes.includes('r2/audiobook-covers'));
   assert.ok(prefixes.includes('firestore/audiobook-catalog'));
   // Every prefix is `<kind>/<store>` — nothing else may slip through the filter.
-  // ⚠️ `docs` joined the kinds with the gitignored-docs backup (db5b4aa,
-  // 2026-08-2x) and this guard was not widened with it, so it failed for every
-  // run afterwards. That matters more than a red test: `deploy:home` runs
-  // `npm test` first, so a stale guard here has been BLOCKING the home-site
-  // deploy. Same shape as the audiobook promote gate on 2026-08-22 — a new
-  // kind added to one list and not to the guard. If you add a kind, add it in
-  // BOTH places in the same commit.
-  for (const p of prefixes) assert.match(p, /^(d1|r2|firestore|docs)\/[A-Za-z0-9_-]+$/);
+  // ⚠️ A kind added to backup.yml is added HERE in the same commit: this guard
+  // runs in `npm test`, which `deploy:home` runs first. `docs` left both on
+  // 2026-12-01, when its writer was retired; the mirror must not expect it, or
+  // every cycle warns about four stores nobody writes.
+  for (const p of prefixes) assert.match(p, /^(d1|r2|firestore)\/[A-Za-z0-9_-]+$/);
   assert.equal(keep, 8, 'the mirror inherits the bucket’s retention depth; this changed');
 });
 

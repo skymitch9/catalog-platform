@@ -27,9 +27,9 @@ routes = [{ pattern = "auth.heygabi.ai", custom_domain = true }]
 # dispatch runs NOTHING, for ever, while the trigger still shows as installed in
 # the dashboard. Change a string here and the test fails until index.ts agrees.
 #
-#   "41 10 * * *"  R2 backup retention (src/r2-prune.ts). DAILY because every
-#                  writer is daily — backup.yml's own cron is "12 9 * * *" and
-#                  scripts/backup-docs.mjs runs 03:00 local — and at :41 past
+#   "41 10 * * *"  R2 backup retention (src/r2-prune.ts). DAILY because the
+#                  writer is daily — backup.yml's own cron is "12 9 * * *"
+#                  (backup-docs.mjs was retired 2026-12-01) — and at :41 past
 #                  10 because that is ~89 minutes after CI starts writing, well
 #                  clear of CI's own `retention` job (whole workflow measured at
 #                  144 s) even when GitHub delays a scheduled run. ⚠️ SHIPPED IN

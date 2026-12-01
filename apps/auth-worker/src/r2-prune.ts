@@ -82,9 +82,9 @@ export const R2_PRUNE_KEEP = 8;
  *
  * ## Why DAILY at 10:41 UTC
  *
- * Retention is a daily question because every WRITER is daily: `backup.yml`'s
- * cron is `12 9 * * *` and `scripts/backup-docs.mjs` runs from the owner's
- * machine at 03:00 local (task `EstateDocsBackupR2`). One new generation per
+ * Retention is a daily question because the WRITER is daily: `backup.yml`'s
+ * cron is `12 9 * * *`. (`scripts/backup-docs.mjs`, the second writer, was
+ * retired 2026-12-01 and its stores are not pruned.) One new generation per
  * store per day means at most one generation to retire per store per day, so
  * running more often costs list calls for nothing, and running weekly would let
  * the bucket sit six generations over depth if CI stopped.

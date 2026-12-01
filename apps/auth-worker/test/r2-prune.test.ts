@@ -111,6 +111,22 @@ test('⚠️ shadow PLANS and DELETES NOTHING — the whole safety model in one 
   ]);
 });
 
+test('⚠️ enforce over the DEFAULT prefixes never lists or deletes a retired docs store', async () => {
+  // Nothing refills those four, so a pass would only ever eat their history.
+  const bucket = new FakeBucket({
+    'docs/catalog-platform/': [stamps('docs/catalog-platform', 12)],
+    'docs/audiobook_catalog/': [stamps('docs/audiobook_catalog', 12)],
+    'docs/library_catalog/': [stamps('docs/library_catalog', 12)],
+    'docs/board_game_catalog/': [stamps('docs/board_game_catalog', 12)],
+    'r2/estate-docs-gated/': [stamps('r2/estate-docs-gated', 9)],
+  });
+  const result = await runR2Prune(bucket, { mode: 'enforce', log: silent });
+  assert.ok(!bucket.listCalls.some((c) => c.prefix.startsWith('docs/')));
+  // The gated-docs BUCKET dump is a CI store and is still pruned.
+  assert.deepEqual(bucket.deleted, ['r2/estate-docs-gated/20260900T090000Z.sql']);
+  assert.ok(!result.prefixes.some((p) => p.prefix.startsWith('docs/')));
+});
+
 test('enforce deletes exactly the planned set, in plan order', async () => {
   const bucket = new FakeBucket({ 'd1/estate_auth/': [stamps('d1/estate_auth', 5)] });
   const result = await runR2Prune(bucket, {

@@ -2,6 +2,8 @@
 /**
  * RESTORE a `docs/` archive written by scripts/backup-docs.mjs.
  *
+ * ⚠️ 2026-12-01: the scheduled task that writes these archives is RETIRED once this is deployed; the old ones stay restorable (backup-restore.md §6b).
+ *
  * ⚠️ IT SHIPS IN THE SAME COMMIT AS THE BACKUP, ON PURPOSE. The estate's
  * recovery rule is that a restore claim is either DRILLED or labelled a guess;
  * a backup whose restore path is "write a script on the day" is aspirational,

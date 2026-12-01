@@ -19,7 +19,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
   KNOWN_BACKUP_PREFIXES,
-  LOCALLY_WRITTEN_PREFIXES,
+  RETIRED_BACKUP_PREFIXES,
+  BACKUP_KIND_LABELS,
   generationOf,
   summarizeBackups,
   gradeBackups,
@@ -62,29 +63,50 @@ test('KNOWN_BACKUP_PREFIXES matches the exact set backup.yml writes and prune-r2
       'r2/estate-docs-gated',
       'r2/game-covers',
       'r2/library-covers',
-      // Added 2026-08-21. ⚠️ These four are NOT written by backup.yml — they
-      // come from scripts/backup-docs.mjs on the owner's machine, because three
-      // of the four docs/ trees exist only there. They ARE pruned by the
-      // retention job and they ARE graded, which is why they belong in this
-      // list. See LOCALLY_WRITTEN_PREFIXES and the matrix test below.
-      'docs/audiobook_catalog',
-      'docs/board_game_catalog',
-      'docs/catalog-platform',
-      'docs/library_catalog',
     ].sort(),
   );
 });
 
-test('⚠️ every locally-written prefix is also a known prefix — the subset must be real', () => {
-  // Cheap, and it stops the matrix test below being silently weakened by a
-  // typo: an entry here that is not in KNOWN_BACKUP_PREFIXES would subtract
-  // nothing and quietly re-widen what the matrix has to match.
-  for (const p of LOCALLY_WRITTEN_PREFIXES) {
-    assert.ok(
-      (KNOWN_BACKUP_PREFIXES as readonly string[]).includes(p),
-      `${p} is in LOCALLY_WRITTEN_PREFIXES but not KNOWN_BACKUP_PREFIXES`,
-    );
+test('⚠️ the four retired docs stores are in no list: not graded, not labelled, not pruned', async () => {
+  assert.deepEqual([...RETIRED_BACKUP_PREFIXES].sort(), [
+    'docs/audiobook_catalog',
+    'docs/board_game_catalog',
+    'docs/catalog-platform',
+    'docs/library_catalog',
+  ]);
+  const yml = await readFile(new URL('../../../.github/workflows/backup.yml', import.meta.url), 'utf8');
+  const invocation = yml.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--keep\s+(\d+)/)!;
+  for (const p of RETIRED_BACKUP_PREFIXES) {
+    assert.ok(!(KNOWN_BACKUP_PREFIXES as readonly string[]).includes(p), `${p} is graded again`);
+    // ⚠️ Pruning a retired store would delete its history: nothing refills it.
+    assert.ok(!invocation[1]!.includes(p), `backup.yml's retention job prunes ${p} again`);
   }
+  assert.ok(!KNOWN_BACKUP_PREFIXES.some((p) => p.startsWith('docs/')));
+  assert.ok(!('docs' in BACKUP_KIND_LABELS));
+  assert.ok(!('docs' in BACKUP_KIND_CADENCE_MS));
+  // The nightly CI dump of that BUCKET is something else and stays.
+  assert.ok(KNOWN_BACKUP_PREFIXES.includes('r2/estate-docs-gated'));
+});
+
+test('⚠️ /status neither lists nor grades the retired stores, however old their objects are', async () => {
+  const asked: string[] = [];
+  const now = Date.parse('2027-06-01T12:00:00.000Z');
+  const bucket: ListableBucket = {
+    async list({ prefix }) {
+      asked.push(prefix);
+      // The retired stores are still in the bucket, half a year stale.
+      const uploaded = prefix.startsWith('docs/') ? new Date('2026-12-01T10:00:00.000Z') : new Date(now - 3600_000);
+      return { objects: [{ key: `${prefix}20261201T100000Z.x`, uploaded }] };
+    },
+  };
+  const summary = await summarizeBackups(bucket);
+  assert.ok(!asked.some((p) => p.startsWith('docs/')), 'a retired store was listed');
+  assert.ok(!Object.keys(summary.prefixes).some((p) => p.startsWith('docs/')));
+  const { kinds, overall } = gradeBackups(summary, now);
+  assert.ok(!kinds.some((k) => k.kind === 'docs'));
+  assert.equal(overall.state, 'ok');
+  assert.deepEqual(overall.never, []);
+  assert.ok(!JSON.stringify({ summary, kinds, overall }).includes('docs/'));
 });
 
 /**
@@ -151,16 +173,7 @@ test('⚠️ backup.yml\'s job matrices write exactly KNOWN_BACKUP_PREFIXES — 
   assert.ok(firestore.length > 0, 'parsed ZERO firestore keys out of backup.yml — broken matcher, not an empty job.');
   assert.ok(r2.length > 0, 'parsed ZERO r2 buckets out of backup.yml — broken matcher, not an empty matrix.');
 
-  // ⚠️ MINUS the locally-written ones. backup.yml's matrices write the CI half
-  // of the bucket; scripts/backup-docs.mjs writes the rest from the owner's
-  // machine, because three of the four docs/ trees exist only there. Comparing
-  // the matrices to the FULL list would fail forever — and "fixing" that by
-  // dropping docs/* out of the grade would hide the staleness of the estate's
-  // only copy of three documentation trees, which is the worse of the two.
-  const ciWritten = (KNOWN_BACKUP_PREFIXES as readonly string[]).filter(
-    (p) => !(LOCALLY_WRITTEN_PREFIXES as readonly string[]).includes(p),
-  );
-  assert.deepEqual([...d1, ...firestore, ...r2].sort(), [...ciWritten].sort());
+  assert.deepEqual([...d1, ...firestore, ...r2].sort(), [...KNOWN_BACKUP_PREFIXES].sort());
 });
 
 /**
@@ -328,11 +341,11 @@ test('gradeBackupAge: boundaries are inclusive-ok — exactly 14d/45d do NOT tri
 
 test('gradeBackups: one row per kind, covering exactly the known prefixes', () => {
   const { kinds } = gradeBackups(summaryAged(1), NOW);
-  assert.deepEqual(kinds.map((k) => k.kind), ['d1', 'firestore', 'r2', 'docs']);
+  assert.deepEqual(kinds.map((k) => k.kind), ['d1', 'firestore', 'r2']);
   // 5 D1 databases (library-catalog-2nd joined 2026-08-18), 1 Firestore
   // project, 5 R2 buckets (ebooks-gated + estate-docs-gated joined the same
-  // day) — RECOVERY.md §1b — and 4 docs trees (2026-08-21).
-  assert.deepEqual(kinds.map((k) => k.stores), [5, 1, 5, 4]);
+  // day) — RECOVERY.md §1b. The 4 docs trees were retired 2026-12-01.
+  assert.deepEqual(kinds.map((k) => k.stores), [5, 1, 5]);
   // Every known prefix belongs to exactly one kind — no store can go ungraded.
   assert.equal(kinds.reduce((n, k) => n + k.stores, 0), KNOWN_BACKUP_PREFIXES.length);
 });
@@ -364,9 +377,9 @@ test('⚠️ a single stale store is NOT masked by fresh ones — the whole reas
   // newestOverall is an hour-fresh timestamp — the old, masking signal.
   assert.equal(Date.parse(summary.newestOverall!), NOW - 0.5 * DAY);
 
-  // ⚠️ The roll-up spans on-demand kinds too, so it grades on the SLOWEST
-  // cadence and stays green here. That is correct and is why the per-kind row
-  // below is the one a reader is sent to.
+  // The roll-up grades on the SLOWEST cadence present. Every kind is daily
+  // since the docs stores were retired, so it sees the missed run too.
+  assert.equal(overall.state, 'warn');
   assert.equal(overall.oldest_store, 'd1/estate_auth');
   assert.equal(overall.age_ms, 1.75 * DAY);
 
@@ -517,10 +530,9 @@ test('⚠️ a threshold below one cadence would go amber every single day — t
 });
 
 test('an on-demand store keeps the EXPOSURE thresholds — no cadence, no cadence grading', () => {
-  // ⚠️ This is why cadence is per-kind and not global. docs/* is run by hand;
-  // a 36-hour threshold would paint it amber permanently and train everyone to
-  // ignore the row, which is worse than the original bug.
-  assert.equal(BACKUP_KIND_CADENCE_MS.docs, null);
+  // ⚠️ This is why cadence is per-kind and not global: a 36-hour threshold
+  // would paint a hand-run store amber permanently. No kind is hand-run since
+  // the docs stores were retired (2026-12-01); the branch stays for the next.
   for (const cadence of [null, undefined]) {
     assert.equal(gradeBackupAge(BACKUP_STALE_AMBER_MS, cadence), 'ok');
     assert.equal(gradeBackupAge(BACKUP_STALE_AMBER_MS + 1, cadence), 'warn');
@@ -539,5 +551,16 @@ test('⚠️ the cadence map claims a SCHEDULE — every cron-driven kind must d
 test('the grade carries cadence_ms so the page can word "late" vs "nobody ran it"', () => {
   const { kinds } = gradeBackups(summaryAged(0.5), NOW);
   assert.equal(kinds.find((k) => k.kind === 'd1')!.cadence_ms, 24 * 3600_000);
-  assert.equal(kinds.find((k) => k.kind === 'docs')!.cadence_ms, null);
+  assert.ok(kinds.every((k) => k.cadence_ms !== null), 'every kind left is cron-driven');
+});
+
+test('⚠️ the roll-up is graded on the daily cadence now that no hand-run kind is left', () => {
+  // Until 2026-12-01 the docs kind had no cadence, so "All estate backups" was
+  // graded at 14 d / 45 d. Pinned because the change comes from a list edit.
+  const hours = (h: number) => gradeBackups(summaryAged(h / 24), NOW).overall;
+  assert.equal(hours(36).cadence_ms, 24 * 3600_000);
+  assert.equal(hours(36).state, 'ok');
+  assert.equal(hours(37).state, 'warn');
+  assert.equal(hours(60).state, 'warn');
+  assert.equal(hours(61).state, 'danger');
 });

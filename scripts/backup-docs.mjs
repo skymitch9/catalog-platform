@@ -2,6 +2,8 @@
 /**
  * BACK UP THE ESTATE'S `docs/` AND `.claude/` TREES — the ones git does not carry.
  *
+ * ⚠️ 2026-12-01: the scheduled task is RETIRED once this is deployed; a hand run still works, but nothing grades, prunes or mirrors what it writes (backup-restore.md §6b).
+ *
  * Owner, 2026-08-21: *"for our docs folders we don't want those on git but
  * they're so important to our work. Can we get those into blob and or Google
  * Drive? Do this task now regardless of usage."*

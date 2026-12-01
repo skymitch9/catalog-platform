@@ -20,6 +20,8 @@
 
 > **Audience:** Claude sessions and the owner. **Status:** TRACKED (no secret
 > values — env var / secret NAMES only, per the estate's access-doc rule).
+> **2026-12-01:** §6b's retirement notice and §3.1b's command were edited against
+> the repo only; no restore was run and no live system was read that day.
 > Last verified: **2026-09-06** — ⚠️ **§6b ONLY**, and only the half that
 > changed that day: the `.claude/` addition (owner: *"Yes"*), measured by a real
 > `--dry-run` across all four repos and a full build→verify→restore→`diff -r`
@@ -491,7 +493,6 @@ node scripts/prune-r2-backups.mjs estate-backups `
   d1/library-catalog d1/library-catalog-2nd d1/board-game-catalog d1/index_catalog d1/estate_auth `
   firestore/audiobook-catalog `
   r2/library-covers r2/audiobook-covers r2/game-covers r2/ebooks-gated r2/estate-docs-gated `
-  docs/catalog-platform docs/audiobook_catalog docs/library_catalog docs/board_game_catalog `
   --keep 8 --dry-run
 ```
 
@@ -1137,6 +1138,34 @@ to re-enable a nightly whole-bucket tar that the 14 GB runner cannot carry.
 
 ## 6b. Restoring a `docs/` tree — and, since 2026-09-06, `.claude/` too
 
+### ⚠️ RETIRED 2026-12-01 — restore the docs from git, not from here
+
+The docs are in git now and the key files are in 1Password (vault `Estate`), so
+the scheduled task that wrote these four stores (`EstateDocsBackupR2`) is switched
+off once the change that retires them is deployed. **The R2 generations end on
+the day of the switch-off**: a newer state is not in this bucket.
+
+| Tree | Restore from |
+|---|---|
+| `catalog-platform`, `library_catalog`, `Board_Game_Catalog` | a clone from GitHub |
+| `audiobook_catalog` (still not on GitHub: that repository is public) | the private repository on the server: `/srv/git/audiobook-docs.git` on docker1 |
+| …and if the server is the casualty | the bundles in the encrypted Drive copy: `hl:git-bundles`, then `git clone <bundle>` |
+| `docs/access/keys/` | 1Password, vault `Estate` (RECOVERY.md §11.3) |
+| anything older, or a file no repository carries | the newest old generation here, with the recipe below |
+
+- The old generations stay where they are. Nothing prunes them (they left
+  `backup.yml`'s retention list and the Worker's), nothing grades them on
+  /status, and the off-Cloudflare mirror no longer expects or prunes them.
+  🔴 They are KEY MATERIAL (below) and no longer age out after 8 nights, in the
+  bucket or in the mirror's copies: removing them is a deliberate act.
+- 🔴 **`.claude/` has NO scheduled backup after the switch-off.** It rode inside
+  these objects and is in no repository, so KI-14's exposure is open again.
+- `backup-docs.mjs` and `restore-docs.mjs` still run by hand. A hand run writes
+  an object nothing prunes or grades.
+- ⚠️ NOT drilled: a restore from the server's repository or from a bundle.
+
+**Everything below describes the system as it ran until the switch-off.**
+
 **Owner ask 2026-08-21:** *"for our docs folders we don't want those on git but
 they're so important to our work. Can we get those into blob and or Google
 Drive?"*
@@ -1321,6 +1350,9 @@ Sizes as of that run: catalog-platform 63 files / 1,046 KB · audiobook_catalog
 64 / 725 KB · library_catalog 47 / 729 KB · board_game_catalog 44 / 633 KB.
 
 ### ⚠️ Not done yet: it is MANUAL
+
+> Superseded twice: a task ran it daily at 03:00 from 2026-08-21, and that task is
+> retired (top of §6b).
 
 Nothing schedules this. One run exists, taken by hand on 2026-08-21, and a
 backup that only happens when somebody remembers is the silent-staleness trap
