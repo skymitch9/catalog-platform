@@ -232,9 +232,11 @@ Then post one reading and reload this page — Last used should show a moment ag
   ESTATE_DIRECTORY_URL=https://auth.heygabi.ai/api/machine/drive-directory
   ESTATE_DIRECTORY_KEY=<the value>
 ⚠️ The line shown when it is generated starts TOKEN=; install only the part after it.
-Then check it landed, without printing it:
+Then check it landed, without printing it (this reports and changes nothing):
   python scripts/drive_role_parity.py
-"UNREADABLE" beside Estate directory means it did not, and says why.
+"UNREADABLE" beside Estate directory means it did not, and says why. A row count
+proves it only on a machine WITHOUT a wrangler login: where there is one, names
+that never reached the script mean the old path, which prints a count too.
 ⚠️ Last used stays "never" for this key on purpose: recording a use would write
 the key record back, which could undo a revoke made in the same minute.`,
     origin: 'Minted on this page — 32 bytes of CSPRNG as base64url, stored only as a SHA-256 hash. It has no hand-minted predecessor.',
