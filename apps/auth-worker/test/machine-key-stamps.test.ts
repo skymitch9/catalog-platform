@@ -112,7 +112,16 @@ const [SHELF, USAGE] = DOORS as [Door, Door];
 const use = (d: Door, bearer: string, env?: object) => call('POST', d.path, d.report, bearer, env);
 const mint = async (d: Door, body: object = {}) =>
   (await call('POST', `/api/estate/keys/${d.id}`, body)).body.token as string;
-const revoke = (d: Door, slot: string) => call('POST', `/api/estate/keys/${d.id}/revoke`, { slot });
+/** The fingerprint the page would show for a slot right now, read off the store
+ *  directly so a race hook's read log is not disturbed. */
+const fpIn = (d: Door, slot: string): string | undefined => {
+  const text = kv.store.get(d.kvKey);
+  const rec = text ? (JSON.parse(text) as TokenRecord) : null;
+  return slot === 'current' ? rec?.current.fp : slot === 'previous' ? rec?.previous?.fp : undefined;
+};
+/** A revoke as the page sends it: `current`/`previous` name the key it showed. */
+const revoke = (d: Door, slot: string, fingerprint: string | undefined = fpIn(d, slot)) =>
+  call('POST', `/api/estate/keys/${d.id}/revoke`, fingerprint === undefined ? { slot } : { slot, fingerprint });
 const verdict = async (d: Door, bearer: string) => {
   const r = await checkRegistryAuth(asKV(), d.def, `Bearer ${bearer}`, undefined);
   return r.ok ? r.via : r.cause;
@@ -497,4 +506,97 @@ test('the Drive reader install note no longer claims that a use could undo a rev
   const how = keyById('drive-directory-read')!.installHow!;
   assert.doesNotMatch(how, /undo a revoke|write\s+the key record back/);
   assert.match(how, /Last used stays "never"/);
+});
+
+// ── a revoke names the key the person saw (A-2, 2026-12-03) ─────────────────
+//
+// The flaw: revoke was addressed by SLOT. "Revoke current" with a previous key
+// in its grace window promotes the previous — and the page has just said that
+// key STAYS VALID. A second click, or a page drawn before the first, then
+// revoked it. Now the slot must still hold the fingerprint the page showed.
+
+test('⚠️ a matching fingerprint revokes', async () => {
+  for (const d of DOORS) {
+    kv.store.clear();
+    const only = await mint(d);
+    const r = await revoke(d, 'current', fingerprint(only, d.def.prefix));
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(raw(d), undefined);
+    assert.equal(await verdict(d, only), 'secret_unset');
+
+    const old = await mint(d);
+    const cur = await mint(d);
+    const p = await revoke(d, 'previous', fingerprint(old, d.def.prefix));
+    assert.equal(p.status, 200, JSON.stringify(p.body));
+    assert.equal(await verdict(d, old), 'bad_token');
+    assert.equal(await verdict(d, cur), 'current');
+  }
+});
+
+test('⚠️ the second click on "revoke current" is refused, and the promoted key stays valid', async () => {
+  for (const d of DOORS) {
+    kv.store.clear();
+    const old = await mint(d);
+    const cur = await mint(d);
+    const seen = fingerprint(cur, d.def.prefix);
+    const first = await revoke(d, 'current', seen);
+    assert.equal(first.body.promoted_previous, true);
+    const before = raw(d);
+    kv.writes.length = 0;
+
+    const again = await revoke(d, 'current', seen); // the same button, pressed twice
+    assert.equal(again.status, 409);
+    assert.equal(again.body.error, 'key_changed');
+    assert.match(again.body.detail, /nothing was revoked/);
+    assert.match(again.body.detail, /Reload the page/);
+    assert.doesNotMatch(again.body.detail, /\b409\b/);
+    assert.equal(raw(d), before, 'a refused revoke changed the record');
+    assert.deepEqual(kv.writes, []);
+    assert.equal(await verdict(d, old), 'current');
+  }
+});
+
+test('⚠️ a mismatched fingerprint refuses and changes nothing, on either slot', async () => {
+  for (const d of DOORS) {
+    for (const slot of ['current', 'previous']) {
+      kv.store.clear();
+      const old = await mint(d);
+      const cur = await mint(d);
+      const before = raw(d);
+      kv.writes.length = 0;
+      const r = await revoke(d, slot, `${d.def.prefix}nope`);
+      assert.equal(r.status, 409, `${d.id} ${slot}`);
+      assert.equal(r.body.error, 'key_changed');
+      assert.equal(raw(d), before);
+      assert.deepEqual(kv.writes, []);
+      assert.equal(await verdict(d, old), 'previous');
+      assert.equal(await verdict(d, cur), 'current');
+    }
+  }
+});
+
+test('⚠️ a revoke that names no key is refused for current and previous', async () => {
+  const old = await mint(SHELF);
+  const cur = await mint(SHELF);
+  for (const slot of ['current', 'previous']) {
+    const r = await call('POST', `/api/estate/keys/${SHELF.id}/revoke`, { slot });
+    assert.equal(r.status, 409, slot);
+    assert.match(r.body.detail, /did not say which key/);
+  }
+  assert.equal(await verdict(SHELF, old), 'previous');
+  assert.equal(await verdict(SHELF, cur), 'current');
+});
+
+test('"Revoke all (leaked)" is unchanged: no fingerprint needed, every key dies', async () => {
+  for (const d of DOORS) {
+    kv.store.clear();
+    const old = await mint(d);
+    const cur = await mint(d);
+    const r = await call('POST', `/api/estate/keys/${d.id}/revoke`, { slot: 'all' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.revoked, 'all');
+    assert.equal(raw(d), undefined);
+    assert.equal(await verdict(d, old), 'secret_unset');
+    assert.equal(await verdict(d, cur), 'secret_unset');
+  }
 });

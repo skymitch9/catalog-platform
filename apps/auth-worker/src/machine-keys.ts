@@ -512,10 +512,25 @@ machineKeyRoutes.post('/estate/keys/:id', requireDevops(), async (c) => {
  *   all      — remove the record entirely. The route then accepts only the
  *              legacy env secret, if one is still installed.
  *
+ * `current` and `previous` must also carry `fingerprint`: the key the person
+ * saw. If the slot holds another key now, the answer is 409 `key_changed` and
+ * nothing is changed (staleRevoke).
+ *
  * ⚠️ `all` ON A KEY WITH NO LEGACY SECRET LEAVES NOTHING THAT CAN AUTHENTICATE
  * until somebody mints again. That is a real outage for whatever machine uses
  * it, so the response says so plainly rather than reporting a bare success.
  */
+/** The refusal for a revoke whose page is out of date. Nothing was changed. */
+export function staleRevoke(slot: 'current' | 'previous', seen: string | null) {
+  return {
+    error: 'key_changed',
+    detail: seen
+      ? `The ${slot} key is no longer ${seen}…, so nothing was revoked. Reload the page and choose again.`
+      : 'The request did not say which key you saw, so nothing was revoked. Reload the page and choose again.',
+    fix: 'reload the page',
+  };
+}
+
 // ⚠️ A POST SUB-ROUTE, NOT `DELETE`. This shipped as DELETE and was blocked at
 // the CORS PREFLIGHT — adminCors() allows GET, POST and OPTIONS, so the browser
 // refused before the Worker ever saw it, and the UI reported it as a network
@@ -538,11 +553,13 @@ machineKeyRoutes.post('/estate/keys/:id/revoke', requireDevops(), async (c) => {
   }
 
   let slot: 'current' | 'previous' | 'all' = 'current';
+  let seen: string | null = null;
   try {
-    const body = (await c.req.json()) as { slot?: unknown };
+    const body = (await c.req.json()) as { slot?: unknown; fingerprint?: unknown };
     if (body && (body.slot === 'previous' || body.slot === 'all' || body.slot === 'current')) {
       slot = body.slot;
     }
+    if (body && typeof body.fingerprint === 'string' && body.fingerprint.length <= 64) seen = body.fingerprint;
   } catch {
     /* default */
   }
@@ -570,6 +587,17 @@ machineKeyRoutes.post('/estate/keys/:id/revoke', requireDevops(), async (c) => {
         : '⚠️ Within about a minute nothing can authenticate on this route. Generate a key and install it.',
       token_view: publicView(null, now),
     });
+  }
+
+  // ⚠️ A SLOT IS A PLACE, NOT A KEY. After "revoke current" promotes the
+  // previous key, the CURRENT slot holds the key the person was just told stays
+  // valid — so a second click, or a page drawn before the first, would kill it.
+  // The request names the key the person SAW, and a slot that no longer holds
+  // that key is refused, changing nothing. "Revoke all" names no key: it is the
+  // leak button and must not be blocked by a stale page.
+  if (slot === 'current' || slot === 'previous') {
+    const held = slot === 'current' ? rec.current.fp : prevLive?.fp;
+    if (held && seen !== held) return c.json(staleRevoke(slot, seen), 409);
   }
 
   if (slot === 'previous') {

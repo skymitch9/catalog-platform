@@ -278,12 +278,15 @@ function activeKeyRow(key, k, other) {
     : nothingLeft(key);
   box.append(revokeControl(key, k.slot, other ? 'Revoke only this key' : 'Revoke this key',
     'Revoke ' + (other ? 'ONLY ' : '') + 'the ' + k.slot + ' ' + key.label + ' key ('
-    + k.fingerprint + '\u2026)?\n\nIt stops working within about a minute. ' + tail));
+    + k.fingerprint + '\u2026)?\n\nIt stops working within about a minute. ' + tail, k.fingerprint));
   return box;
 }
 
-/** A revoke button for one slot, with the question it asks first. */
-function revokeControl(key, slot, label, question) {
+/** A revoke button for one slot, with the question it asks first.
+ *  `fingerprint` is the key this button was drawn for: the Worker revokes only
+ *  while the slot still holds it, so a stale page cannot kill the key it said
+ *  stays valid. "Revoke all" sends none. */
+function revokeControl(key, slot, label, question, fingerprint) {
   const kill = el('button', 'linkbtn danger', label);
   kill.type = 'button';
   const kstatus = el('span', 'key-status');
@@ -299,7 +302,7 @@ function revokeControl(key, slot, label, question) {
     const r = await authedFetch(KEYS_URL + '/' + encodeURIComponent(key.id) + '/revoke', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ slot }),
+      body: JSON.stringify(fingerprint ? { slot, fingerprint } : { slot }),
     });
     kill.disabled = false;
 
