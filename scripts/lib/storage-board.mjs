@@ -106,10 +106,34 @@ export function monthlyCostUsd(bytes) {
 }
 
 /**
+ * Why a bucket could not be measured HERE, in words, or null for any other
+ * failure (which keeps its own error text).
+ *
+ * Since 2026-12-01 this pusher runs in a container with no Cloudflare login.
+ * Measured 2026-12-03 with no login and CI=1: wrangler exits 1, prints only a
+ * newline on stdout, and says on stderr "In a non-interactive environment,
+ * it's necessary to set a CLOUDFLARE_API_TOKEN …". Every bucket then read as a
+ * bare "unknown" — true, but it hid the one fact that explains it, which is
+ * about the MACHINE and not the bucket.
+ */
+export const NOT_MEASURED_NO_LOGIN = 'not measured on this machine (needs a Cloudflare login)';
+export const NOT_MEASURED_NO_WRANGLER = 'not measured on this machine (wrangler is not installed here)';
+
+export function unmeasuredReason(error) {
+  const text = String(error ?? '');
+  if (/CLOUDFLARE_API_TOKEN|not authenticated|wrangler login|non-interactive environment/i.test(text)) {
+    return NOT_MEASURED_NO_LOGIN;
+  }
+  if (/Cannot find module|MODULE_NOT_FOUND/i.test(text)) return NOT_MEASURED_NO_WRANGLER;
+  return null;
+}
+
+/**
  * One `wrangler r2 bucket info --json` payload -> one bucket row.
  * `info` may be null when the call failed — that is a STATE, not a zero.
  */
 export function bucketRow(spec, info, error) {
+  const notHere = error ? unmeasuredReason(error) : null;
   const rawBytes = info ? parseSize(info.bucket_size) : null;
   const rawObjects = info ? parseCount(info.object_count) : null;
 
@@ -150,8 +174,11 @@ export function bucketRow(spec, info, error) {
     // ⚠️ Carried so the page can say WHY a bucket it cannot measure is still
     // listed, instead of dropping it and leaving a silent hole.
     reachable_from: spec.reachable_from,
+    // Present only when the MACHINE could not measure (no login, no wrangler);
+    // the page then says this instead of "could not be measured: <stderr>".
+    ...(notHere ? { not_measured: notHere } : {}),
     error: error
-      ? String(error).slice(0, 300)
+      ? (notHere || String(error).slice(0, 300))
       : unverifiedZero
         ? 'reported 0 objects / 0 B, which this endpoint also does when it declines to answer — ' +
           'treated as UNKNOWN rather than empty (see the note in scripts/lib/storage-board.mjs)'
@@ -176,8 +203,12 @@ export async function buildStorageSection(fetchInfo, buckets = STORAGE_BUCKETS, 
     }
   }
   const known = rows.filter((r) => Number.isFinite(r.bytes));
+  // One reason for every bucket that was not measured → the totals line says it.
+  const reasons = new Set(rows.filter((r) => !Number.isFinite(r.bytes)).map((r) => r.not_measured || null));
+  const notMeasured = reasons.size === 1 ? [...reasons][0] : null;
   return {
     buckets: rows,
+    ...(notMeasured ? { not_measured: notMeasured } : {}),
     // Totals are over the buckets that ANSWERED, and say how many that was —
     // a total presented as complete while three buckets failed is a lie that
     // looks like arithmetic.

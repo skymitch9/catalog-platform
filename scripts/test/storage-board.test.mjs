@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  NOT_MEASURED_NO_LOGIN,
+  NOT_MEASURED_NO_WRANGLER,
   R2_USD_PER_GB_MONTH,
   STORAGE_BUCKETS,
   bucketRow,
@@ -19,6 +21,7 @@ import {
   monthlyCostUsd,
   parseCount,
   parseSize,
+  unmeasuredReason,
 } from '../lib/storage-board.mjs';
 
 /** Measured live 2026-08-18, `wrangler r2 bucket info <name> --json`. */
@@ -214,4 +217,56 @@ test('an unverified zero is excluded from the totals, and the count says so', as
   assert.equal(s.of, 8);
   // 79.1 GB must NOT be silently counted as 0 in a total presented as complete.
   assert.ok(s.total_bytes < 6e9, `the unread bucket must be excluded, got ${s.total_bytes}`);
+});
+
+// ── B-2 (2026-12-03): a machine with no Cloudflare login says so ────────────
+
+/** What wrangler 4 printed on stderr with no login and CI=1, measured 2026-12-03 (ANSI stripped). */
+const NO_LOGIN_STDERR =
+  '▲ [WARNING] Processing wrangler.toml configuration:\n    - "unsafe" fields are experimental and may change or break at any time.\n\n' +
+  "X [ERROR] In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN environment variable for wrangler to work.";
+
+test('unmeasuredReason: no login, no wrangler, or anything else', () => {
+  assert.equal(unmeasuredReason(NO_LOGIN_STDERR), NOT_MEASURED_NO_LOGIN);
+  assert.equal(unmeasuredReason(`no JSON object in wrangler output: ${NO_LOGIN_STDERR}`), NOT_MEASURED_NO_LOGIN);
+  assert.equal(unmeasuredReason("Error: Cannot find module '/repo/node_modules/wrangler/bin/wrangler.js'"), NOT_MEASURED_NO_WRANGLER);
+  assert.equal(unmeasuredReason('fetch failed: 502'), null);
+  assert.equal(unmeasuredReason(undefined), null);
+  assert.equal(NOT_MEASURED_NO_LOGIN, 'not measured on this machine (needs a Cloudflare login)');
+});
+
+test('⚠️ every bucket unmeasured for want of a login: rows and section say why, no number is invented', async () => {
+  const s = await buildStorageSection(async () => { throw new Error(NO_LOGIN_STDERR); });
+  assert.equal(s.measured, 0);
+  assert.equal(s.total_bytes, null);
+  assert.equal(s.not_measured, NOT_MEASURED_NO_LOGIN);
+  for (const b of s.buckets) {
+    assert.equal(b.not_measured, NOT_MEASURED_NO_LOGIN);
+    assert.equal(b.error, NOT_MEASURED_NO_LOGIN, 'the stderr banner is not carried to the page');
+    assert.equal(b.bytes, null);
+    assert.equal(b.objects, null);
+  }
+});
+
+test('a size that IS measured is kept beside buckets that are not', async () => {
+  const s = await buildStorageSection(async (name) => {
+    if (name === 'estate-backups') return { object_count: '60', bucket_size: '2.94 GB' };
+    throw new Error(NO_LOGIN_STDERR);
+  });
+  assert.equal(s.measured, 1);
+  assert.equal(s.total_bytes, 2_940_000_000);
+  assert.equal(s.not_measured, NOT_MEASURED_NO_LOGIN);
+  const backups = s.buckets.find((b) => b.name === 'estate-backups');
+  assert.equal(backups.bytes, 2_940_000_000);
+  assert.equal(backups.not_measured, undefined);
+});
+
+test('mixed reasons: the section names none, each row keeps its own', async () => {
+  const s = await buildStorageSection(async (name) => {
+    if (name === 'estate-audio') throw new Error('fetch failed');
+    throw new Error(NO_LOGIN_STDERR);
+  });
+  assert.equal(s.not_measured, undefined);
+  assert.equal(s.buckets.find((b) => b.name === 'estate-audio').error, 'fetch failed');
+  assert.equal(s.buckets.find((b) => b.name === 'estate-audio').not_measured, undefined);
 });

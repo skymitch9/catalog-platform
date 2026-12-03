@@ -216,3 +216,28 @@ test('F8: a single-store group with only `oldest` still reports it', () => {
     'newest backup 3h 0m ago',
   );
 });
+
+// ── B-2 (2026-12-03): "not measured on this machine", not a bare unknown ────
+
+const WHY = 'not measured on this machine (needs a Cloudflare login)';
+
+test('describeBucket: a bucket this machine cannot measure says why in its value', () => {
+  const d = describeBucket({ name: 'estate-audio', holds: 'masters', reachable_from: 'x', error: WHY, not_measured: WHY }, null);
+  assert.equal(d.tone, 'nodata');
+  assert.equal(d.size, 'not measured');
+  assert.equal(d.detail, 'Not measured on this machine (needs a Cloudflare login)');
+  assert.doesNotMatch(d.detail, /could not be measured|unknown/i);
+});
+
+test('describeTotals: nothing measured for want of a login says so, not "unknown"', () => {
+  const t = describeTotals({ total_bytes: null, total_cost_usd_month: null, measured: 0, of: 8, not_measured: WHY });
+  assert.equal(t.tone, 'nodata');
+  assert.equal(t.headline, 'not measured');
+  assert.equal(t.detail, 'Not measured on this machine (needs a Cloudflare login).');
+});
+
+test('describeTotals: a partial total names why the rest were not measured', () => {
+  const t = describeTotals({ total_bytes: 2_940_000_000, total_cost_usd_month: 0.04, measured: 1, of: 8, not_measured: WHY });
+  assert.equal(t.headline, '2.94 GB');
+  assert.match(t.detail, /the other 7 were not measured on this machine \(needs a Cloudflare login\), and are NOT counted as empty/);
+});

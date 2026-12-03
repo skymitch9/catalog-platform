@@ -90,6 +90,7 @@ async function bucketInfoVerified(name, attempts = 3) {
 
 async function bucketInfo(name) {
   let stdout = '';
+  let stderr = '';
   try {
     // ⚠️ NODE'S OWN BINARY RUNNING WRANGLER'S JS ENTRY, never `npx`. Node 20
     // refuses to execFile a Windows `.cmd` without `shell: true` (it answers
@@ -104,12 +105,18 @@ async function bucketInfo(name) {
     ));
   } catch (err) {
     stdout = err?.stdout || '';
-    if (!stdout) throw new Error(err?.shortMessage || err?.message || 'wrangler produced no output');
+    // ⚠️ KEEP STDERR. With no Cloudflare login wrangler prints only a newline
+    // on stdout and says why on stderr (measured 2026-12-03); dropping stderr
+    // left "no JSON object in wrangler output" and the board a bare "unknown".
+    stderr = String(err?.stderr || '').replace(/\x1b\[[0-9;]*m/g, '').trim();
+    if (!stdout.trim()) throw new Error(stderr.slice(-500) || err?.shortMessage || err?.message || 'wrangler produced no output');
   }
   // wrangler prints a banner and warnings before the JSON; take the last object.
   const start = stdout.lastIndexOf('{');
   const end = stdout.lastIndexOf('}');
-  if (start === -1 || end === -1 || end < start) throw new Error('no JSON object in wrangler output');
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error(`no JSON object in wrangler output${stderr ? `: ${stderr.slice(-500)}` : ''}`);
+  }
   return JSON.parse(stdout.slice(start, end + 1));
 }
 

@@ -12,6 +12,11 @@
  * is the most alarming wrong answer the panel could give.
  */
 
+/** "not measured …" → "Not measured …". */
+function sentence(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Decimal units, matching how Cloudflare bills and displays. */
 export function formatBytes(bytes) {
   if (!Number.isFinite(bytes)) return null;
@@ -47,6 +52,16 @@ export function formatCost(usd) {
  */
 export function describeBucket(row, lastWriteText) {
   const b = row && typeof row === 'object' ? row : {};
+  // The MACHINE could not measure (scripts/lib/storage-board.mjs,
+  // unmeasuredReason): say why in the value itself, not "could not be measured".
+  if (typeof b.not_measured === 'string' && b.not_measured) {
+    return {
+      tone: 'nodata',
+      size: 'not measured',
+      detail: sentence(b.not_measured),
+      sub: `${b.holds || ''}${b.holds ? ' · ' : ''}bound in ${b.reachable_from || 'an unrecorded place'}.`,
+    };
+  }
   if (b.error) {
     return {
       tone: 'nodata',
@@ -83,6 +98,8 @@ export function describeTotals(section) {
   const s = section && typeof section === 'object' ? section : {};
   const size = formatBytes(s.total_bytes);
   const cost = formatCost(s.total_cost_usd_month);
+  const why = typeof s.not_measured === 'string' && s.not_measured ? s.not_measured : null;
+  if (!size && why) return { tone: 'nodata', headline: 'not measured', detail: `${sentence(why)}.` };
   if (!size) {
     return {
       tone: 'nodata',
@@ -98,7 +115,7 @@ export function describeTotals(section) {
     detail:
       `${objects}${cost ? `${cost} a month` : 'cost unknown'}` +
       (partial
-        ? ` · ⚠️ covers only ${s.measured} of ${s.of} buckets — the other ${s.of - s.measured} could not be measured, and are NOT counted as empty.`
+        ? ` · ⚠️ covers only ${s.measured} of ${s.of} buckets — the other ${s.of - s.measured} ${why ? `were ${why}` : 'could not be measured'}, and are NOT counted as empty.`
         : ` · all ${s.of} buckets measured`),
   };
 }
