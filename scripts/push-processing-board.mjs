@@ -219,9 +219,18 @@ function parseArgs(argv) {
   return out;
 }
 
+/**
+ * ⚠️ IT DECLARES ITS SECTION (2026-12-03), like the storage and logs pushers.
+ * `X-Estate-Sections: processing` restamps `processing` and nothing else, and
+ * makes the Worker keep its STORED storage/logs over whatever old copy this
+ * draft holds — and drop one it never stored rather than stamp it fresh
+ * (contract §9). Undeclared, this push was whole-board last-write-wins.
+ */
+const DECLARED_SECTIONS = 'processing';
+
 function pushBoard(file, by, url) {
   return new Promise((resolvePromise) => {
-    const args = [PUSHER, file, '--by', by];
+    const args = [PUSHER, file, '--by', by, '--sections', DECLARED_SECTIONS];
     if (url) args.push('--url', url);
     execFile(process.execPath, args, { timeout: PUSH_TIMEOUT_MS }, (err, stdout, stderr) => {
       if (stdout) process.stdout.write(stdout);

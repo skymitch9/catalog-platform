@@ -381,11 +381,17 @@ export const HOME_SECTIONS: readonly string[] = ['processing', 'storage', 'logs'
  * three; without this a project push would roll the pages back, and
  * stampSections() would stamp the old copy fresh because it changed.
  *
- *   nothing declared at all         → the body, as ever (push-processing-board)
+ *   nothing declared at all         → the body, as ever
  *   declared, in the body           → the body's copy
  *   declared, absent from the body  → removed
  *   undeclared, stored              → the STORED copy, whatever the body says
- *   undeclared, only in the body    → the body's copy
+ *   undeclared, only in the body    → DROPPED (2026-12-03)
+ *
+ * ⚠️ WHY THE LAST ROW DROPS. It used to take the body's copy, and
+ * stampSections() then stamped it "now" because it was new — so a section
+ * deleted from the row could come back from somebody's old draft looking
+ * freshly measured. Only its own pusher (which declares it) may bring it back.
+ * A stored board that could not be parsed counts as nothing stored.
  *
  * ⚠️ `agents`, `events` and `usage` are NOT protected: a push without them
  * still deletes them.
@@ -394,19 +400,25 @@ export function carryHomeSections(
   previousBoard: unknown,
   nextBoard: Record<string, unknown>,
   declared: string[] = [],
-): { board: Record<string, unknown>; carried: string[] } {
+): { board: Record<string, unknown>; carried: string[]; dropped: string[] } {
   const prev = previousBoard && typeof previousBoard === 'object' && !Array.isArray(previousBoard)
     ? (previousBoard as Record<string, unknown>)
     : {};
   const board = { ...nextBoard };
   const carried: string[] = [];
-  if (declared.length === 0) return { board, carried };
+  const dropped: string[] = [];
+  if (declared.length === 0) return { board, carried, dropped };
   for (const key of HOME_SECTIONS) {
-    if (declared.includes(key) || !(key in prev)) continue;
-    board[key] = prev[key];
-    carried.push(key);
+    if (declared.includes(key)) continue;
+    if (key in prev) {
+      board[key] = prev[key];
+      carried.push(key);
+    } else if (key in board) {
+      delete board[key];
+      dropped.push(key);
+    }
   }
-  return { board, carried: carried.sort() };
+  return { board, carried: carried.sort(), dropped: dropped.sort() };
 }
 
 /**
@@ -725,5 +737,6 @@ agentBoardRoutes.post('/estate/ops/agent-board', async (c: Context<AppBindings>)
     sections_moved: Object.keys(sectionStamps).filter((k) => sectionStamps[k] === pushedAt),
     project_sections_carried: merged.carried,
     home_sections_carried: home.carried,
+    home_sections_dropped: home.dropped,
   });
 });

@@ -24,6 +24,7 @@ import {
   AGENT_BOARD_MAX_BYTES,
   AGENT_BOARD_ROW_ID,
   agentBoardRoutes,
+  carryHomeSections,
   carryProjectSections,
   checkConductorAuth,
   isProjectSection,
@@ -477,6 +478,7 @@ type HomePushAnswer = {
   sections_moved: string[];
   project_sections_carried: string[];
   home_sections_carried: string[];
+  home_sections_dropped: string[];
 };
 
 /** A row as the container left it: every section stored, every stamp old. */
@@ -569,15 +571,29 @@ for (const name of HOME) {
     assert.ok(!answer.home_sections_carried.includes(name));
   });
 
-  test(`home sections: "${name}" only in the body (nothing stored) is the body's copy`, async () => {
+  test(`⚠️ home sections: "${name}" undeclared and only in the body (nothing stored) is DROPPED, never stamped`, async () => {
+    // A-3 (2026-12-03): this used to take the body's copy, and stampSections()
+    // stamped it "now" because it was new — an old draft's copy came back
+    // looking freshly measured. Only its own (declaring) pusher brings it back.
     const before = container();
     delete before[name];
     const db = seededD1(before);
     const { answer, stored, stamps } = await homePush(db, { ...pcDraft(), project_x: {} }, 'project_x');
+    assert.ok(!(name in stored), 'an undeclared section nobody stored must not arrive from a draft');
+    assert.ok(!(name in stamps), 'and must not be stamped');
+    assert.ok(!answer.sections_moved.includes(name));
+    assert.ok(!answer.home_sections_carried.includes(name));
+    assert.deepEqual(answer.home_sections_dropped, [name]);
+  });
+
+  test(`home sections: "${name}" not stored comes back only from a push that DECLARES it`, async () => {
+    const before = container();
+    delete before[name];
+    const db = seededD1(before);
+    const { answer, stored, stamps } = await homePush(db, pcDraft(), name);
     assert.deepEqual(stored[name], { from: 'pc-draft' });
     assert.notEqual(stamps[name], OLD_STAMP);
-    assert.ok(name in stamps, 'a section nobody had is new, so it is stamped');
-    assert.ok(!answer.home_sections_carried.includes(name), 'taken from the body is not carried');
+    assert.deepEqual(answer.home_sections_dropped, []);
   });
 }
 
@@ -674,12 +690,20 @@ test('home sections: a stored null is a stored copy, and is carried like any oth
   assert.ok(answer.home_sections_carried.includes('processing'));
 });
 
-test('home sections: an unreadable stored board carries nothing and does not lose the push', async () => {
+test('home sections: an unreadable stored board carries nothing, keeps the declared section, and drops undeclared home ones', async () => {
   const db = fakeD1();
   void db.prepare('INSERT').bind(1, 'not json', OLD_STAMP, 'x', null).run();
   const { answer, stored } = await homePush(db, { ...pcDraft(), project_x: {} }, 'project_x');
-  assert.deepEqual(stored.processing, { from: 'pc-draft' });
+  assert.deepEqual(stored.project_x, {});
+  assert.deepEqual(stored.agents, ['a-new']);
+  assert.ok(!('processing' in stored), 'unparseable counts as nothing stored, so the draft copy is not believed');
   assert.deepEqual(answer.home_sections_carried, []);
+  assert.deepEqual(answer.home_sections_dropped, ['logs', 'processing', 'storage']);
+});
+
+test('carryHomeSections: nothing declared drops nothing', () => {
+  const out = carryHomeSections({}, { processing: 1, storage: 2 }, []);
+  assert.deepEqual(out, { board: { processing: 1, storage: 2 }, carried: [], dropped: [] });
 });
 
 test('a stored board that cannot be READ refuses the push, and nothing is overwritten', async () => {

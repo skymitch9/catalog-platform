@@ -1,9 +1,9 @@
 # Agent board — the pushed state blob   (Information Reference)
 
 > **Audience:** Claude sessions and whoever writes the next pusher.
-> **Status:** TRACKED. Last verified: **2026-12-01** for §9's home-section rule
-> only (read off `carryHomeSections()` and its tests; NOT against the live
-> Worker). **2026-09-27** for §11 only (per-project
+> **Status:** TRACKED. Last verified: **2026-12-03** for §9's home-section rule
+> only (read off `carryHomeSections()` and its tests on branch
+> `feat/a2-a3-board-lanes`; NOT against the live Worker, which was not deployed). **2026-09-27** for §11 only (per-project
 > sections) — read off `project-cards.js`, `push-project-board.mjs` and
 > `carryProjectSections()`, all exercised by tests and a headless render with a
 > stubbed board; ⚠️ NOT yet against the live Worker (auth-worker not deployed
@@ -357,11 +357,18 @@ push that **declares at least one section** in `X-Estate-Sections`:
 | declared, in the body | the body's copy |
 | declared, **absent** from the body | removed |
 | **undeclared**, already stored | the **stored** copy, whatever the body says; its stamp does not move |
-| undeclared, only in the body | the body's copy |
+| undeclared, only in the body | **dropped** (since 2026-12-03) — never stamped |
+
+The last row used to take the body's copy, and the content-diff stamp then
+called it fresh because it was new: a section gone from the row could come back
+from an old draft looking just measured. Now only a push that DECLARES a home
+section can put it back. A stored board that cannot be parsed counts as nothing
+stored.
 
 A push that declares **nothing** is whole-board last-write-wins for the three,
-as before: `push-processing-board.mjs` declares nothing on purpose. The POST's
-answer lists `home_sections_carried`. ⚠️ `agents`, `events` and `usage` are NOT
+as before. All three home pushers declare their own section
+(`push-processing-board.mjs` since 2026-12-03; it declared nothing until then).
+The POST's answer lists `home_sections_carried` and `home_sections_dropped`. ⚠️ `agents`, `events` and `usage` are NOT
 protected: a pusher without the conductor's draft (the container included)
 deletes them whether or not it declares its section.
 
