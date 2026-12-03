@@ -598,7 +598,7 @@ for (const name of HOME) {
 }
 
 test('home sections: a push that declares NOTHING behaves as before — the body wins, and an absent one goes', async () => {
-  // push-processing-board declares nothing on purpose.
+  // An undeclaring pusher (push-agent-board.mjs without --sections) is whole-board last-write-wins.
   for (const header of [null, '', ' , ,']) {
     const db = seededD1(container());
     const body: Record<string, unknown> = { ...pcDraft(), storage: container().storage };
