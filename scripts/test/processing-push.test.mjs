@@ -123,6 +123,6 @@ test('B-1: an unreadable report on disk is a row in words, and the push still go
   const r = await runPusher({ files: { 'output_files/transcription_report.json': '{ not json' } });
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(r.board.processing.queue, [
-    { lane: 'transcription-report-unreadable', count: null, note: 'transcription_report.json could not be read' },
+    { lane: 'transcription-report-unreadable', count: null, value: 'unreadable' },
   ]);
 });

@@ -39,9 +39,20 @@ const len = (x) => (Array.isArray(x) ? x.length : null);
 const keysOf = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).length : null);
 const isObj = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 
+/*
+ * ⚠️ WORDS GO IN THE TILE'S VALUE, NOT UNDER IT (owner, 2026-12-03: "tile value
+ * only"). A row with no number carries `value`: a few words the page shows in
+ * the number's place. No row here carries a `note`, which the page prints as a
+ * grey line under the tile.
+ */
+export const VALUE_MAX = 60;
+const short = (s) => (s.length > VALUE_MAX ? `${s.slice(0, VALUE_MAX - 1)}…` : s);
+/** A lane whose list is missing from the file: no number, and it says so. */
+const countRow = (lane, count) => (count === null ? { lane, count: null, value: 'not reported' } : { lane, count });
+
 /** `{state:'absent'|'unreadable'|'ok', data?, mtimeMs?}` — what the pusher read. */
-function unreadableRow(lane, name) {
-  return { lane, count: null, note: `${name} could not be read` };
+function unreadableRow(lane) {
+  return { lane, count: null, value: 'unreadable' };
 }
 
 /** The report's own clock, else the file's mtime, else null. */
@@ -57,13 +68,13 @@ export function reportAtMs(read) {
  * @param {{state:string,data?:any,mtimeMs?:number}} input.report  transcription_report.json
  * @param {{state:string,data?:any}} [input.jobs]                   transcription_jobs.json
  * @param {number} input.nowMs
- * @returns {Array<{lane:string,count:number|null,note?:string}>|null}
+ * @returns {Array<{lane:string,count:number|null,value?:string}>|null}
  *   null when the report is ABSENT — the server job has never written one.
  */
 export function transcriptionQueueRows({ report, jobs = { state: 'absent' }, nowMs }) {
   if (!report || report.state === 'absent') return null;
   if (report.state !== 'ok' || !isObj(report.data)) {
-    return [unreadableRow('transcription-report-unreadable', 'transcription_report.json')];
+    return [unreadableRow('transcription-report-unreadable')];
   }
   const r = report.data;
   const rows = [];
@@ -73,12 +84,12 @@ export function transcriptionQueueRows({ report, jobs = { state: 'absent' }, now
     rows.push({
       lane: 'transcription-report-stale',
       count: null,
-      note: atMs === null ? 'the report carries no time' : `last written ${new Date(atMs).toISOString()}`,
+      value: atMs === null ? 'no time in it' : `written ${new Date(atMs).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     });
   }
 
   if (typeof r.blocked === 'string' && r.blocked.trim()) {
-    rows.push({ lane: 'gpu-not-sending', count: null, note: r.blocked.trim().slice(0, 300) });
+    rows.push({ lane: 'gpu-not-sending', count: null, value: short(r.blocked.trim().replace(/\s+/g, ' ')) });
   }
 
   const open = len(r.open);
@@ -88,18 +99,18 @@ export function transcriptionQueueRows({ report, jobs = { state: 'absent' }, now
   const running = open !== null && waiting !== null && open - waiting - restored >= 0 ? open - waiting - restored : null;
   const queued = waiting !== null && sent !== null ? waiting + restored + sent : null;
 
-  rows.push({ lane: 'gpu-running', count: running });
-  rows.push({ lane: 'gpu-queued', count: queued });
-  rows.push({ lane: 'gpu-placed', count: len(r.placed) });
-  rows.push({ lane: 'gpu-failed', count: len(r.failed) });
+  rows.push(countRow('gpu-running', running));
+  rows.push(countRow('gpu-queued', queued));
+  rows.push(countRow('gpu-placed', len(r.placed)));
+  rows.push(countRow('gpu-failed', len(r.failed)));
 
   if (jobs && jobs.state === 'ok' && isObj(jobs.data)) {
     const m = jobs.data;
-    rows.push({ lane: 'gpu-withdrawn', count: len(m.withdrawn) });
-    if ('bad' in m) rows.push({ lane: 'gpu-bad', count: keysOf(m.bad) });
-    if ('unsent' in m) rows.push({ lane: 'gpu-unsent', count: keysOf(m.unsent) });
+    rows.push(countRow('gpu-withdrawn', len(m.withdrawn)));
+    if ('bad' in m) rows.push(countRow('gpu-bad', keysOf(m.bad)));
+    if ('unsent' in m) rows.push(countRow('gpu-unsent', keysOf(m.unsent)));
   } else if (jobs && jobs.state !== 'absent') {
-    rows.push(unreadableRow('transcription-jobs-unreadable', 'transcription_jobs.json'));
+    rows.push(unreadableRow('transcription-jobs-unreadable'));
   }
   return rows;
 }

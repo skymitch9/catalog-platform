@@ -811,6 +811,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
   background: var(--et-surface);
 }
 .queue-count { font-family: var(--et-font-display); font-size: var(--et-text-heading); font-weight: 700; line-height: 1; }
+.queue-count.queue-words { font-size: var(--et-text-body); line-height: 1.25; overflow-wrap: anywhere; }
 .queue-lane { color: var(--et-muted); font-size: var(--et-text-micro); font-weight: 600; }
 
 /* --- GABI Knowledge: the FINISHED count ----------------------------------

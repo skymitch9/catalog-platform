@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { REPORT_STALE_MS, chooseQueue, transcriptionQueueRows } from '../lib/transcription-queue.mjs';
+import { REPORT_STALE_MS, VALUE_MAX, chooseQueue, transcriptionQueueRows } from '../lib/transcription-queue.mjs';
 import { buildProcessingSection } from '../lib/processing-board.mjs';
 
 const SHA = 'a'.repeat(64);
@@ -66,8 +66,26 @@ test('blocked is said in words, as its own row with no number', () => {
   const blocked = 'the owner paused ingestion until 06:00';
   const rows = transcriptionQueueRows({ report: ok({ ...REPORT, blocked }), nowMs: NOW });
   const row = rows.find((r) => r.lane === 'gpu-not-sending');
-  assert.deepEqual(row, { lane: 'gpu-not-sending', count: null, note: blocked });
+  assert.deepEqual(row, { lane: 'gpu-not-sending', count: null, value: blocked });
   assert.ok(!transcriptionQueueRows({ report: ok(REPORT), nowMs: NOW }).some((r) => r.lane === 'gpu-not-sending'));
+});
+
+test('a long reason is cut to fit the tile value, one line', () => {
+  const blocked = 'the owner paused ingestion\nuntil the window opens, and a backlog guard also holds new work back for now';
+  const row = transcriptionQueueRows({ report: ok({ ...REPORT, blocked }), nowMs: NOW }).find((r) => r.lane === 'gpu-not-sending');
+  assert.equal(row.value.length, VALUE_MAX);
+  assert.ok(row.value.endsWith('…') && !row.value.includes('\n'));
+});
+
+test('owner 2026-12-03 "tile value only": no row carries a note (a grey line under the tile)', () => {
+  const late = NOW + REPORT_STALE_MS + 60_000;
+  const all = [
+    ...transcriptionQueueRows({ report: ok({ ...REPORT, blocked: 'paused' }), jobs: { state: 'unreadable' }, nowMs: late }),
+    ...transcriptionQueueRows({ report: { state: 'unreadable' }, nowMs: NOW }),
+    ...transcriptionQueueRows({ report: ok({ blocked: '' }), nowMs: NOW }),
+  ];
+  assert.ok(all.every((r) => !('note' in r)), JSON.stringify(all.filter((r) => 'note' in r)));
+  assert.ok(all.every((r) => r.count !== null || (typeof r.value === 'string' && r.value)), 'every row without a number has words');
 });
 
 test('⚠️ a missing or malformed list is count null, never 0', () => {
@@ -95,13 +113,13 @@ test('an absent report gives null (no lanes from it); an unreadable one says so 
   assert.equal(transcriptionQueueRows({ report: { state: 'absent' }, nowMs: NOW }), null);
   for (const report of [{ state: 'unreadable' }, ok(null), ok([1, 2])]) {
     const rows = transcriptionQueueRows({ report, nowMs: NOW });
-    assert.deepEqual(rows, [{ lane: 'transcription-report-unreadable', count: null, note: 'transcription_report.json could not be read' }]);
+    assert.deepEqual(rows, [{ lane: 'transcription-report-unreadable', count: null, value: 'unreadable' }]);
   }
 });
 
 test('an unreadable memo says so; an absent memo adds nothing', () => {
   const bad = transcriptionQueueRows({ report: ok(REPORT), jobs: { state: 'unreadable' }, nowMs: NOW });
-  assert.ok(bad.some((r) => r.lane === 'transcription-jobs-unreadable' && r.count === null && /could not be read/.test(r.note)));
+  assert.ok(bad.some((r) => r.lane === 'transcription-jobs-unreadable' && r.count === null && r.value === 'unreadable'));
   const none = transcriptionQueueRows({ report: ok(REPORT), jobs: { state: 'absent' }, nowMs: NOW });
   assert.ok(!none.some((r) => /withdrawn|bad|jobs/.test(r.lane)));
 });
@@ -120,7 +138,7 @@ test('⚠️ an old report says how old, and keeps its numbers', () => {
   const rows = transcriptionQueueRows({ report: ok(REPORT), nowMs: late });
   assert.equal(rows[0].lane, 'transcription-report-stale');
   assert.equal(rows[0].count, null);
-  assert.match(rows[0].note, /^last written 2026-12-03T08:00:04/);
+  assert.equal(rows[0].value, 'written 2026-12-03 08:00 UTC');
   assert.equal(byLane(rows)['gpu-running'], 2);
 });
 

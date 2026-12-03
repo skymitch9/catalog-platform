@@ -230,12 +230,12 @@ function normaliseQueue(section) {
   if (rows.length) {
     return rows.map((r) => {
       const o = r && typeof r === 'object' ? r : {};
-      return { lane: str(o.lane) || str(o.name), count: countOf(o.count ?? o.depth), note: str(o.note) };
+      return { lane: str(o.lane) || str(o.name), count: countOf(o.count ?? o.depth), value: str(o.value), note: str(o.note) };
     });
   }
   const map = objectSection(section, 'queue');
   if (!map) return [];
-  return Object.keys(map).map((lane) => ({ lane, count: countOf(map[lane]), note: '' }));
+  return Object.keys(map).map((lane) => ({ lane, count: countOf(map[lane]), value: '', note: '' }));
 }
 
 function renderQueue(rows) {
@@ -248,10 +248,14 @@ function renderQueue(rows) {
   const grid = el('div', 'queue-grid');
   for (const row of rows) {
     const tile = el('div', 'queue-tile');
-    tile.append(el('div', 'queue-count', row.count === null ? '—' : row.count.toLocaleString()));
+    // A row with no number may carry `value`: its words go in the number's place, and nothing goes under the tile
+    // (owner, 2026-12-03: "tile value only").
+    const words = row.count === null && row.value;
+    if (words) tile.append(el('div', 'queue-count queue-words', row.value));
+    else tile.append(el('div', 'queue-count', row.count === null ? '—' : row.count.toLocaleString()));
     tile.append(el('div', 'queue-lane', laneLabel(row.lane)));
-    if (row.note) tile.append(el('p', 'proc-meta', row.note));
-    else if (row.count === null) tile.append(el('p', 'proc-meta', 'no count in the push'));
+    if (!words && row.note) tile.append(el('p', 'proc-meta', row.note));
+    else if (!words && row.count === null) tile.append(el('p', 'proc-meta', 'no count in the push'));
     grid.append(tile);
   }
   queueEl.append(grid);
