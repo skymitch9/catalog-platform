@@ -238,6 +238,17 @@ would look empty rather than wrong. Known lanes get friendly labels
 dropped or relabelled "other" — a new lane is the arrival of a whole processing
 route and must not vanish.
 
+**Where the queue comes from on the server (2026-12-03).** The board container
+reads `$ESTATE_OUTPUT_FILES` (default `/catalog/output_files`), where
+audiobook_catalog's `app/tools/transcription_jobs.py` writes
+`transcription_report.json` (one tick) and `transcription_jobs.json` (its memo)
+every 15 minutes. Those become the `gpu-*` lanes; the key-by-key meaning is the
+header of [`scripts/lib/transcription-queue.mjs`](../../scripts/lib/transcription-queue.mjs).
+The nightly log's `queue:` line is used only when that report is absent or the
+log line is newer. A missing list is `count: null`, an unreadable file is a row
+saying so, and a report older than 2 hours gets a row saying when it was
+written.
+
 **`packs.as_of`** — the manifest's own clock, a third one. It may have been read
 hours before the board was pushed; showing the counts under the push age alone
 would silently promote a stale count to a fresh one.

@@ -88,6 +88,17 @@ const PROGRESS_PATH = join(TRAINING_ROOT, 'work', 'transcribe_progress.json');
  */
 const QUEUE_SUMMARY_PATH = join(TRAINING_ROOT, 'queue_summary.json');
 
+/**
+ * The SERVER's transcription job writes here (audiobook_catalog
+ * `app/tools/transcription_jobs.py`, every 15-minute tick). In the board
+ * container this is the read-only mount of the pipeline's output_files. Its
+ * report's lanes win over the nightly log's queue line unless the log is newer
+ * (scripts/lib/transcription-queue.mjs).
+ */
+const OUTPUT_FILES = process.env.ESTATE_OUTPUT_FILES || '/catalog/output_files';
+const TRANSCRIPTION_REPORT_PATH = join(OUTPUT_FILES, 'transcription_report.json');
+const TRANSCRIPTION_JOBS_PATH = join(OUTPUT_FILES, 'transcription_jobs.json');
+
 const DEFAULT_BOARD_FILE = join(REPO_ROOT, '.local', 'agent-board.json');
 const PUSHER = join(REPO_ROOT, 'scripts', 'push-agent-board.mjs');
 
@@ -136,6 +147,21 @@ function readJson(path) {
   } catch {
     return null;
   }
+}
+
+/**
+ * A JSON file as a STATE: absent, unreadable, or ok with its mtime. Absent and
+ * unreadable are different sentences on the page, so they are kept apart here.
+ */
+function readJsonState(path) {
+  let mtimeMs;
+  try {
+    mtimeMs = statSync(path).mtimeMs;
+  } catch (err) {
+    return err && err.code === 'ENOENT' ? { state: 'absent' } : { state: 'unreadable' };
+  }
+  const data = readJson(path);
+  return data === null ? { state: 'unreadable' } : { state: 'ok', data, mtimeMs };
 }
 
 function readPackIndex(path) {
@@ -278,6 +304,8 @@ async function main() {
     // impossible, but "should be" is not a guarantee worth a wrong percentage.
     progress: readJson(PROGRESS_PATH),
     queueSummary: readJson(QUEUE_SUMMARY_PATH),
+    transcriptionReport: readJsonState(TRANSCRIPTION_REPORT_PATH),
+    transcriptionJobs: readJsonState(TRANSCRIPTION_JOBS_PATH),
     stateReadAt,
     nowMs: Date.now(),
     maxHistory: args.maxHistory,

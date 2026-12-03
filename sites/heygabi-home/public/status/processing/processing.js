@@ -101,6 +101,18 @@ const LANE_LABELS = {
   'deferred-pdf': 'Deferred PDF (not armed for OCR)',
   'needs-ocr': 'Needs OCR',
   twin: 'Twin (packed from the EPUB)',
+  // The server's transcription job (scripts/lib/transcription-queue.mjs).
+  'gpu-running': 'Transcribing now',
+  'gpu-queued': 'Sent, waiting for the GPU',
+  'gpu-placed': 'Transcribed, packs when unpaused',
+  'gpu-failed': 'Failed, waits for a person',
+  'gpu-withdrawn': 'Withdrawn while paused',
+  'gpu-bad': 'Bad result, refused when unpaused',
+  'gpu-unsent': 'Could not be sent',
+  'gpu-not-sending': 'Not sending new books',
+  'transcription-report-stale': 'Transcription report is old',
+  'transcription-report-unreadable': 'Transcription report unreadable',
+  'transcription-jobs-unreadable': 'Transcription memo unreadable',
 };
 
 /**

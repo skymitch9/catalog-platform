@@ -87,3 +87,42 @@ test('--dry-run sends nothing', async () => {
   assert.equal(r.got.length, 0);
   assert.ok(r.board.processing);
 });
+
+test('B-1: on the server the queue lanes come from output_files (ESTATE_OUTPUT_FILES)', async () => {
+  const sha = 'b'.repeat(64);
+  const report = {
+    at: new Date().toISOString(),
+    blocked: '',
+    sent: [],
+    would_send: [],
+    open: [`run:${sha}`, `wait:${sha}`],
+    waiting: [`wait:${sha}: no worker is awake`],
+    placed: [],
+    finished: [],
+    rejected: [],
+    withdrawn: [],
+    restored: [],
+    problems: [],
+    failed: [],
+  };
+  const r = await runPusher({
+    files: {
+      'output_files/transcription_report.json': JSON.stringify(report),
+      'output_files/transcription_jobs.json': JSON.stringify({ withdrawn: [], pack_tries: {}, bad: {}, places: {} }),
+    },
+  });
+  assert.equal(r.code, 0, r.stderr);
+  const lanes = Object.fromEntries(r.board.processing.queue.map((q) => [q.lane, q.count]));
+  assert.equal(lanes['gpu-running'], 1);
+  assert.equal(lanes['gpu-queued'], 1);
+  assert.equal(lanes['gpu-withdrawn'], 0);
+  assert.equal(lanes['gpu-bad'], 0);
+});
+
+test('B-1: an unreadable report on disk is a row in words, and the push still goes', async () => {
+  const r = await runPusher({ files: { 'output_files/transcription_report.json': '{ not json' } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.board.processing.queue, [
+    { lane: 'transcription-report-unreadable', count: null, note: 'transcription_report.json could not be read' },
+  ]);
+});

@@ -58,6 +58,8 @@
  * different realtime factors, so "~85x" is a range, not a rate.
  */
 
+import { chooseQueue } from './transcription-queue.mjs';
+
 /** Phoenix is a FIXED UTC-7 all year — no DST, ever. That is why a log
  *  timestamp can be turned into an instant with string arithmetic and no
  *  timezone database. The ingester stamps every line "MST" for the same
@@ -635,6 +637,11 @@ function failedRow(bookId, entry, titles) {
  * @param {object|null} [input.queueSummary] parsed queue_summary.json — the
  *        ingester's own per-tier counts. Optional by design: absent means the
  *        audiobook lane is reported whole, never that a tier is empty.
+ * @param {object} [input.transcriptionReport] read state of the server's
+ *        output_files/transcription_report.json (`{state, data, mtimeMs}`); its
+ *        lanes win over the nightly log's unless the log's are newer
+ *        (scripts/lib/transcription-queue.mjs)
+ * @param {object} [input.transcriptionJobs]   read state of transcription_jobs.json
  * @param {string} input.stateReadAt    ISO — when ingest_state.json was read
  * @param {number} input.nowMs
  * @param {number} [input.maxHistory]
@@ -649,6 +656,8 @@ export function buildProcessingSection(input) {
     lock = null,
     progress = null,
     queueSummary = null,
+    transcriptionReport = { state: 'absent' },
+    transcriptionJobs = { state: 'absent' },
     stateReadAt,
     nowMs,
     maxHistory = MAX_HISTORY,
@@ -752,9 +761,22 @@ export function buildProcessingSection(input) {
   // every invocation path writes, so a hand-run chain DOES appear. The queue
   // and history still come from the nightly's log and state, and that
   // difference is exactly what the reader needs to know.
+  //
+  // On the server (2026-12-03) the queue comes from the transcription job's
+  // report instead, and the sentence says so with the report's own time.
+  const queueLine = latestQueueLine(nightly);
+  const queue = chooseQueue({
+    oldRows: queueRows(queueLine, needsOcr, queueSummary),
+    oldAtMs: queueLine ? Date.parse(queueLine.at) : NaN,
+    report: transcriptionReport,
+    jobs: transcriptionJobs,
+    nowMs,
+  });
   notes.push(
-    "Books in flight come from the transcriber's own progress file, so a hand-run chain shows up too; the " +
-      'queue and history below are the nightly ingester\'s',
+    queue.source === 'transcription-report'
+      ? `Queue from the server's transcription report${Number.isFinite(queue.at) ? ` of ${new Date(queue.at).toISOString()}` : ''}; history is the ingest state's`
+      : "Books in flight come from the transcriber's own progress file, so a hand-run chain shows up too; the " +
+          'queue and history below are the nightly ingester\'s',
   );
   packs.note = `${notes.join('. ')}.`;
 
@@ -779,7 +801,7 @@ export function buildProcessingSection(input) {
 
   return {
     in_flight,
-    queue: queueRows(latestQueueLine(nightly), needsOcr, queueSummary),
+    queue: queue.rows,
     packs,
     history,
     failed: failedRows,
