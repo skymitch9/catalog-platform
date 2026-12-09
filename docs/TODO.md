@@ -22,6 +22,27 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
+## ☐ Provision Jamie's two catalogs — requests #4 (games) and #5 (books) (logged 2026-12-08 17:51 Phoenix)
+
+Owner, verbatim (2026-12-08 ~17:40 Phoenix): *"i accepted the request for
+Jamie's board game and physical book library, go ahead and provision those. I
+added the claude keys"*.
+
+- The rows (read 17:4x, `estate_auth.catalog_request`): **#4** `games`
+  `bamie-games` "Jamie" and **#5** `books` `bamie` "Bamie", requester Jamie
+  (email by name only in D1), both `accepted` with `owner_key_set = 1`.
+- "The claude keys" are the owner's **sealed envelopes** from Accept:
+  `estate-catalog-keys/owner/4.json` and `owner/5.json`, both PRESENT (checked
+  by name through each provisioner's `--dry`; no value was read).
+- Derived: `games2` → env `bamie-games`, D1 `board-game-catalog-2nd`, bucket
+  `game-covers-2nd`, covers `gamecovers2.heygabi.ai`. `library3` → env
+  `bamie`, D1 `library-catalog-3rd`, bucket `library-3rd-covers`.
+- ☐ Firebase authorised domains · ☐ auth-worker registration (both ids, one
+  commit) + migrate + deploy · ☐ each provisioner, real run · ☐ verify live ·
+  ☐ mark both rows `live` + the registry rows · ☐ docs.
+- Left DARK by design, owner's call each: the index ledger + push tokens,
+  `READ_ORIGINS`, the `/status` CSP, `PEERS`, and Jamie's own `vis_` grants.
+
 ## ☐ 🧑 OWNER — re-point the estate at `C:\Users\nbasl\repos\` so the OneDrive junctions stop being load-bearing (logged 2026-11-25 Phoenix)
 
 Owner, verbatim: *"Read all docs and make sure that everything is working now
