@@ -9,6 +9,60 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-08 19:08 Phoenix — FIXED: the `/seen` vocabulary regression — the index + audiobook Workers need redeploying (from the Jamie provisioning, 2026-12-08)
+
+Split out of the Jamie item (moved whole to `DONE.md` 2026-12-08 18:46) because
+it is still open. The library and games consumers of the 7-name vocabulary are
+handled there; these two Workers are not.
+
+- 🔴 **REGRESSION I CAUSED, LIVE SINCE 00:57:56Z (2026-12-08 17:57 Phoenix).**
+  The auth Worker answers an OWNER's `/seen` with the full `CATALOGS` (now 7
+  names). The deployed `index-worker` (`df96056`) and `audiobook-worker`
+  (`a541645`) still bundle the 5-name vocabulary, and `parseVisibility()`
+  rejects any unknown name — so their visibility parses as **null**. Reach:
+  the SECOND address on the auth Worker's `OWNER_EMAILS` (those two Workers
+  list only the first, so it takes the `/seen` path): estate search scope falls
+  to the public slice, and the ebook shelf answers `no_ebooks_grant` 403. The
+  same will hit the first person granted `vis_games2`/`vis_library3`.
+  **Fix = deploy both Workers at HEAD** (measured: `5267296` is the only commit
+  in either's `<live>..HEAD -- apps/<w> packages/`; index migrations: none
+  pending; index typecheck + 210/210). ⛔ Both routes were REFUSED to this
+  session by the permission classifier — bare `wrangler deploy`, and
+  `gh workflow run deploy.yml -f target=index-worker`. Owner's call: deploy
+  them (`gh workflow run deploy.yml -f target=index-worker`, then
+  `-f target=audiobook-worker`). ~~or roll `estate-auth` back to `ed6db526`~~
+  ⚠️ **Rollback is NO LONGER an option (18:5x):** both of Jamie's live sites
+  depend on `games2`/`library3` being registered and on their CORS origins.
+- 🔴 **THE LIVE TRAP, until those deploys:** `/admin` now renders toggles for
+  `games2` and `library3`. Switching ANYONE on (Jamie included) puts a name in
+  their `/seen` answer that the index and audiobook Workers reject — their
+  ebook shelf and estate search break exactly as the second owner account's did.
+- 📝 Runbook gap to fix after: both provisioners' PAUSE #2 and design §7.6a say
+  "migrate, deploy auth" with no step for the Workers that PARSE `/seen`. A
+  wider vocabulary must reach every consumer BEFORE the auth Worker sends it.
+- ✅ 2026-12-08 ~19:0x: `library_catalog` main (`9dec8fc6`) + padhard
+  (`0e3b8917`) and `Board_Game_Catalog` main (`54d79aa6`) redeployed with the
+  7-name copy (owner: *"Add allow rule"*; the existing `npm run deploy` rules
+  covered them in their plain form). Recorded in each repo's `DONE.md`.
+- ☐ 🧑 **What is left is these two Workers, and they need ONE new allow rule**
+  in `~/.claude/settings.json` `permissions.allow` (the session may not edit its
+  own permissions): `"Bash(gh workflow run deploy.yml -f target=index-worker)"`
+  and `"Bash(gh workflow run deploy.yml -f target=audiobook-worker)"`.
+- ✅ **Fixed 2026-12-08 19:05–19:08 Phoenix — the owner ran both CI deploys**
+  (*"you should be able to run it but i ran it for now"*): runs `48210193009`
+  (index-worker → `2a9a3099`) and `48210196961` (audiobook-worker →
+  `083ec87b`) at `77b1507`, tests job green in both. Measured before: no commit
+  but `5267296` touched either Worker's paths or `packages/` since its last
+  deploy. Measured after: both `/api/health` 200, `wrangler deployments list`
+  shows the new versions at 100%. The window was 00:57:56Z → 02:08:15Z
+  (~1 h 10 min). ⚠️ NOT verified: the affected second owner account itself
+  (its ebook shelf and estate search) — only that account can check.
+- ⚠️ Still true for next time, and not done: the allow rule for
+  `gh workflow run deploy.yml -f target=…` is NOT in `~/.claude/settings.json`,
+  so a session cannot run these deploys; and the runbook/design gap above
+  (consumers before the auth Worker) is recorded in the design's 2026-12-08
+  banner but not yet in either provisioner's printed PAUSE #2.
+
 ## ✅ 2026-12-08 18:5x Phoenix — CLOSED: Shelf access follows the estate automatically — Access External Evaluation (asked 2026-10-15 22:2x Phoenix)
 
 Owner, verbatim: *"Add anyone with access to audiobook catalog"* then *"Let's do the auto update todo now"*.
