@@ -147,6 +147,9 @@ export const PROBEABLE_ORIGINS = [
   // Two different kinds of host, one CSP.
   'https://ebooks.heygabi.ai',
   'https://audiobook-api.heygabi.ai',
+  // Jamie's two catalogs, owner 'Yes' 2026-12-08 (decision 9). Same two lines in _headers.
+  'https://bamie.heygabi.ai',
+  'https://bamie-games.heygabi.ai',
 ];
 
 /**
