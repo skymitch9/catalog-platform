@@ -2,6 +2,17 @@
 
 > **Audience:** Claude sessions first, the owner second.
 >
+> ✅ **AMENDED 2026-12-08 — BOTH PROVISIONERS HAVE NOW RUN FOR REAL.** Jamie's
+> requests #4 (games → `bamie-games.heygabi.ai`, `games2`) and #5 (books →
+> `bamie.heygabi.ai`, `library3`) are LIVE. Every "nothing has run past `--dry`"
+> line below is history. Two gaps this design did not name, found by running it:
+> (1) **a wider visibility vocabulary must reach every Worker that PARSES `/seen`
+> (index, audiobook, every catalog) BEFORE the auth Worker sends it** — §7.6a's
+> "migrate, deploy auth" caused a live regression for an owner account; and (2)
+> each catalog repo has its own identity ALLOWLIST (`library_catalog`
+> `packages/estate-auth/src/gate.ts` `ESTATE_APPS`; the games twin's
+> `estate-app.ts`) that a new id must join. Record: `../DONE.md`, 2026-12-08.
+>
 > ✅ **AMENDED 2026-09-06 (multi-library survey dispatch 4, agent W10-FED-PROV):
 > §7.6b is NEW — the estate INDEX's hand-edit ledger.** §7.6a counted nine edits
 > in the auth Worker and stopped there; the survey counted the estate at **~28

@@ -43,14 +43,40 @@ handled there; these two Workers are not.
   session by the permission classifier — bare `wrangler deploy`, and
   `gh workflow run deploy.yml -f target=index-worker`. Owner's call: deploy
   them (`gh workflow run deploy.yml -f target=index-worker`, then
-  `-f target=audiobook-worker`), or roll `estate-auth` back to `ed6db526`
-  (0024 is additive and can stay).
+  `-f target=audiobook-worker`). ~~or roll `estate-auth` back to `ed6db526`~~
+  ⚠️ **Rollback is NO LONGER an option (18:5x):** both of Jamie's live sites
+  depend on `games2`/`library3` being registered and on their CORS origins.
+- 🔴 **THE LIVE TRAP, until those deploys:** `/admin` now renders toggles for
+  `games2` and `library3`. Switching ANYONE on (Jamie included) puts a name in
+  their `/seen` answer that the index and audiobook Workers reject — their
+  ebook shelf and estate search break exactly as the second owner account's did.
 - 📝 Runbook gap to fix after: both provisioners' PAUSE #2 and design §7.6a say
   "migrate, deploy auth" with no step for the Workers that PARSE `/seen`. A
   wider vocabulary must reach every consumer BEFORE the auth Worker sends it.
-- ☐ Also open from the same change: `library_catalog` main + padhard still
-  run the 5-name copy (redeploy refused to the session; their visibility is
-  cached and logged only, so inert) — that repo's `docs/TODO.md` has the row.
+- ☐ Also open from the same change: `library_catalog` main + padhard AND
+  `Board_Game_Catalog` main still run the 5-name copy (redeploys refused to the
+  session as existing production; on those Workers visibility is cached and
+  logged, never enforced, so inert) — each repo's `docs/TODO.md` has the row.
+
+## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)
+
+- ☐ **Backups.** `.github/workflows/backup.yml` lists D1s and buckets BY NAME,
+  and so do the retention prefixes and `KNOWN_BACKUP_PREFIXES` (one test asserts
+  all three agree). `library-catalog-3rd` (`7eb7b0d3-…`) and
+  `board-game-catalog-2nd` (`c01fa4de-…`) are in none of them; nor are buckets
+  `library-3rd-covers` / `game-covers-2nd`. All four were EMPTY at provisioning,
+  so nothing is at risk yet — it starts mattering with Jamie's first entry. Add
+  them in one change, with `docs/access/RECOVERY.md` rows (padhard's
+  2026-08-18 entry is the precedent — it was found missing by a restore drill).
+  ⚠️ A provisioner step that prints this would stop it recurring.
+- ☐ ❓ OWNER: **without `--seed-owner`, both provisioners still write the
+  requester's email into the public `wrangler.toml`** (`OWNER_EMAILS`, the
+  design's §7.2 step 9 option 1). Make `--seed-owner` the default? His call.
+- ✅ 18:5x: the public registry (`index.heygabi.ai/api/catalogs`, no sign-in)
+  served Jamie's FULL display name as `owner` on both rows (step 12 copies
+  `requester_display_name`); Samantha's row reads a first name. Trimmed to
+  "Jamie" with one reversible `UPDATE estate_catalog` (2 rows). The provisioners
+  still copy the full name — same decision as above.
 
 ## ☐ Remove the owner's address from every `wrangler.toml` (asked 2026-12-08 ~18:1x Phoenix)
 
@@ -986,7 +1012,7 @@ around it — noted only so the next check has two redeploy times, not one.
 - [ ] 🔴 **What NOBODY has exercised — from dispatch 4's own report, said
       plainly so it does not decay into an assumption:** ~~the provisioners do
       **not** print the `/admin` and `/status` host-row edits a new instance
-      needs;~~ **no instance has ever been provisioned by either script** (both
+      needs;~~ ~~**no instance has ever been provisioned by either script**~~ ✅ **FALSE since 2026-12-08: both scripts provisioned Jamie's two catalogs (DONE.md top entry)** (both
       are `--dry` only); and **no live peer push has been watched** against the
       registry. ⚠️ `PEERS` membership is still added by hand, and that is
       deliberate — a directory that enrolled catalogs into peer networks would
