@@ -22,32 +22,12 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
-## ☐ Provision Jamie's two catalogs — requests #4 (games) and #5 (books) (logged 2026-12-08 17:51 Phoenix)
+## ☐ 🔴 `/seen` vocabulary regression — the index + audiobook Workers need redeploying (from the Jamie provisioning, 2026-12-08)
 
-Owner, verbatim (2026-12-08 ~17:40 Phoenix): *"i accepted the request for
-Jamie's board game and physical book library, go ahead and provision those. I
-added the claude keys"*.
+Split out of the Jamie item (moved whole to `DONE.md` 2026-12-08 18:46) because
+it is still open. The library and games consumers of the 7-name vocabulary are
+handled there; these two Workers are not.
 
-- The rows (read 17:4x, `estate_auth.catalog_request`): **#4** `games`
-  `bamie-games` "Jamie" and **#5** `books` `bamie` "Bamie", requester Jamie
-  (email by name only in D1), both `accepted` with `owner_key_set = 1`.
-- "The claude keys" are the owner's **sealed envelopes** from Accept:
-  `estate-catalog-keys/owner/4.json` and `owner/5.json`, both PRESENT (checked
-  by name through each provisioner's `--dry`; no value was read).
-- Derived: `games2` → env `bamie-games`, D1 `board-game-catalog-2nd`, bucket
-  `game-covers-2nd`, covers `gamecovers2.heygabi.ai`. `library3` → env
-  `bamie`, D1 `library-catalog-3rd`, bucket `library-3rd-covers`.
-- ✅ Firebase authorised domains — `bamie.heygabi.ai` + `bamie-games.heygabi.ai`
-  added 2026-12-08 ~18:1x through the console in the owner's Chrome (his order:
-  *"add the firebase urls for me, im logged in"*). ⚠️ The project is visible
-  only to the SECOND Google account (`/u/1/`); `/u/0/` says it does not exist.
-  MEASURED after: both provisioners' `--dry` read the live list and print
-  `✅ measured … is on the audiobook-catalog authorised list`. (gcloud's local
-  credential gets 403 on that config — it is the other account.)
-- ✅ auth-worker registration, both ids, `5267296` — migration **0024** applied,
-  `estate-auth` live as `b4fbf2d5` (00:57:56Z). Measured live: `/api/health`
-  200; the session-token preflight echoes both new origins, still refuses an
-  unknown one. `/admin` vocabulary deployed as heygabi-home `2e091de1`.
 - 🔴 **REGRESSION I CAUSED, LIVE SINCE 00:57:56Z (2026-12-08 17:57 Phoenix).**
   The auth Worker answers an OWNER's `/seen` with the full `CATALOGS` (now 7
   names). The deployed `index-worker` (`df96056`) and `audiobook-worker`
@@ -68,13 +48,9 @@ added the claude keys"*.
 - 📝 Runbook gap to fix after: both provisioners' PAUSE #2 and design §7.6a say
   "migrate, deploy auth" with no step for the Workers that PARSE `/seen`. A
   wider vocabulary must reach every consumer BEFORE the auth Worker sends it.
-- ✅ DECIDED 2026-12-08 ~18:1x — owner, verbatim: *"we have jamie in the
-  estate, can we just grant her admin to her board and book libraries"*. So
-  Jamie is an `app_user` **admin** on both new sites (a row seeded after the
-  migration, before the first deploy) and her address is NOT written into
-  either public `wrangler.toml`. (Jamie's estate row: `approved`.)
-- ☐ each provisioner, real run · ☐ verify live · ☐ mark both rows `live` +
-  the registry rows · ☐ docs.
+- ☐ Also open from the same change: `library_catalog` main + padhard still
+  run the 5-name copy (redeploy refused to the session; their visibility is
+  cached and logged only, so inert) — that repo's `docs/TODO.md` has the row.
 
 ## ☐ Remove the owner's address from every `wrangler.toml` (asked 2026-12-08 ~18:1x Phoenix)
 

@@ -9,6 +9,101 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-08 18:46 Phoenix — PROVISIONED Jamie's two catalogs — requests #4 (games) and #5 (books) (logged 2026-12-08 17:51 Phoenix)
+
+Owner, verbatim (2026-12-08 ~17:40 Phoenix): *"i accepted the request for
+Jamie's board game and physical book library, go ahead and provision those. I
+added the claude keys"*.
+
+- The rows (read 17:4x, `estate_auth.catalog_request`): **#4** `games`
+  `bamie-games` "Jamie" and **#5** `books` `bamie` "Bamie", requester Jamie
+  (email by name only in D1), both `accepted` with `owner_key_set = 1`.
+- "The claude keys" are the owner's **sealed envelopes** from Accept:
+  `estate-catalog-keys/owner/4.json` and `owner/5.json`, both PRESENT (checked
+  by name through each provisioner's `--dry`; no value was read).
+- Derived: `games2` → env `bamie-games`, D1 `board-game-catalog-2nd`, bucket
+  `game-covers-2nd`, covers `gamecovers2.heygabi.ai`. `library3` → env
+  `bamie`, D1 `library-catalog-3rd`, bucket `library-3rd-covers`.
+- ✅ Firebase authorised domains — `bamie.heygabi.ai` + `bamie-games.heygabi.ai`
+  added 2026-12-08 ~18:1x through the console in the owner's Chrome (his order:
+  *"add the firebase urls for me, im logged in"*). ⚠️ The project is visible
+  only to the SECOND Google account (`/u/1/`); `/u/0/` says it does not exist.
+  MEASURED after: both provisioners' `--dry` read the live list and print
+  `✅ measured … is on the audiobook-catalog authorised list`. (gcloud's local
+  credential gets 403 on that config — it is the other account.)
+- ✅ auth-worker registration, both ids, `5267296` — migration **0024** applied,
+  `estate-auth` live as `b4fbf2d5` (00:57:56Z). Measured live: `/api/health`
+  200; the session-token preflight echoes both new origins, still refuses an
+  unknown one. `/admin` vocabulary deployed as heygabi-home `2e091de1`.
+- 🔴 **REGRESSION I CAUSED, LIVE SINCE 00:57:56Z (2026-12-08 17:57 Phoenix).**
+  The auth Worker answers an OWNER's `/seen` with the full `CATALOGS` (now 7
+  names). The deployed `index-worker` (`df96056`) and `audiobook-worker`
+  (`a541645`) still bundle the 5-name vocabulary, and `parseVisibility()`
+  rejects any unknown name — so their visibility parses as **null**. Reach:
+  the SECOND address on the auth Worker's `OWNER_EMAILS` (those two Workers
+  list only the first, so it takes the `/seen` path): estate search scope falls
+  to the public slice, and the ebook shelf answers `no_ebooks_grant` 403. The
+  same will hit the first person granted `vis_games2`/`vis_library3`.
+  **Fix = deploy both Workers at HEAD** (measured: `5267296` is the only commit
+  in either's `<live>..HEAD -- apps/<w> packages/`; index migrations: none
+  pending; index typecheck + 210/210). ⛔ Both routes were REFUSED to this
+  session by the permission classifier — bare `wrangler deploy`, and
+  `gh workflow run deploy.yml -f target=index-worker`. Owner's call: deploy
+  them (`gh workflow run deploy.yml -f target=index-worker`, then
+  `-f target=audiobook-worker`), or roll `estate-auth` back to `ed6db526`
+  (0024 is additive and can stay).
+- 📝 Runbook gap to fix after: both provisioners' PAUSE #2 and design §7.6a say
+  "migrate, deploy auth" with no step for the Workers that PARSE `/seen`. A
+  wider vocabulary must reach every consumer BEFORE the auth Worker sends it.
+- ✅ DECIDED 2026-12-08 ~18:1x — owner, verbatim: *"we have jamie in the
+  estate, can we just grant her admin to her board and book libraries"*. So
+  Jamie is an `app_user` **admin** on both new sites (a row seeded after the
+  migration, before the first deploy) and her address is NOT written into
+  either public `wrangler.toml`. (Jamie's estate row: `approved`.)
+- ☐ each provisioner, real run · ☐ verify live · ☐ mark both rows `live` +
+  the registry rows · ☐ docs.
+- ✅ **SUPERSEDED the same evening — Jamie is OWNER, not admin.** Owner,
+  verbatim ~18:2x: *"yes make Jamie an owner and make sure Samantha is an owner
+  of the padhard library"*. Both provisioners gained `--seed-owner`
+  (`library_catalog` `5a9c9c2`, `Board_Game_Catalog` `08ba872`): `OWNER_EMAILS`
+  ships EMPTY and the requester's `owner` role is one `app_user` row written
+  after migrate and before any deploy. ✅ Samantha: padhard `app_user` id 1
+  `admin` → `owner` (approved_by 2, `change_log` row), measured after.
+- ✅ **BOOKS #5 LIVE** — `bamie.heygabi.ai`, `[env.bamie]`, D1
+  `library-catalog-3rd`, bucket `library-3rd-covers` (r2.dev), `library3`.
+  Deploys `331e9584` then `56020a2a`. Measured: `/api/health?cb=` 200 with
+  `estate.app library3, configured true`; rendered page (empty library, "add
+  the first book"); Jamie `owner` (id 1); key from the owner's sealed envelope
+  `owner/5.json` (deleted after); request row `live`; registry row `library3`
+  "Bamie" served by `index.heygabi.ai/api/catalogs`.
+- ✅ **GAMES #4 LIVE** — `bamie-games.heygabi.ai`, `[env.bamie-games]`, D1
+  `board-game-catalog-2nd`, bucket `game-covers-2nd` at `gamecovers2.heygabi.ai`
+  (ownership + SSL active), `games2`. Deploy `957c231d`. Measured: health 200,
+  `estate.app games2, configured true`; rendered page ("the catalog is
+  empty"); Jamie `owner` (id 1); request row `live`; registry row `games2`
+  "Jamie". ⚠️ Its Anthropic key is the owner's LOCAL key — the step-12 resume
+  re-ran step 10 after the envelope was used (fixed `792d27d`; restore steps in
+  that repo's `docs/TODO.md`). ⚠️ `GAMEUPC_API_KEY` not set there.
+- ✅ The owner's own browser landed as `member` (books) / `guest` (games) on
+  opening them — the estate auto-grant, which needs `/seen` to answer, so both
+  paired tokens are evidenced working. ⚠️ Jamie herself has NOT signed in.
+- 🔧 **The first real provisioner runs found SIX defects, all fixed with tests:**
+  wrangler 4.123's JSONC `database_id` (`84053d1`/`c042fe1`); no root
+  `db:migrate:<i>` twin on books (`72757f2`); books `ESTATE_APPS` did not know
+  `library3`, so the gate was OFF after the first deploy (`23cb96e`, plus a test
+  over EVERY `ESTATE_APP` in the toml); a `--resume` replaced a set key
+  (`79d6772`/`792d27d`); PAUSE #2's migration check read filenames only (now the
+  SQL too); and both repos' tests pinned "two instances" / "no second
+  instance yet" (books `72757f2`; games `151cd78`, whose provisioner rehearsals
+  now read a pre-games2 snapshot through `PROVISION_TOML_FOR_DRY`, `--dry` only).
+- 📄 Records: `library_catalog/docs/access/third-instance-bamie.md` (new) and
+  the top section of `Board_Game_Catalog/docs/access/second-instance.md`.
+- "Dev lane first" did not apply: a brand-new instance has no live users, so
+  its own `*.workers.dev` + custom domain WERE the first lane.
+- ⚠️ NOT verified: Jamie's sign-in; any book/game/cover added. Left for the
+  owner, one decision at a time: index federation, `READ_ORIGINS`, the `/status`
+  CSP probe, `PEERS`, Jamie's `vis_` grants.
+
 ## ✅ 2026-11-25 11:44 Phoenix — RE-POINTED: wrappers, scripts, the 10 scheduled tasks and 2 worktrees now use `C:\Users\nbasl\repos\`
 
 Owner, verbatim: *"What do you suggest"* → (plan: self-locating wrappers, then
