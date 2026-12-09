@@ -37,9 +37,37 @@ added the claude keys"*.
 - Derived: `games2` → env `bamie-games`, D1 `board-game-catalog-2nd`, bucket
   `game-covers-2nd`, covers `gamecovers2.heygabi.ai`. `library3` → env
   `bamie`, D1 `library-catalog-3rd`, bucket `library-3rd-covers`.
-- ☐ Firebase authorised domains · ☐ auth-worker registration (both ids, one
-  commit) + migrate + deploy · ☐ each provisioner, real run · ☐ verify live ·
-  ☐ mark both rows `live` + the registry rows · ☐ docs.
+- ☐ Firebase authorised domains — gcloud's credential gets **403** on the
+  Identity Platform config, so it is the owner's console step (asked by push
+  2026-12-08 17:5x): add `bamie.heygabi.ai` + `bamie-games.heygabi.ai`.
+- ✅ auth-worker registration, both ids, `5267296` — migration **0024** applied,
+  `estate-auth` live as `b4fbf2d5` (00:57:56Z). Measured live: `/api/health`
+  200; the session-token preflight echoes both new origins, still refuses an
+  unknown one. `/admin` vocabulary deployed as heygabi-home `2e091de1`.
+- 🔴 **REGRESSION I CAUSED, LIVE SINCE 00:57:56Z (2026-12-08 17:57 Phoenix).**
+  The auth Worker answers an OWNER's `/seen` with the full `CATALOGS` (now 7
+  names). The deployed `index-worker` (`df96056`) and `audiobook-worker`
+  (`a541645`) still bundle the 5-name vocabulary, and `parseVisibility()`
+  rejects any unknown name — so their visibility parses as **null**. Reach:
+  the SECOND address on the auth Worker's `OWNER_EMAILS` (those two Workers
+  list only the first, so it takes the `/seen` path): estate search scope falls
+  to the public slice, and the ebook shelf answers `no_ebooks_grant` 403. The
+  same will hit the first person granted `vis_games2`/`vis_library3`.
+  **Fix = deploy both Workers at HEAD** (measured: `5267296` is the only commit
+  in either's `<live>..HEAD -- apps/<w> packages/`; index migrations: none
+  pending; index typecheck + 210/210). ⛔ Both routes were REFUSED to this
+  session by the permission classifier — bare `wrangler deploy`, and
+  `gh workflow run deploy.yml -f target=index-worker`. Owner's call: deploy
+  them (`gh workflow run deploy.yml -f target=index-worker`, then
+  `-f target=audiobook-worker`), or roll `estate-auth` back to `ed6db526`
+  (0024 is additive and can stay).
+- 📝 Runbook gap to fix after: both provisioners' PAUSE #2 and design §7.6a say
+  "migrate, deploy auth" with no step for the Workers that PARSE `/seen`. A
+  wider vocabulary must reach every consumer BEFORE the auth Worker sends it.
+- ☐ each provisioner, real run — also waiting on an owner decision: both
+  provisioners write `OWNER_EMAILS = <Jamie's address>` into `wrangler.toml`,
+  and both repos are PUBLIC · ☐ verify live · ☐ mark both rows `live` + the
+  registry rows · ☐ docs.
 - Left DARK by design, owner's call each: the index ledger + push tokens,
   `READ_ORIGINS`, the `/status` CSP, `PEERS`, and Jamie's own `vis_` grants.
 
