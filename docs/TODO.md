@@ -40,8 +40,11 @@ from a local file.
 - ☐ Jamie's two COVERS buckets (`library-3rd-covers`, `game-covers-2nd`) join
   the R2 matrix the day either holds an object — `backup-r2.mjs` refuses an
   empty bucket without `--allow-empty`. Nothing watches for that day yet.
-- ☐ The first nightly run with the new stores is not yet observed (then
-  `/status` → backups should grade 7 D1 + 6 R2).
+- ✅ Observed 2026-12-08 ~20:1x: a manual `gh workflow run backup.yml` (run
+  `48216584862`) finished `success` with EVERY job green, including
+  `d1 (library-catalog-3rd)`, `d1 (board-game-catalog-2nd)`,
+  `r2 (library-2nd-covers)` and the retention prune. ⚠️ Not read: `/status`'s
+  grading of them (needs a devops sign-in).
 - ☐ ❓ OWNER: **without `--seed-owner`, both provisioners still write the
   requester's email into the public `wrangler.toml`** (`OWNER_EMAILS`, the
   design's §7.2 step 9 option 1). Make `--seed-owner` the default? His call.
