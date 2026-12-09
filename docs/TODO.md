@@ -155,6 +155,15 @@ Owner, verbatim: *"Add anyone with access to audiobook catalog"* then *"Let's do
   (`SELECT email FROM estate_user WHERE status='approved' AND vis_audiobook=1`).
   ☐ Verify: a NON-owner (Amber) signs in → an allow row in the
   `estate-auth/shelf-eval` ring, zero false denials → then close this item.
+  📏 **MEASURED 2026-12-08 18:4x Phoenix** (read-only, the runbook's
+  `worker_events` query): the ring holds 8 rows since 2026-10-15 23:29
+  Phoenix, not rolled over (cap 200). **5 allows, all Justin** (approved,
+  `vis_audiobook=1`, NOT on `OWNER_EMAILS`, so he passed through External
+  Evaluation, not break-glass), 2026-11-01 21:23 Phoenix, reason `approved`.
+  **3 denies, all `bad-token` with no email**, 2026-10-15 23:29–23:30 =
+  the runbook's own curl probes. **0 false denials** against `estate_user`.
+  No household member has signed in through it yet. ☐ Owner's call:
+  does Justin's allow close this item, or wait for a household sign-in?
 
 ## ☐ 🧑 OWNER (later) — book ingestion vs the vgc-meta gated sim (logged 2026-10-14 18:20 Phoenix from the vgcplanner session)
 
