@@ -148,7 +148,9 @@ FIREBASE_PROJECT_ID = "audiobook-catalog"
 # The estate break-glass addresses, mirroring auth-worker's var of the same
 # name. Read by exactly one thing: the gate on POST /admin/commands/register
 # (src/commands.ts). Everything else resolves authority from site_roles/{uid}.
-OWNER_EMAILS = "nbaslamking@gmail.com,mitchlandtv@gmail.com"
+# OWNER_EMAILS is a Worker SECRET since 2026-12-08 — owner order: "remove me from
+# wrangler.toml but leave history alone". Set it with `wrangler secret put OWNER_EMAILS`
+# (this dir). Unset = no break-glass; the directory and role tables still decide.
 
 # The estate index `/have` queries (design §2b). A var, not a secret: the host
 # is public and ⚠️ the call carries NO credential at all — that absence IS the

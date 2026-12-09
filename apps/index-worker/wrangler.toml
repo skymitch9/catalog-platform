@@ -100,7 +100,9 @@ BILLING_POLICY = "off"
 READ_ORIGINS = "https://heygabi.ai,https://library.heygabi.ai,https://boardgames.heygabi.ai,https://audiobooks.heygabi.ai,https://padhard.heygabi.ai,https://ebooks.heygabi.ai"
 # Break-glass (design §6 row 4): listed emails are served on local standing
 # alone, even with the estate directory unreachable or misconfigured.
-OWNER_EMAILS = "nbaslamking@gmail.com"
+# OWNER_EMAILS is a Worker SECRET since 2026-12-08 — owner order: "remove me from
+# wrangler.toml but leave history alone". Set it with `wrangler secret put OWNER_EMAILS`
+# (this dir). Unset = no break-glass; the directory and role tables still decide.
 # The estate directory consulted (cached, TTL 10 min) for membership.
 ESTATE_AUTH_URL = "https://auth.heygabi.ai"
 

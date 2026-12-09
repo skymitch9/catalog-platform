@@ -56,7 +56,9 @@ ENVIRONMENT = "production"
 # Pinned as iss AND aud in the verifier — the shared project every consumer uses.
 FIREBASE_PROJECT_ID = "audiobook-catalog"
 # Break-glass: listed emails resolve to ladder 'owner' and are never demoted.
-OWNER_EMAILS = "nbaslamking@gmail.com"
+# OWNER_EMAILS is a Worker SECRET since 2026-12-08 — owner order: "remove me from
+# wrangler.toml but leave history alone". Set it with `wrangler secret put OWNER_EMAILS`
+# (this dir). Unset = no break-glass; the directory and role tables still decide.
 # The estate directory consulted via POST /api/estate/seen (cached, TTL 10 min).
 ESTATE_AUTH_URL = "https://auth.heygabi.ai"
 # The estate-check mode: "off" | "shadow" | "enforce" (anything else reads as
