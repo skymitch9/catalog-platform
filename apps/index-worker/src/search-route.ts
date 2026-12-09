@@ -116,7 +116,7 @@ const CATALOG_FOR_SOURCE: Record<string, Catalog> = Object.fromEntries(
  * intersected with the caller's own visibility below — so naming it here
  * grants nobody anything.
  */
-const VALID_SOURCE_PARAMS = new Set(['audiobook', 'library', 'library2', 'game', 'all']);
+const VALID_SOURCE_PARAMS = new Set(['audiobook', 'library', 'library2', 'game', 'library3', 'games2', 'all']);
 
 export const searchRoutes = new Hono<{ Bindings: Env; Variables: ScopeVariables }>();
 

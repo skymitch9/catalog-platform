@@ -30,8 +30,19 @@ import { universeFor } from './universes.js';
  * ⚠️ APPENDED, not inserted: `/api/health` renders one key per entry here in
  * this order, and the estate's Health page reads that object.
  */
-export const SOURCES = ['game', 'library', 'audiobook', 'library2'] as const;
+// + library3 (Jamie's books) and games2 (Jamie's games), 2026-12-08 — appended.
+export const SOURCES = ['game', 'library', 'audiobook', 'library2', 'library3', 'games2'] as const;
 export type Source = (typeof SOURCES)[number];
+
+/**
+ * The GAME sources. `games2` (a second games catalog) carries game rows — no
+ * creator, no work_fold — so every branch that used to read `source === 'game'`
+ * asks this instead. Without it a second games catalog would be folded as BOOKS.
+ */
+export const GAME_SOURCES: readonly string[] = ['game', 'games2'];
+export function isGameSource(source: string): boolean {
+  return GAME_SOURCES.includes(source);
+}
 
 export function isSource(s: string): s is Source {
   return (SOURCES as readonly string[]).includes(s);
@@ -123,7 +134,7 @@ export function snapshotProblems(source: Source, rows: readonly PushRow[]): stri
     // Games have no author, and a board game is never the same work as a book.
     // A games row carrying a creator is a projection bug at the source, said
     // out loud rather than quietly stored.
-    if (source === 'game' && row.creator != null) {
+    if (isGameSource(source) && row.creator != null) {
       problems.push(`row '${row.source_id}' carries creator '${row.creator}': games rows have no creator by design`);
     }
   }
@@ -143,14 +154,14 @@ export function snapshotProblems(source: Source, rows: readonly PushRow[]): stri
  */
 export function entryFor(source: Source, row: PushRow, universes: UniverseIndex, pushedAt: string): EntryRow {
   const titleFold = titleFoldOrNull(row.title);
-  const creatorFold = source === 'game' ? null : creatorFoldOrNull(row.creator);
+  const creatorFold = isGameSource(source) ? null : creatorFoldOrNull(row.creator);
   return {
     source,
     source_id: row.source_id,
     title: row.title,
     creator: row.creator ?? null,
     title_fold: titleFold,
-    work_fold: source === 'game' ? null : workFoldOrNull(titleFold, creatorFold),
+    work_fold: isGameSource(source) ? null : workFoldOrNull(titleFold, creatorFold),
     universe: universeFor(universes, { title: row.title, series: row.series ?? null }),
     series: row.series ?? null,
     series_slug: null, // resolved against the registry in push.ts (see the field)

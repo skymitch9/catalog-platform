@@ -555,11 +555,11 @@ test('FEDERATION: an UNSET secret is a worded 503 NAMING it, never a 401 and nev
 });
 
 test('FEDERATION: an unknown source still 404s, and `known` now TEACHES library2', async () => {
-  const res = await push(prodEnv(new FakeDB()), 'library3', 'padhard-token', []);
+  const res = await push(prodEnv(new FakeDB()), 'library4', 'padhard-token', []);
   assert.equal(res.status, 404);
   const body = (await res.json()) as any;
   assert.equal(body.error, 'unknown_source');
-  assert.deepEqual(body.known, ['game', 'library', 'audiobook', 'library2'],
+  assert.deepEqual(body.known, ['game', 'library', 'audiobook', 'library2', 'library3', 'games2'],
     'the list is read from SOURCES — a hand-kept copy is what went stale on federation day');
 });
 

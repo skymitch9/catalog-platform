@@ -31,6 +31,7 @@
 import { normaliseTitle, UNKNOWN_AUTHOR_SENTINEL } from './fold.js';
 import type { UniverseIndex } from './universes.js';
 import { resolveUniverseName } from './universes.js';
+import { isGameSource } from './rows.js';
 
 /** The columns the search reads — EntryRow minus nothing; it is all display data. */
 export interface SearchRow {
@@ -239,7 +240,7 @@ export function searchIndex(query: string, rows: readonly SearchRow[], universes
   const bookOrder: string[] = [];
 
   for (const s of scored) {
-    if (s.row.source === 'game') {
+    if (isGameSource(s.row.source)) {
       gameHits.push(s);
       continue;
     }

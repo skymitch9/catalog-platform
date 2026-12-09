@@ -192,6 +192,9 @@ test('GET /api/health answers the estate envelope with `sources` kept at the top
     library: { rows: 0, pushed_at: null },
     audiobook: { rows: 0, pushed_at: null },
     library2: { rows: 0, pushed_at: null },
+    // + Jamie's two catalogs, 2026-12-08.
+    library3: { rows: 0, pushed_at: null },
+    games2: { rows: 0, pushed_at: null },
   });
   assert.equal(body.ok, true, 'a never-pushed source is not an unhealthy index');
 });

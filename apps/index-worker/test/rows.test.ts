@@ -95,3 +95,21 @@ test('numeric ids are accepted and stored as strings; parent ids too', () => {
   assert.equal(row.source_id, '42');
   assert.equal(row.parent_source_id, '7');
 });
+
+// 2026-12-08 — Jamie's second GAMES catalog pushes as `games2`. It must be folded
+// as a GAME (no work_fold, no creator fold), never as a book: before
+// isGameSource() the only test was `source === 'game'`.
+test('games2 rows are GAME rows — no work_fold, exactly like `game`', () => {
+  const a = entryFor('game', game(), universeIndex, AT);
+  const b = entryFor('games2', game(), universeIndex, AT);
+  assert.equal(b.work_fold, null);
+  assert.equal(b.work_fold, a.work_fold);
+  assert.equal(b.title_fold, a.title_fold);
+});
+
+test('library3 rows are BOOK rows, like library', () => {
+  const row = { ...game(), creator: 'Some Author', format: 'hardcover', kind: null } as PushRow;
+  const lib = entryFor('library', row, universeIndex, AT);
+  const l3 = entryFor('library3', row, universeIndex, AT);
+  assert.equal(l3.work_fold, lib.work_fold);
+});

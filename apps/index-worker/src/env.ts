@@ -32,6 +32,10 @@ export interface Env {
    * it yet" and "this was never built" are different facts (`push.ts`).
    */
   INDEX_PUSH_TOKEN_LIBRARY2?: string;
+  /** Jamie's books (`library3`, bamie.heygabi.ai) — its OWN value, paired with that Worker's INDEX_PUSH_TOKEN. */
+  INDEX_PUSH_TOKEN_LIBRARY3?: string;
+  /** Jamie's games (`games2`, bamie-games.heygabi.ai) — its OWN value, paired the same way. */
+  INDEX_PUSH_TOKEN_GAMES2?: string;
 
   /**
    * Per-app MACHINE READ tokens — the named machine exception on the read
@@ -194,5 +198,9 @@ export function pushTokenFor(env: Env, source: Source): string | undefined {
       return env.INDEX_PUSH_TOKEN_AUDIOBOOK;
     case 'library2':
       return env.INDEX_PUSH_TOKEN_LIBRARY2;
+    case 'library3':
+      return env.INDEX_PUSH_TOKEN_LIBRARY3;
+    case 'games2':
+      return env.INDEX_PUSH_TOKEN_GAMES2;
   }
 }
