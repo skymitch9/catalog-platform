@@ -37,9 +37,13 @@ added the claude keys"*.
 - Derived: `games2` → env `bamie-games`, D1 `board-game-catalog-2nd`, bucket
   `game-covers-2nd`, covers `gamecovers2.heygabi.ai`. `library3` → env
   `bamie`, D1 `library-catalog-3rd`, bucket `library-3rd-covers`.
-- ☐ Firebase authorised domains — gcloud's credential gets **403** on the
-  Identity Platform config, so it is the owner's console step (asked by push
-  2026-12-08 17:5x): add `bamie.heygabi.ai` + `bamie-games.heygabi.ai`.
+- ✅ Firebase authorised domains — `bamie.heygabi.ai` + `bamie-games.heygabi.ai`
+  added 2026-12-08 ~18:1x through the console in the owner's Chrome (his order:
+  *"add the firebase urls for me, im logged in"*). ⚠️ The project is visible
+  only to the SECOND Google account (`/u/1/`); `/u/0/` says it does not exist.
+  MEASURED after: both provisioners' `--dry` read the live list and print
+  `✅ measured … is on the audiobook-catalog authorised list`. (gcloud's local
+  credential gets 403 on that config — it is the other account.)
 - ✅ auth-worker registration, both ids, `5267296` — migration **0024** applied,
   `estate-auth` live as `b4fbf2d5` (00:57:56Z). Measured live: `/api/health`
   200; the session-token preflight echoes both new origins, still refuses an
