@@ -125,52 +125,6 @@ that we're not in OneDrive. Run all test and then run the pipeline"*.
   `vgc-meta nightly feed` and `vgc-meta night 2026-10-12` also still name
   OneDrive paths. `vgcplanner` was not moved at all.
 
-## ☐ Shelf access follows the estate automatically — Access External Evaluation (asked 2026-10-15 22:2x Phoenix)
-
-Owner, verbatim: *"Add anyone with access to audiobook catalog"* then *"Let's do the auto update todo now"*.
-
-- ✅ 22:3x: the `Shelf access` Cloudflare policy (`7e09bb53-…`, used by BOTH
-  shelf apps: gate-1 self-hosted `shelf` + the SaaS `Audiobookshelf` OIDC app)
-  now lists all **11** `estate_user` rows with `status='approved' AND
-  vis_audiobook=1` (was 3). Read back via the dash API. That is a one-time
-  copy, so it drifts.
-- The fix is the design already written in `bookbuddy/audiobook_catalog/docs/info/ROLES.md`
-  §3b. Its §3 revisit trigger (*"the allowlist passes ~10 people"*) has now
-  fired. Access calls `auth.heygabi.ai` at each login, and the Worker answers
-  allow/deny from `estate_user`. A static **break-glass** policy holding
-  only the owner's email stays beside it.
-- ✅ Build (agent, 2026-10-15/16): evaluate + keys endpoints on
-  `apps/auth-worker` (`14eb090`), docs + probes (`5ff3c7a`, `b9de021`),
-  secret `ACCESS_EVAL_SIGNING_JWK` set (kid `shelf-eval-2026-10`), deployed
-  via `deploy:auth` (see `deploys.log`). Evaluate URL
-  `https://auth.heygabi.ai/api/access/shelf/evaluate`, Keys URL
-  `https://auth.heygabi.ai/api/access/shelf/keys`. Runbook + decision-log
-  query: [`access/shelf-access-eval.md`](access/shelf-access-eval.md).
-  ⚠️ Not verified: a real Access login through the rule.
-  ☐ Then the conductor flips the policy:
-  add break-glass → swap the include to External Evaluation → verify a login
-  → remove the email list.
-  ⏸ 23:3x: flip planned as ONE policy edit: include = [External Evaluation
-  (`/api/access/shelf/evaluate` + `/keys`), owner's 2 emails as break-glass].
-  Include is OR, so the owner always passes. The edit was refused by the
-  auto-mode classifier (account/standing-rule change), so it waits on the owner's
-  explicit go. Keys URL re-checked live 200 at 23:33.
-  ✅ **Flipped 2026-10-16 07:18 Phoenix** (owner: *"Yes"*). PUT 200, read
-  back: include = [external_evaluation → the two `auth.heygabi.ai` URLs,
-  owner's 2 emails]. Before: 11 emails. **Rollback** = put the list back
-  (`SELECT email FROM estate_user WHERE status='approved' AND vis_audiobook=1`).
-  ☐ Verify: a NON-owner (Amber) signs in → an allow row in the
-  `estate-auth/shelf-eval` ring, zero false denials → then close this item.
-  📏 **MEASURED 2026-12-08 18:4x Phoenix** (read-only, the runbook's
-  `worker_events` query): the ring holds 8 rows since 2026-10-15 23:29
-  Phoenix, not rolled over (cap 200). **5 allows, all Justin** (approved,
-  `vis_audiobook=1`, NOT on `OWNER_EMAILS`, so he passed through External
-  Evaluation, not break-glass), 2026-11-01 21:23 Phoenix, reason `approved`.
-  **3 denies, all `bad-token` with no email**, 2026-10-15 23:29–23:30 =
-  the runbook's own curl probes. **0 false denials** against `estate_user`.
-  No household member has signed in through it yet. ☐ Owner's call:
-  does Justin's allow close this item, or wait for a household sign-in?
-
 ## ☐ 🧑 OWNER (later) — book ingestion vs the vgc-meta gated sim (logged 2026-10-14 18:20 Phoenix from the vgcplanner session)
 
 > **Owner decision 2026-10-14 18:39 Phoenix:** *"sim should probably wait for ingestion, ingestion is sporadic and not very many books these days once we got through the library."* → option **(c)**. The vgc-meta runner will treat a held, live `output_files/ingest_books.lock` or `pipeline.lock` (dead pid = ignored) as busy and wait. No ingestion change is planned. **Kept here on purpose for the owner's own check** (owner, 2026-10-14 18:39: putting it in DONE "means it'll get skipped when i do a check"). Close it when he has reviewed it.
