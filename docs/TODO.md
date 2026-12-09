@@ -22,13 +22,6 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
-## ☐ ❓ The two provisioners still carry the owner's primary address as a literal (logged 2026-12-08 19:3x)
-
-`library_catalog` and `Board_Game_Catalog` `scripts/provision-catalog.mjs`, used only by
-`--owner-break-glass` (and `--seed-owner` makes that flag unnecessary). Outside the
-"remove me from wrangler.toml" order, so his call: drop the flag, or read the address
-from a local file.
-
 ## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)
 
 - ✅ **Backups — 2026-12-08 ~19:4x (owner: *"Yes, add them"*).** D1
@@ -45,9 +38,6 @@ from a local file.
   `d1 (library-catalog-3rd)`, `d1 (board-game-catalog-2nd)`,
   `r2 (library-2nd-covers)` and the retention prune. ⚠️ Not read: `/status`'s
   grading of them (needs a devops sign-in).
-- ☐ ❓ OWNER: **without `--seed-owner`, both provisioners still write the
-  requester's email into the public `wrangler.toml`** (`OWNER_EMAILS`, the
-  design's §7.2 step 9 option 1). Make `--seed-owner` the default? His call.
 - ✅ 18:5x: the public registry (`index.heygabi.ai/api/catalogs`, no sign-in)
   served Jamie's FULL display name as `owner` on both rows (step 12 copies
   `requester_display_name`); Samantha's row reads a first name. Trimmed to

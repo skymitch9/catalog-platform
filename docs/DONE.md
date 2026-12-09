@@ -9,6 +9,26 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-08 ~20:5x Phoenix — provisioners: `--seed-owner` is the only mode, first names only, `--owner-break-glass` retired
+
+Owner: *"yes"* to making `--seed-owner` the default (decision 4 of the evening's queue), on top of his order
+*"remove me from wrangler.toml"*. Both `scripts/provision-catalog.mjs` (`library_catalog` `bf2f2e4`,
+`Board_Game_Catalog` `038c216`): `OWNER_EMAILS` always ships EMPTY and the requester is `owner` by an
+`app_user` row; `estate_catalog.owner_name` takes the FIRST name only (the row is public); and
+`--owner-break-glass` — whose only job was writing the estate owner's address into the public toml — now
+refuses in words, so the literal address is gone from both scripts (that settles what was queued as
+decision 5). Suites: 115/0 and 102/0. The two TODO rows this closes, verbatim:
+
+- ☐ ❓ OWNER: **without `--seed-owner`, both provisioners still write the
+  requester's email into the public `wrangler.toml`** (`OWNER_EMAILS`, the
+  design's §7.2 step 9 option 1). Make `--seed-owner` the default? His call.
+## ☐ ❓ The two provisioners still carry the owner's primary address as a literal (logged 2026-12-08 19:3x)
+
+`library_catalog` and `Board_Game_Catalog` `scripts/provision-catalog.mjs`, used only by
+`--owner-break-glass` (and `--seed-owner` makes that flag unnecessary). Outside the
+"remove me from wrangler.toml" order, so his call: drop the flag, or read the address
+from a local file.
+
 ## ✅ 2026-12-08 19:3x Phoenix — REMOVED the owner's address from every `wrangler.toml` (asked 2026-12-08 ~18:1x Phoenix)
 
 Owner, verbatim: *"remove me from wrangler.toml but leave history alone."*
