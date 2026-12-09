@@ -57,10 +57,27 @@ Owner, verbatim: *"remove me from wrangler.toml but leave history alone."*
   regression fix above is deployed — those deploys ship HEAD.
 - ⚠️ Outside wrangler.toml but the same fact: both provisioners carry his
   address as a literal for `--owner-break-glass`. To raise with him.
-- ☐ measure whether `secret put` is refused while the var exists (sets the
-  order) · ☐ tests that read the toml · ☐ RECOVERY.md secrets rows · ☐ deploys
-  (auth, library pair, board games are this session's; index, audiobook,
-  discord need the owner).
+- ✅ 2026-12-08 ~19:1x–19:3x — owner: *"Yes, start it"*. Measured first:
+  `wrangler secret put` is REFUSED while a same-name var exists (`Binding name
+  'OWNER_EMAILS' already in use`, code 10053), so each Worker was deployed
+  without the var and the secret put straight after. Both owner accounts were
+  read first: `approved`, approver + devops, every `vis_` = 1, and `owner` on
+  library main / padhard / board-games main — so the short gaps removed nothing.
+  Config + tests + RECOVERY rows: `catalog-platform` `30990b6` (new guard
+  `scripts/test/no-addresses-in-wrangler.test.mjs`), `library_catalog`
+  `9a6a436`, `Board_Game_Catalog` `a230ddf`. Done, secret NAME listed after
+  each: board-games main `dfaf989f`, library main `d944eb82`, padhard
+  `1dec3a09`, `estate-auth` `e8ae64e7` (both addresses), `catalog-index` and
+  `audiobook-worker` via CI runs `48212317071` / `48212326066`.
+- ☐ 🧑 **`estate-discord` is the last one.** Its repo config no longer has the
+  var, but the LIVE Worker still does (deployed 2026-09-06, `ba16013`) — safe
+  until its next deploy. That deploy is the owner's (`npx wrangler deploy` from
+  `apps/discord-worker`; no CI target, and a bare `wrangler deploy` is refused
+  to sessions). ⚠️ **Straight after it, OWNER_EMAILS (both addresses) must be
+  put as a secret**, or Discord's owner-only commands stop recognising him.
+  It ships `ae6b608` (a helper Discord does not use) and the 7-name vocabulary.
+- ☐ ❓ The two provisioners still carry his primary address as a literal (for
+  `--owner-break-glass`) — outside wrangler.toml, so not in this order's scope.
 - Left DARK by design, owner's call each: the index ledger + push tokens,
   `READ_ORIGINS`, the `/status` CSP, `PEERS`, and Jamie's own `vis_` grants.
 
