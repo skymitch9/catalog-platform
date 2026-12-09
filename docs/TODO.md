@@ -68,10 +68,33 @@ added the claude keys"*.
 - 📝 Runbook gap to fix after: both provisioners' PAUSE #2 and design §7.6a say
   "migrate, deploy auth" with no step for the Workers that PARSE `/seen`. A
   wider vocabulary must reach every consumer BEFORE the auth Worker sends it.
-- ☐ each provisioner, real run — also waiting on an owner decision: both
-  provisioners write `OWNER_EMAILS = <Jamie's address>` into `wrangler.toml`,
-  and both repos are PUBLIC · ☐ verify live · ☐ mark both rows `live` + the
-  registry rows · ☐ docs.
+- ✅ DECIDED 2026-12-08 ~18:1x — owner, verbatim: *"we have jamie in the
+  estate, can we just grant her admin to her board and book libraries"*. So
+  Jamie is an `app_user` **admin** on both new sites (a row seeded after the
+  migration, before the first deploy) and her address is NOT written into
+  either public `wrangler.toml`. (Jamie's estate row: `approved`.)
+- ☐ each provisioner, real run · ☐ verify live · ☐ mark both rows `live` +
+  the registry rows · ☐ docs.
+
+## ☐ Remove the owner's address from every `wrangler.toml` (asked 2026-12-08 ~18:1x Phoenix)
+
+Owner, verbatim: *"remove me from wrangler.toml but leave history alone."*
+
+- Scope measured 18:1x: `OWNER_EMAILS` holds his address(es) in **seven**
+  Worker configs across three repos — `catalog-platform` auth, audiobook,
+  index, discord; `library_catalog` main + `[env.friend]`; `Board_Game_Catalog`
+  main — plus comment lines (`library_catalog` wrangler.toml two "account …"
+  lines; `Board_Game_Catalog` the two-owners comment and the commented template).
+- Shape: each becomes a Worker SECRET of the same name (the code reads
+  `env.OWNER_EMAILS` either way). Git history is left as it is (his words).
+- ⚠️ ORDER: do NOT touch `catalog-platform`'s index/audiobook configs until the
+  regression fix above is deployed — those deploys ship HEAD.
+- ⚠️ Outside wrangler.toml but the same fact: both provisioners carry his
+  address as a literal for `--owner-break-glass`. To raise with him.
+- ☐ measure whether `secret put` is refused while the var exists (sets the
+  order) · ☐ tests that read the toml · ☐ RECOVERY.md secrets rows · ☐ deploys
+  (auth, library pair, board games are this session's; index, audiobook,
+  discord need the owner).
 - Left DARK by design, owner's call each: the index ledger + push tokens,
   `READ_ORIGINS`, the `/status` CSP, `PEERS`, and Jamie's own `vis_` grants.
 
