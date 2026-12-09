@@ -68,7 +68,7 @@ async function preflight(path: string, origin: string) {
   );
 }
 
-test('⚠️ the deployed READ_ORIGINS is EXACTLY the six estate catalog hosts', () => {
+test('⚠️ the deployed READ_ORIGINS is EXACTLY the eight estate catalog hosts', () => {
   assert.deepEqual(ORIGINS, [
     'https://heygabi.ai',
     'https://library.heygabi.ai',
@@ -82,6 +82,10 @@ test('⚠️ the deployed READ_ORIGINS is EXACTLY the six estate catalog hosts',
     // question after the padhard widen deliberately left it out. Nothing on
     // that host calls the index yet — this is ahead of its consumer.
     'https://ebooks.heygabi.ai',
+    // ⚠️ Owner's explicit "Yes", 2026-12-08 21:2x Phoenix (decision 8 of the
+    // evening's queue) — Jamie's two catalogs, which mount <estate-search>.
+    'https://bamie.heygabi.ai',
+    'https://bamie-games.heygabi.ai',
   ]);
 });
 

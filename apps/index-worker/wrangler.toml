@@ -97,7 +97,8 @@ BILLING_POLICY = "off"
 # ⚠️ It widens which PAGES may ask; it does NOT widen WHAT is returned.
 # Visibility is still decided per-caller inside the Worker — an anonymous caller
 # on ebooks sees exactly what an anonymous caller on the apex sees.
-READ_ORIGINS = "https://heygabi.ai,https://library.heygabi.ai,https://boardgames.heygabi.ai,https://audiobooks.heygabi.ai,https://padhard.heygabi.ai,https://ebooks.heygabi.ai"
+# + bamie / bamie-games (Jamie's two catalogs), 2026-12-08 — owner: "Yes" (decision 8). Widens which PAGES may ask, not what is returned.
+READ_ORIGINS = "https://heygabi.ai,https://library.heygabi.ai,https://boardgames.heygabi.ai,https://audiobooks.heygabi.ai,https://padhard.heygabi.ai,https://ebooks.heygabi.ai,https://bamie.heygabi.ai,https://bamie-games.heygabi.ai"
 # Break-glass (design §6 row 4): listed emails are served on local standing
 # alone, even with the estate directory unreachable or misconfigured.
 # OWNER_EMAILS is a Worker SECRET since 2026-12-08 — owner order: "remove me from
