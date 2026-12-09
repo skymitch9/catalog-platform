@@ -360,10 +360,15 @@ test('🔴 the seed IS the owner’s confirmed ownership table, item by item', (
 
 test('⚠️ the seed ids are the VISIBILITY vocabulary, and push_source carries the other one', () => {
   // Every catalog the estate can grant is in the registry, and nothing else is.
+  // ⚠️ AMENDED 2026-12-08: a catalog PROVISIONED through the request flow gets
+  // its registry row from the provisioner's step 12 (a direct INSERT tied to
+  // its catalog_request), never from a migration. So the seed is the 0020 five,
+  // and every other catalog visibility.ts knows must be one of those.
+  const PROVISIONED = ['games2', 'library3']; // requests #4 and #5, 2026-12-08
   assert.deepEqual(
-    [...SEED_CATALOGS.map((c) => c.id)].sort(),
+    [...SEED_CATALOGS.map((c) => c.id), ...PROVISIONED].sort(),
     [...CATALOGS].sort(),
-    'the registry seeds exactly the catalogs visibility.ts knows',
+    'the registry seeds the 0020 five; every other catalog was provisioned',
   );
   // The one place the two vocabularies differ.
   assert.equal(SEED_CATALOGS.find((c) => c.id === 'games')?.push_source, 'game');

@@ -42,7 +42,7 @@
  * consumer's config (`ESTATE_APP` in library_catalog's wrangler.toml) and
  * only the warning lives here.
  */
-export const CATALOGS = ['audiobook', 'library', 'games', 'library2', 'ebooks'] as const;
+export const CATALOGS = ['audiobook', 'library', 'games', 'library2', 'ebooks', 'games2', 'library3'] as const;
 export type Catalog = (typeof CATALOGS)[number];
 
 /**
@@ -58,6 +58,8 @@ export interface VisibilityFlags {
   vis_games: number;
   vis_library2: number;
   vis_ebooks: number;
+  vis_games2: number;
+  vis_library3: number;
 }
 
 export function isCatalog(v: unknown): v is Catalog {
@@ -77,6 +79,8 @@ export function storedVisibility(row: VisibilityFlags): Catalog[] {
   if (row.vis_games === 1) out.push('games');
   if (row.vis_library2 === 1) out.push('library2');
   if (row.vis_ebooks === 1) out.push('ebooks');
+  if (row.vis_games2 === 1) out.push('games2');
+  if (row.vis_library3 === 1) out.push('library3');
   return out;
 }
 
@@ -88,6 +92,8 @@ export function visibilityToFlags(visibility: readonly Catalog[]): VisibilityFla
     vis_games: visibility.includes('games') ? 1 : 0,
     vis_library2: visibility.includes('library2') ? 1 : 0,
     vis_ebooks: visibility.includes('ebooks') ? 1 : 0,
+    vis_games2: visibility.includes('games2') ? 1 : 0,
+    vis_library3: visibility.includes('library3') ? 1 : 0,
   };
 }
 

@@ -202,7 +202,7 @@ export function resolveDeniedBySite(
   principal: Principal,
 ): Record<BillingSite, string[]> {
   const out = {} as Record<BillingSite, string[]>;
-  for (const site of ['library', 'library2', 'games', 'audiobook', 'estate'] as const) {
+  for (const site of ['library', 'library2', 'games', 'audiobook', 'estate', 'games2', 'library3'] as const) {
     out[site] = resolveDenied(rules, site, principal);
   }
   return out;

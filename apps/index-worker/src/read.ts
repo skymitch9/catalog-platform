@@ -66,7 +66,9 @@ export const readRoutes = new Hono<{ Bindings: Env; Variables: ScopeVariables }>
  * ⚠️ NOTHING ELSE CHANGED. The three original sources answer here exactly as
  * they did — this subtracts, and only from the source federation added.
  */
-export const UNSCOPED_LOOKUP_EXCLUDED: readonly string[] = ['library2'];
+// games2 + library3 (Jamie's, 2026-12-08) are fenced BEFORE they can ever push —
+// this list fails OPEN, so it moves first, never in the same breath as federation.
+export const UNSCOPED_LOOKUP_EXCLUDED: readonly string[] = ['library2', 'games2', 'library3'];
 
 /** The columns a reader gets back — everything in `entry`; it is all display data. */
 const ENTRY_COLS =

@@ -35,7 +35,7 @@
  * granted. Two questions, two vocabularies — merging them would make one of
  * them wrong.
  */
-export const BILLING_SITES = ['library', 'library2', 'games', 'audiobook', 'estate'] as const;
+export const BILLING_SITES = ['library', 'library2', 'games', 'audiobook', 'estate', 'games2', 'library3'] as const;
 export type BillingSite = (typeof BILLING_SITES)[number];
 
 /** The matrix's row groups, in the order §7.1 names them. */
@@ -138,7 +138,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'Details research run',
     detail: 'Fills a work’s missing details from the web, on request.',
     group: 'research',
-    sites: ['library', 'library2', 'games'],
+    sites: ['library', 'library2', 'library3', 'games', 'games2'],
     paths: ['L1', 'L7', 'G6'],
     cost: '2–8¢ a run',
     principals: ['person'],
@@ -148,7 +148,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'Paid cover search',
     detail: 'Hunts a cover image with the model when the free rungs miss.',
     group: 'research',
-    sites: ['library', 'library2'],
+    sites: ['library', 'library2', 'library3'],
     // ⚠️ L9 is ALSO under `cli.backfill` — §3.2's own table says so, and the
     // duplication is safe because policy can only DENY: the script is refused
     // if EITHER switch denies. Reproduced verbatim rather than tidied.
@@ -168,7 +168,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'Series volume scan',
     detail: 'Works out what volumes a series has. ⚠️ No server-side concurrency lock.',
     group: 'research',
-    sites: ['library', 'library2'],
+    sites: ['library', 'library2', 'library3'],
     paths: ['L3'],
     cost: '8¢ a scan',
     principals: ['person'],
@@ -178,7 +178,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'Research tier run',
     detail: 'The games catalogue’s deep research run — the priciest single call in the estate.',
     group: 'research',
-    sites: ['games'],
+    sites: ['games', 'games2'],
     paths: ['G5'],
     cost: '6–40¢ a run',
     principals: ['person'],
@@ -188,7 +188,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'ISBN backfill (LLM rung)',
     detail: 'Finds a missing ISBN with web search when the free lookups fail.',
     group: 'research',
-    sites: ['library', 'library2'],
+    sites: ['library', 'library2', 'library3'],
     // ⚠️ L10 is ALSO under `cli.backfill`, same reading as L9 above.
     paths: ['L10'],
     cost: 'per book, batched',
@@ -201,7 +201,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'Paid barcode identify',
     detail: 'Identifies a barcode the free databases do not know.',
     group: 'research',
-    sites: ['games'],
+    sites: ['games', 'games2'],
     paths: ['G4'],
     cost: 'per call, plus a web search',
     principals: ['person'],
@@ -231,7 +231,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'Photo scan (shelf and single)',
     detail: 'Reads a photo of a shelf or a cover and identifies what is in it.',
     group: 'scan',
-    sites: ['library', 'library2', 'games', 'estate'],
+    sites: ['library', 'library2', 'library3', 'games', 'games2', 'estate'],
     paths: ['L4', 'L5', 'G1', 'G2', 'G3', 'E6'],
     cost: '$5 / $25 per MTok',
     principals: ['person'],
@@ -241,7 +241,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     label: 'GABI site panel turn',
     detail: 'The GABI panel inside the library catalogue.',
     group: 'gabi',
-    sites: ['library', 'library2'],
+    sites: ['library', 'library2', 'library3'],
     paths: ['L6'],
     cost: 'per turn, 60 s cap',
     principals: ['person'],
@@ -286,7 +286,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     detail:
       '⚠️ Unattended. Runs on a cron with no user, and switching it off here is the only way to stop it without a deploy.',
     group: 'unattended',
-    sites: ['library', 'library2', 'games'],
+    sites: ['library', 'library2', 'library3', 'games', 'games2'],
     paths: ['L8', 'G7'],
     cost: '~4¢/hr (library) · ~11¢/hr (games)',
     principals: ['system'],
@@ -318,7 +318,7 @@ export const BILLING_FEATURES: readonly BillingFeature[] = Object.freeze([
     detail:
       'The library’s batch scripts. ⚠️ Advisory only — a CLI warns and offers --ignore-policy rather than refusing its operator (§9 Q5).',
     group: 'cli',
-    sites: ['library', 'library2'],
+    sites: ['library', 'library2', 'library3'],
     paths: ['L9', 'L10', 'L11', 'L12', 'L13'],
     cost: 'per book, unbounded batch',
     // ⚠️ `system` ADDED 2026-09-05 (owner decision (a), design §9 Q5). Every

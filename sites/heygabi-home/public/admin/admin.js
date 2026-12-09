@@ -237,6 +237,9 @@ const CATALOG_LABELS = {
   // 2026-09-27 by owner order (migration 0023) — same reason, same rule.
   library2: 'Samantha',
   ebooks: 'Ebooks',
+  // Jamie's two catalogs, provisioned 2026-12-08 — the request rows' display names.
+  games2: 'Jamie',
+  library3: 'Bamie',
 };
 
 /**

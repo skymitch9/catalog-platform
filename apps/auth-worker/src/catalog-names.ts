@@ -130,6 +130,9 @@ export const RESERVED_SUBDOMAINS: readonly string[] = [
   'sam',
   'search',
   'shelf',
+  // provisioned 2026-12-08 — Jamie's two catalogs (requests #5 and #4)
+  'bamie',
+  'bamie-games',
 ];
 
 const RESERVED = new Set(RESERVED_SUBDOMAINS);

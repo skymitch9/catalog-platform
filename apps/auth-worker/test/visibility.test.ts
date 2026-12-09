@@ -10,13 +10,14 @@ import {
   visibilityToFlags,
 } from '../src/visibility.js';
 
-const ALL = { vis_audiobook: 1, vis_library: 1, vis_games: 1, vis_library2: 1, vis_ebooks: 1 };
-const NONE = { vis_audiobook: 0, vis_library: 0, vis_games: 0, vis_library2: 0, vis_ebooks: 0 };
+const ALL = { vis_audiobook: 1, vis_library: 1, vis_games: 1, vis_library2: 1, vis_ebooks: 1, vis_games2: 1, vis_library3: 1 };
+const NONE = { vis_audiobook: 0, vis_library: 0, vis_games: 0, vis_library2: 0, vis_ebooks: 0, vis_games2: 0, vis_library3: 0 };
 /** What a fresh row actually holds: the 0002 DEFAULT 1s, and the DEFAULT 0 of 0007 and 0008. */
-const DB_DEFAULTS = { vis_audiobook: 1, vis_library: 1, vis_games: 1, vis_library2: 0, vis_ebooks: 0 };
+const DB_DEFAULTS = { vis_audiobook: 1, vis_library: 1, vis_games: 1, vis_library2: 0, vis_ebooks: 0, vis_games2: 0, vis_library3: 0 };
 
 test('CATALOGS is the canonical order the whole contract speaks — ebooks appended LAST', () => {
-  assert.deepEqual([...CATALOGS], ['audiobook', 'library', 'games', 'library2', 'ebooks']);
+  // games2 + library3 appended 2026-12-08 (Jamie's two catalogs) — append-only, nothing above moved.
+  assert.deepEqual([...CATALOGS], ['audiobook', 'library', 'games', 'library2', 'ebooks', 'games2', 'library3']);
   // The public slice did NOT grow — twice over now. Neither the second
   // library instance nor the ebook shelf is world-readable, whatever the
   // catalog list says; `ebooks` in particular exists BECAUSE it must not be.
@@ -38,11 +39,11 @@ test('normalizeVisibility dedupes and imposes canonical order', () => {
 });
 
 test('storedVisibility reads the flags; visibilityToFlags round-trips', () => {
-  assert.deepEqual(storedVisibility(ALL), ['audiobook', 'library', 'games', 'library2', 'ebooks']);
+  assert.deepEqual(storedVisibility(ALL), ['audiobook', 'library', 'games', 'library2', 'ebooks', 'games2', 'library3']);
   assert.deepEqual(storedVisibility(NONE), []);
-  assert.deepEqual(storedVisibility({ vis_audiobook: 0, vis_library: 1, vis_games: 0, vis_library2: 0, vis_ebooks: 0 }), ['library']);
-  assert.deepEqual(storedVisibility({ vis_audiobook: 0, vis_library: 0, vis_games: 0, vis_library2: 1, vis_ebooks: 0 }), ['library2']);
-  assert.deepEqual(storedVisibility({ vis_audiobook: 0, vis_library: 0, vis_games: 0, vis_library2: 0, vis_ebooks: 1 }), ['ebooks']);
+  assert.deepEqual(storedVisibility({ vis_audiobook: 0, vis_library: 1, vis_games: 0, vis_library2: 0, vis_ebooks: 0, vis_games2: 0, vis_library3: 0 }), ['library']);
+  assert.deepEqual(storedVisibility({ vis_audiobook: 0, vis_library: 0, vis_games: 0, vis_library2: 1, vis_ebooks: 0, vis_games2: 0, vis_library3: 0 }), ['library2']);
+  assert.deepEqual(storedVisibility({ vis_audiobook: 0, vis_library: 0, vis_games: 0, vis_library2: 0, vis_ebooks: 1, vis_games2: 0, vis_library3: 0 }), ['ebooks']);
   for (const set of [
     [],
     ['audiobook'],
@@ -80,9 +81,9 @@ test('⚠️ approval alone NEVER grants the ebook shelf, and pending/revoked ne
 });
 
 test('effectiveVisibility: approved → stored set', () => {
-  assert.deepEqual(effectiveVisibility('approved', ALL), ['audiobook', 'library', 'games', 'library2', 'ebooks']);
+  assert.deepEqual(effectiveVisibility('approved', ALL), ['audiobook', 'library', 'games', 'library2', 'ebooks', 'games2', 'library3']);
   assert.deepEqual(
-    effectiveVisibility('approved', { vis_audiobook: 1, vis_library: 0, vis_games: 1, vis_library2: 0, vis_ebooks: 0 }),
+    effectiveVisibility('approved', { vis_audiobook: 1, vis_library: 0, vis_games: 1, vis_library2: 0, vis_ebooks: 0, vis_games2: 0, vis_library3: 0 }),
     ['audiobook', 'games'],
   );
   // The deliberate 0007 default: approval alone never grants library2.
@@ -101,7 +102,7 @@ test('effectiveVisibility: revoked → {} — revocation beats the public slice'
   assert.deepEqual(effectiveVisibility('revoked', NONE), []);
 });
 
-test('isCatalog admits exactly the five names', () => {
+test('isCatalog admits exactly the seven names', () => {
   assert.equal(isCatalog('audiobook'), true);
   assert.equal(isCatalog('library'), true);
   assert.equal(isCatalog('games'), true);
@@ -110,7 +111,9 @@ test('isCatalog admits exactly the five names', () => {
   // Near-misses that a hand-typed grant could plausibly send.
   assert.equal(isCatalog('ebook'), false);
   assert.equal(isCatalog('index'), false);
-  assert.equal(isCatalog('library3'), false);
+  assert.equal(isCatalog('games2'), true);
+  assert.equal(isCatalog('library3'), true);
+  assert.equal(isCatalog('library4'), false);
   assert.equal(isCatalog(''), false);
   assert.equal(isCatalog(1), false);
 });

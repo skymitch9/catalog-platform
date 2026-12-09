@@ -74,6 +74,8 @@ function row(over: Partial<EstateUserRow> = {}): EstateUserRow {
     vis_games: 1,
     vis_library2: 0,
     vis_ebooks: 0,
+    vis_games2: 0,
+    vis_library3: 0,
     ...over,
   };
 }

@@ -128,7 +128,7 @@ test('parseVisibility: library2 (the 4th catalog, 0007) is a known name, canonic
   ]);
   // Only the exact name — near-misses die at the boundary like any garbage.
   assert.equal(parseVisibility(['library-2']), null);
-  assert.equal(parseVisibility(['library3']), null);
+  assert.equal(parseVisibility(['library4']), null);
 });
 
 test('postSeenAnswer carries the effective visibility verbatim, canonicalised', async () => {

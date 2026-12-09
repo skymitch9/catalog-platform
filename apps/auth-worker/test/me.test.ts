@@ -39,6 +39,8 @@ function row(over: Partial<EstateUserRow> = {}): EstateUserRow {
     // migration is for. (There is no dl_ebooks here: 0009 left the row shape
     // on 2026-08-17 — see the note above the removed download tests below.)
     vis_ebooks: 0,
+    vis_games2: 0,
+    vis_library3: 0,
     ...over,
   };
 }
@@ -169,7 +171,7 @@ test('meAnswer: OWNER_EMAILS break-glass wins over every table state (§4.3)', (
     // the directory being wrong about its own owner is the failure §4.3 exists
     // to make impossible.
     dev_access: true,
-    visibility: ['audiobook', 'library', 'games', 'library2', 'ebooks'],
+    visibility: ['audiobook', 'library', 'games', 'library2', 'ebooks', 'games2', 'library3'],
     // 0016 rides the break-glass too: an owner cannot have his spending
     // switched off, for the same reason his visibility cannot be narrowed.
     billing_denied: NO_DENIALS,

@@ -272,7 +272,7 @@ test('a full-visibility member sees every catalog; the owner needs no directory 
   const down = stubSeen('unreachable');
   try {
     const body = await search(memberEnv(new FakeDB(estateRows()), OWNER));
-    assert.deepEqual(body.scope, ['audiobook', 'library', 'games', 'library2', 'ebooks']);
+    assert.deepEqual(body.scope, ['audiobook', 'library', 'games', 'library2', 'ebooks', 'games2', 'library3']);
   } finally {
     down.restore();
   }

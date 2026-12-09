@@ -59,7 +59,7 @@
  * they are written down together. Before relying on a name in this array to
  * fence anything, check both.
  */
-export const CATALOGS = ['audiobook', 'library', 'games', 'library2', 'ebooks'] as const;
+export const CATALOGS = ['audiobook', 'library', 'games', 'library2', 'ebooks', 'games2', 'library3'] as const;
 export type Catalog = (typeof CATALOGS)[number];
 
 /**

@@ -1,7 +1,7 @@
 import type { RateLimiter } from './middleware/rate-limit.js';
 
 /** The consumer apps the directory knows. Adding one = a new secret + a row here. */
-export const CONSUMER_APPS = ['library', 'games', 'index', 'audiobook', 'library2'] as const;
+export const CONSUMER_APPS = ['library', 'games', 'index', 'audiobook', 'library2', 'games2', 'library3'] as const;
 export type ConsumerApp = (typeof CONSUMER_APPS)[number];
 
 export interface Env {
@@ -231,6 +231,11 @@ export interface Env {
    * identity; being able to tell two callers apart is.
    */
   ESTATE_APP_TOKEN_LIBRARY2?: string;
+
+  /** Jamie's board-game catalog (`bamie-games.heygabi.ai`, request #4) — its /seen bearer. Same NAME on both sides. */
+  ESTATE_APP_TOKEN_GAMES2?: string;
+  /** Jamie's book catalog (`bamie.heygabi.ai`, request #5) — its /seen bearer. Same NAME on both sides. */
+  ESTATE_APP_TOKEN_LIBRARY3?: string;
 
   /**
    * ⚠️ **THE DISCORD DOCS DOOR (door B) — a NEW, SEPARATE trust edge.**
@@ -489,6 +494,9 @@ export interface EstateUserRow {
   vis_games: number;
   /** 0007: the second library instance. ⚠️ DEFAULT 0 — see the migration header. */
   vis_library2: number;
+  /** 0024: Jamie's board games (`games2`) and books (`library3`). ⚠️ DEFAULT 0, as 0007. */
+  vis_games2: number;
+  vis_library3: number;
   /**
    * 0008: the household's shared ebook shelf. ⚠️ DEFAULT 0, and NOT in
    * PUBLIC_CATALOGS — this is the grant that also includes READING a book in
@@ -563,6 +571,9 @@ export const DEFAULT_SESSION_ORIGINS = [
   'https://library.heygabi.ai',
   'https://padhard.heygabi.ai',
   'https://boardgames.heygabi.ai',
+  // Jamie's two catalogs, provisioned 2026-12-08 (requests #4 and #5).
+  'https://bamie-games.heygabi.ai',
+  'https://bamie.heygabi.ai',
 ];
 
 /**
@@ -588,5 +599,9 @@ export function appTokenFor(env: Env, app: ConsumerApp): string | undefined {
       return env.ESTATE_APP_TOKEN_AUDIOBOOK;
     case 'library2':
       return env.ESTATE_APP_TOKEN_LIBRARY2;
+    case 'games2':
+      return env.ESTATE_APP_TOKEN_GAMES2;
+    case 'library3':
+      return env.ESTATE_APP_TOKEN_LIBRARY3;
   }
 }

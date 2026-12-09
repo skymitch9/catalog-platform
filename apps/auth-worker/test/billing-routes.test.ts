@@ -251,7 +251,7 @@ test('the read hands the page the registry AND the rules — the page never buil
   assert.equal(res.status, 200);
   const body = (await res.json()) as any;
   assert.equal(body.features.length, 18);
-  assert.deepEqual(body.sites, ['library', 'library2', 'games', 'audiobook', 'estate']);
+  assert.deepEqual(body.sites, ['library', 'library2', 'games', 'audiobook', 'estate', 'games2', 'library3']);
   assert.equal(body.groups.length, 5);
   assert.deepEqual(body.rules, []);
   assert.deepEqual(body.unknown, []);

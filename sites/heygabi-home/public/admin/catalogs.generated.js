@@ -32,4 +32,6 @@ export const CATALOGS = [
   'games',
   'library2',
   'ebooks',
+  'games2',
+  'library3',
 ];

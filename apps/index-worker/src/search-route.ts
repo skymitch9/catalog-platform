@@ -66,6 +66,13 @@ const SOURCE_FOR_CATALOG: Record<Catalog, string> = {
   // Record<Catalog, …> exhaustive without inventing a source that would match
   // nothing while looking exactly like a working scope entry.
   ebooks: '',
+  // Jamie's two catalogs (2026-12-08, requests #4/#5). ⚠️ NOT YET PUSH SOURCES —
+  // the index's entry.source CHECK, rows.ts SOURCES and the push tokens are the
+  // owner's federation call. Until then these match no rows: the same
+  // fail-closed placeholder library2 was before its federation. Each names the
+  // word its Worker WILL push (resolveIndexSource ← ESTATE_APP).
+  games2: 'games2',
+  library3: 'library3',
 };
 
 export function sourcesForScope(scope: readonly Catalog[]): string[] {

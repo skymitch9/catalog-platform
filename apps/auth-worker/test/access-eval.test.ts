@@ -65,7 +65,7 @@ function row(over: Partial<EstateUserRow> = {}): EstateUserRow {
     id: 1, email: 'member@example.test', firebase_uid: null, display_name: null, status: 'approved',
     is_approver: 0, is_devops: 0, dev_access: 0, origin: 'manual', note: null,
     first_seen_at: '2026-10-15 00:00:00', decided_at: null, decided_by: null,
-    vis_audiobook: 1, vis_library: 1, vis_games: 1, vis_library2: 0, vis_ebooks: 0, ...over,
+    vis_audiobook: 1, vis_library: 1, vis_games: 1, vis_library2: 0, vis_ebooks: 0, vis_games2: 0, vis_library3: 0, ...over,
   };
 }
 

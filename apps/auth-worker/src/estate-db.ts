@@ -23,7 +23,7 @@ const COLS =
   // D1 but nothing reads it since the 2026-08-17 role-floor rework (0010's
   // header carries the owner's words). Adding it back to this list is the first
   // step of resurrecting a grant the owner removed.
-  'vis_audiobook, vis_library, vis_games, vis_library2, vis_ebooks';
+  'vis_audiobook, vis_library, vis_games, vis_library2, vis_ebooks, vis_games2, vis_library3';
 
 export async function getUserByEmail(db: D1Database, email: string): Promise<EstateUserRow | null> {
   const row = await db
@@ -144,7 +144,7 @@ export async function decideStatus(
     const row = await db
       .prepare(
         `UPDATE estate_user
-         SET status = ?, vis_audiobook = ?, vis_library = ?, vis_games = ?, vis_library2 = ?, vis_ebooks = ?,
+         SET status = ?, vis_audiobook = ?, vis_library = ?, vis_games = ?, vis_library2 = ?, vis_ebooks = ?, vis_games2 = ?, vis_library3 = ?,
              decided_at = datetime('now'), decided_by = ?${clearPowers}
          WHERE id = ?
          RETURNING ${COLS}`,
@@ -156,6 +156,8 @@ export async function decideStatus(
         f.vis_games,
         f.vis_library2,
         f.vis_ebooks,
+        f.vis_games2,
+        f.vis_library3,
         input.actorId,
         input.id,
       )
@@ -187,7 +189,7 @@ export async function setVisibility(
   const row = await db
     .prepare(
       `UPDATE estate_user
-       SET vis_audiobook = ?, vis_library = ?, vis_games = ?, vis_library2 = ?, vis_ebooks = ?,
+       SET vis_audiobook = ?, vis_library = ?, vis_games = ?, vis_library2 = ?, vis_ebooks = ?, vis_games2 = ?, vis_library3 = ?,
            decided_at = datetime('now'), decided_by = ?
        WHERE id = ?
        RETURNING ${COLS}`,
@@ -198,6 +200,8 @@ export async function setVisibility(
       f.vis_games,
       f.vis_library2,
       f.vis_ebooks,
+      f.vis_games2,
+      f.vis_library3,
       input.actorId,
       input.id,
     )

@@ -67,7 +67,7 @@ test('the table and the pin cannot drift — same ids, same order, no duplicates
 });
 
 test('the site vocabulary is its own, and is NOT the catalog vocabulary', () => {
-  assert.deepEqual([...BILLING_SITES], ['library', 'library2', 'games', 'audiobook', 'estate']);
+  assert.deepEqual([...BILLING_SITES], ['library', 'library2', 'games', 'audiobook', 'estate', 'games2', 'library3']);
   // `ebooks` is a catalog somebody may SEE; it bills nothing, so it must never
   // appear here. `estate` bills (the apex scanner, the Discord bot) and is not
   // a catalog anyone is granted. Two questions, two vocabularies.

@@ -124,8 +124,12 @@ export function siteForApp(app: ConsumerApp): BillingSite {
       return 'library';
     case 'library2':
       return 'library2';
+    case 'library3':
+      return 'library3';
     case 'games':
       return 'games';
+    case 'games2':
+      return 'games2';
     case 'audiobook':
       return 'audiobook';
     case 'index':
@@ -183,7 +187,7 @@ const visibilityBodySchema = z.object({ visibility: visibilitySchema }).strict()
  * the JSON so the array is the one representation consumers see.
  */
 function userJson(row: EstateUserRow) {
-  const { vis_audiobook, vis_library, vis_games, vis_library2, vis_ebooks, ...rest } = row;
+  const { vis_audiobook, vis_library, vis_games, vis_library2, vis_games2, vis_library3, vis_ebooks, ...rest } = row;
   return {
     ...rest,
     is_approver: row.is_approver === 1,

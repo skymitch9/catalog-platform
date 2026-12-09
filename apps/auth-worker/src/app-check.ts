@@ -75,6 +75,8 @@ export const APP_TOKEN_SECRET_NAMES: Record<string, string> = {
   index: 'ESTATE_APP_TOKEN_INDEX',
   audiobook: 'ESTATE_APP_TOKEN_AUDIOBOOK',
   library2: 'ESTATE_APP_TOKEN_LIBRARY2',
+  games2: 'ESTATE_APP_TOKEN_GAMES2',
+  library3: 'ESTATE_APP_TOKEN_LIBRARY3',
 };
 
 appCheckRoutes.get('/estate/app-check', async (c) => {
