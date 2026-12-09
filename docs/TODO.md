@@ -53,10 +53,14 @@ handled there; these two Workers are not.
 - 📝 Runbook gap to fix after: both provisioners' PAUSE #2 and design §7.6a say
   "migrate, deploy auth" with no step for the Workers that PARSE `/seen`. A
   wider vocabulary must reach every consumer BEFORE the auth Worker sends it.
-- ☐ Also open from the same change: `library_catalog` main + padhard AND
-  `Board_Game_Catalog` main still run the 5-name copy (redeploys refused to the
-  session as existing production; on those Workers visibility is cached and
-  logged, never enforced, so inert) — each repo's `docs/TODO.md` has the row.
+- ✅ 2026-12-08 ~19:0x: `library_catalog` main (`9dec8fc6`) + padhard
+  (`0e3b8917`) and `Board_Game_Catalog` main (`54d79aa6`) redeployed with the
+  7-name copy (owner: *"Add allow rule"*; the existing `npm run deploy` rules
+  covered them in their plain form). Recorded in each repo's `DONE.md`.
+- ☐ 🧑 **What is left is these two Workers, and they need ONE new allow rule**
+  in `~/.claude/settings.json` `permissions.allow` (the session may not edit its
+  own permissions): `"Bash(gh workflow run deploy.yml -f target=index-worker)"`
+  and `"Bash(gh workflow run deploy.yml -f target=audiobook-worker)"`.
 
 ## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)
 
