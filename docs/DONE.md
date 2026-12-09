@@ -9,6 +9,51 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-08 19:3x Phoenix — REMOVED the owner's address from every `wrangler.toml` (asked 2026-12-08 ~18:1x Phoenix)
+
+Owner, verbatim: *"remove me from wrangler.toml but leave history alone."*
+
+- Scope measured 18:1x: `OWNER_EMAILS` holds his address(es) in **seven**
+  Worker configs across three repos — `catalog-platform` auth, audiobook,
+  index, discord; `library_catalog` main + `[env.friend]`; `Board_Game_Catalog`
+  main — plus comment lines (`library_catalog` wrangler.toml two "account …"
+  lines; `Board_Game_Catalog` the two-owners comment and the commented template).
+- Shape: each becomes a Worker SECRET of the same name (the code reads
+  `env.OWNER_EMAILS` either way). Git history is left as it is (his words).
+- ⚠️ ORDER: do NOT touch `catalog-platform`'s index/audiobook configs until the
+  regression fix above is deployed — those deploys ship HEAD.
+- ⚠️ Outside wrangler.toml but the same fact: both provisioners carry his
+  address as a literal for `--owner-break-glass`. To raise with him.
+- ✅ 2026-12-08 ~19:1x–19:3x — owner: *"Yes, start it"*. Measured first:
+  `wrangler secret put` is REFUSED while a same-name var exists (`Binding name
+  'OWNER_EMAILS' already in use`, code 10053), so each Worker was deployed
+  without the var and the secret put straight after. Both owner accounts were
+  read first: `approved`, approver + devops, every `vis_` = 1, and `owner` on
+  library main / padhard / board-games main — so the short gaps removed nothing.
+  Config + tests + RECOVERY rows: `catalog-platform` `30990b6` (new guard
+  `scripts/test/no-addresses-in-wrangler.test.mjs`), `library_catalog`
+  `9a6a436`, `Board_Game_Catalog` `a230ddf`. Done, secret NAME listed after
+  each: board-games main `dfaf989f`, library main `d944eb82`, padhard
+  `1dec3a09`, `estate-auth` `e8ae64e7` (both addresses), `catalog-index` and
+  `audiobook-worker` via CI runs `48212317071` / `48212326066`.
+- ✅ **`estate-discord` — done 19:3x** (owner: *"deploy it for me"*): `npx wrangler deploy` → `bfdeaae9`, then the secret (both addresses) → live `662adfa9`; secret NAME listed; `/api/health` 200. ~~**`estate-discord` is the last one.**~~ Its repo config no longer has the
+  var, but the LIVE Worker still does (deployed 2026-09-06, `ba16013`) — safe
+  until its next deploy. That deploy is the owner's (`npx wrangler deploy` from
+  `apps/discord-worker`; no CI target, and a bare `wrangler deploy` is refused
+  to sessions). ⚠️ **Straight after it, OWNER_EMAILS (both addresses) must be
+  put as a secret**, or Discord's owner-only commands stop recognising him.
+  It ships `ae6b608` (a helper Discord does not use) and the 7-name vocabulary.
+- ☐ ❓ The two provisioners still carry his primary address as a literal (for
+  `--owner-break-glass`) — outside wrangler.toml, so not in this order's scope.
+- Left DARK by design, owner's call each: the index ledger + push tokens,
+  `READ_ORIGINS`, the `/status` CSP, `PEERS`, and Jamie's own `vis_` grants.
+- ⚠️ NOT verified on any of the seven: that a sign-in actually takes the
+  break-glass path from the SECRET — `secret list` proves the NAME is set, not
+  that it is read. Both owner accounts are approved approvers anyway, so the
+  break-glass is not what currently lets him in anywhere.
+- ⚠️ Still open and moved to its own TODO row: the two provisioners' literal
+  address for `--owner-break-glass`.
+
 ## ✅ 2026-12-08 19:08 Phoenix — FIXED: the `/seen` vocabulary regression — the index + audiobook Workers need redeploying (from the Jamie provisioning, 2026-12-08)
 
 Split out of the Jamie item (moved whole to `DONE.md` 2026-12-08 18:46) because
