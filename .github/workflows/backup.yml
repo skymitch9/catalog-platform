@@ -171,7 +171,13 @@ name: Backup (daily + manual)
 #                                  lifecycle-expired; see
 #                                  audiobook_catalog docs/access/AUDIO_ARCHIVE.md.
 #                  bgc-photos      0 objects (feature not live).
-#                  library-2nd-covers  0 objects.
+#                  ~~library-2nd-covers  0 objects.~~ JOINED THE MATRIX 2026-12-08:
+#                                  measured holding padhard covers (31 works point
+#                                  at its r2.dev URL) — the rule below applied.
+#                  library-3rd-covers, game-covers-2nd  0 objects (Jamie's,
+#                                  2026-12-08) — join the day either holds
+#                                  anything; backup-r2.mjs refuses an empty
+#                                  bucket without --allow-empty.
 #                  estate-backups  the backup bucket itself — backing it up
 #                                  into itself is not a copy. Getting a copy
 #                                  OFF Cloudflare is an open owner step
@@ -277,6 +283,16 @@ jobs:
           - name: library-catalog-2nd
             id: 9dcf4af9-d1a2-4de4-adcf-ac7eea77f1c8
             owner_repo: skymitch9/library_catalog (apps/worker, env `friend`)
+          # Added 2026-12-08 (owner: "Yes, add them"): Jamie's two catalogs,
+          # provisioned that evening — library3 at bamie.heygabi.ai and games2
+          # at bamie-games.heygabi.ai. Near-empty today; they hold whatever
+          # she enters and nothing else does.
+          - name: library-catalog-3rd
+            id: 7eb7b0d3-bf27-4a24-a26b-d366f8a8086d
+            owner_repo: skymitch9/library_catalog (apps/worker, env `bamie`)
+          - name: board-game-catalog-2nd
+            id: c01fa4de-717a-4ea5-a1d1-db64cddcae79
+            owner_repo: skymitch9/Board_Game_Catalog (apps/worker, env `bamie-games`)
           - name: board-game-catalog
             id: 7dd22702-f0e2-4fc7-b201-d16d60176efa
             owner_repo: skymitch9/Board_Game_Catalog
@@ -392,7 +408,7 @@ jobs:
         # a 685 GB daily tar is not a backup, it is an outage, and the bucket is
         # itself the backup copy of local files. The header above carries the
         # full argument. Adding it is not a matrix edit, it is an incident.
-        bucket: [library-covers, audiobook-covers, game-covers, ebooks-gated, estate-docs-gated]
+        bucket: [library-covers, audiobook-covers, game-covers, ebooks-gated, estate-docs-gated, library-2nd-covers]
     steps:
       - name: Guard — CLOUDFLARE_API_TOKEN must exist
         run: |
@@ -503,9 +519,9 @@ jobs:
       - name: Prune estate-backups to the newest 8 per store
         run: |
           node scripts/prune-r2-backups.mjs estate-backups \
-            d1/library-catalog d1/library-catalog-2nd d1/board-game-catalog d1/index_catalog d1/estate_auth \
+            d1/library-catalog d1/library-catalog-2nd d1/library-catalog-3rd d1/board-game-catalog d1/board-game-catalog-2nd d1/index_catalog d1/estate_auth \
             firestore/audiobook-catalog \
-            r2/library-covers r2/audiobook-covers r2/game-covers r2/ebooks-gated r2/estate-docs-gated \
+            r2/library-covers r2/audiobook-covers r2/game-covers r2/ebooks-gated r2/estate-docs-gated r2/library-2nd-covers \
             --keep 8
 
   # ── FAILURE NOTIFICATION (added 2026-08-21) ────────────────────────────────

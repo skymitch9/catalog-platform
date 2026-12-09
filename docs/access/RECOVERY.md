@@ -129,6 +129,19 @@ through a drill: D1 `library-catalog-2nd`, R2 `ebooks-gated`, R2
 `.sql` and two bucket tarballs), which is an inference from an identical
 mechanism, **not a measurement** — the next drill should exercise them.
 
+✅ **2026-12-08 (owner: *"Yes, add them"*) — three more joined, also undrilled:**
+D1 `library-catalog-3rd` (`7eb7b0d3-…`, Jamie's books, `[env.bamie]` of
+`library_catalog`), D1 `board-game-catalog-2nd` (`c01fa4de-…`, Jamie's games,
+`[env.bamie-games]` of `Board_Game_Catalog`), and R2 `library-2nd-covers`
+(padhard's covers — measured holding objects that day, 31 works point at its
+r2.dev URL, so `backup.yml`'s own "joins the day it holds anything" rule had
+come due). ⚠️ **Jamie's two covers buckets, `library-3rd-covers` and
+`game-covers-2nd`, are NOT backed up yet**: both were empty, and
+`backup-r2.mjs` refuses an empty bucket without `--allow-empty` — they join the
+day either holds anything. The three lists that must agree are `backup.yml`'s
+matrices, its retention invocation, and `apps/auth-worker/src/backups.ts`
+`KNOWN_BACKUP_PREFIXES` (pinned by `test/backups.test.ts`).
+
 🔴 **AND ONE OF THEM IS A PARTIAL BACKUP AS OF 2026-08-19 — `ebooks-gated`.**
 Its `transcripts/` prefix is **excluded** from the dump by owner decision
 (those objects are already the third copy of the owner's disk); its `text/`

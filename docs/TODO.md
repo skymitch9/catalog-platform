@@ -31,15 +31,17 @@ from a local file.
 
 ## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)
 
-- ☐ **Backups.** `.github/workflows/backup.yml` lists D1s and buckets BY NAME,
-  and so do the retention prefixes and `KNOWN_BACKUP_PREFIXES` (one test asserts
-  all three agree). `library-catalog-3rd` (`7eb7b0d3-…`) and
-  `board-game-catalog-2nd` (`c01fa4de-…`) are in none of them; nor are buckets
-  `library-3rd-covers` / `game-covers-2nd`. All four were EMPTY at provisioning,
-  so nothing is at risk yet — it starts mattering with Jamie's first entry. Add
-  them in one change, with `docs/access/RECOVERY.md` rows (padhard's
-  2026-08-18 entry is the precedent — it was found missing by a restore drill).
-  ⚠️ A provisioner step that prints this would stop it recurring.
+- ✅ **Backups — 2026-12-08 ~19:4x (owner: *"Yes, add them"*).** D1
+  `library-catalog-3rd` and `board-game-catalog-2nd` joined `backup.yml`'s
+  matrix, its retention invocation and `KNOWN_BACKUP_PREFIXES`; so did R2
+  `library-2nd-covers` (padhard — measured holding objects, the job's own
+  "joins the day it holds anything" rule had come due unnoticed). RECOVERY.md
+  §1a carries them. Both provisioners now PRINT the three places.
+- ☐ Jamie's two COVERS buckets (`library-3rd-covers`, `game-covers-2nd`) join
+  the R2 matrix the day either holds an object — `backup-r2.mjs` refuses an
+  empty bucket without `--allow-empty`. Nothing watches for that day yet.
+- ☐ The first nightly run with the new stores is not yet observed (then
+  `/status` → backups should grade 7 D1 + 6 R2).
 - ☐ ❓ OWNER: **without `--seed-owner`, both provisioners still write the
   requester's email into the public `wrangler.toml`** (`OWNER_EMAILS`, the
   design's §7.2 step 9 option 1). Make `--seed-owner` the default? His call.

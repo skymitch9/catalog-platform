@@ -56,6 +56,9 @@ test('KNOWN_BACKUP_PREFIXES matches the exact set backup.yml writes and prune-r2
       // Added 2026-08-18 by the restore-drill follow-up: the padhard shelf had
       // no backup at all (RECOVERY.md §1b hole #1).
       'd1/library-catalog-2nd',
+      // Added 2026-12-08: Jamie's two catalogs.
+      'd1/library-catalog-3rd',
+      'd1/board-game-catalog-2nd',
       'firestore/audiobook-catalog',
       'r2/audiobook-covers',
       // Added 2026-08-18: tiny gated manifest/doc buckets (§1b holes #5/#6).
@@ -63,6 +66,8 @@ test('KNOWN_BACKUP_PREFIXES matches the exact set backup.yml writes and prune-r2
       'r2/estate-docs-gated',
       'r2/game-covers',
       'r2/library-covers',
+      // Added 2026-12-08: padhard's covers, measured non-empty.
+      'r2/library-2nd-covers',
     ].sort(),
   );
 });
@@ -345,7 +350,9 @@ test('gradeBackups: one row per kind, covering exactly the known prefixes', () =
   // 5 D1 databases (library-catalog-2nd joined 2026-08-18), 1 Firestore
   // project, 5 R2 buckets (ebooks-gated + estate-docs-gated joined the same
   // day) — RECOVERY.md §1b. The 4 docs trees were retired 2026-12-01.
-  assert.deepEqual(kinds.map((k) => k.stores), [5, 1, 5]);
+  // 2026-12-08: +2 D1 (Jamie's library-catalog-3rd, board-game-catalog-2nd)
+  // and +1 R2 (padhard's library-2nd-covers, once measured non-empty).
+  assert.deepEqual(kinds.map((k) => k.stores), [7, 1, 6]);
   // Every known prefix belongs to exactly one kind — no store can go ungraded.
   assert.equal(kinds.reduce((n, k) => n + k.stores, 0), KNOWN_BACKUP_PREFIXES.length);
 });

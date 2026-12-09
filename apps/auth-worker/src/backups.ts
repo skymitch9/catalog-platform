@@ -62,13 +62,18 @@ export const KNOWN_BACKUP_PREFIXES = [
   // rows / 32 migrations and NO backup anywhere (RECOVERY.md §1b hole #1) —
   // absent from all three of the places a store has to be listed.
   'd1/library-catalog-2nd',
+  // Jamie's two catalogs, provisioned and added 2026-12-08.
+  'd1/library-catalog-3rd',
   'd1/board-game-catalog',
+  'd1/board-game-catalog-2nd',
   'd1/index_catalog',
   'd1/estate_auth',
   'firestore/audiobook-catalog',
   'r2/library-covers',
   'r2/audiobook-covers',
   'r2/game-covers',
+  // padhard's covers bucket — joined 2026-12-08 once measured non-empty.
+  'r2/library-2nd-covers',
   // The two gated manifest/doc buckets, added 2026-08-18 (RECOVERY.md §1b
   // holes #5/#6). Both are republished by a publisher that runs on the
   // OWNER'S MACHINE, which is the whole reason they are worth a copy that does
