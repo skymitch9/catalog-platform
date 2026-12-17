@@ -22,6 +22,30 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
+## ☐ 🧑 OWNER — GABI told Diva she "hasn't read" Eight 1-4 when she has (owner ask 2026-12-17: "Why is Gabi saying in discord she hasn't read the transcription for eight")
+
+Diva in #gabi-test, ~13:40-13:43: *"a good synopsis of Eight by Samer Rabadi books 1-4 so i am prepared"*. GABI: *"Books 1-4 are in
+the knowledge base somewhere, theoretically, but I haven't actually read them yet"*, then *"there's no entry for those four titles"*.
+
+MEASURED 2026-12-17:
+- **She HAS read them.** docker1 `/srv/audiobooks/training-data/ingest_state.json`: `eight-eight-book-1`, `the-way-of-the-hunter-eight-book-2`,
+  `eight-undaunted-eight-book-3`, `eight-new-blood-old-bones-eight-book-4` all `status: done`, `source: transcript`, 2026-08-19/20.
+  Catalog titles (`site/catalog.csv`) are identical to the pack titles, so the id join is fine.
+- **Book 5 is NOT read**: `eight-the-saint-of-water-eight-book-5` is marked `done` but carries `reason: FileNotFoundError: no transcript on
+  disk` (2026-08-31) — no pack. The m4b IS in the library (`Samer Rabadi/Eight- The Saint of Water.m4b`); GABI's "2026 release, not here
+  yet" was also wrong.
+- **Root cause 1 — routing.** `booksIntent()` (`apps/discord-worker/src/book-knowledge.ts:433`) returns **false for all three of her
+  messages** (executed with tsx). No synopsis/recap/summary/"catch me up"/"so I'm prepared" vocabulary in `BOOKS_STRONG`/`BOOKS_WEAK`;
+  "books 1-4" is no `BOOKS_ANCHOR`. The turn went to the general chat lane.
+- **Root cause 2 — the model broke its own rule there.** `gabi-chat.ts:624`: every have/haven't-read claim must come from a tool call THIS
+  turn; she claimed "haven't read" with (apparently) no `list_book_knowledge` call. ⚠️ NOT verified: the turn log (`/admin/gabi/turnlog`
+  needs a Firebase devops token; Cloudflare Workers Logs need the owner's dash sign-in) — that would show whether the book tools were
+  offered/called and any `hid` reason.
+- **Root cause 3 — capability.** Even routed correctly, a 4-book synopsis is beyond one turn (~3 tool calls, passage search). A good
+  "recap before book N" needs per-book summaries made at ingest time — a design + LLM-cost decision.
+- ☐ owner: which fix — (a) widen routing + make the chat lane obey the tool rule (small); (b) add ingest-time book summaries so recaps
+  work (bigger); (c) transcribe + ingest Saint of Water (book 5).
+
 ## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)
 
 - ✅ **Backups — 2026-12-08 ~19:4x (owner: *"Yes, add them"*).** D1
