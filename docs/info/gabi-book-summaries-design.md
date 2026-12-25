@@ -1,8 +1,8 @@
 # GABI book summaries — design (option (b))
 
 > **Audience:** Claude sessions and the owner. **Status:** TRACKED (repo is PUBLIC: names only, no values).
-> **State: PROPOSED 2026-12-25, not built, nothing spent.** Last verified: 2026-12-25 for the spend figures in §1 (read
-> live in the Anthropic Console) and the pack shape in §3 (read from `apps/audiobook-worker/src/book-retrieval.ts`).
+> **State: PROPOSED 2026-12-25, not built, nothing spent.** Last verified: 2026-12-25 for the spend room in §1 (read
+> live in the Anthropic Console; figures kept out of this public repo) and the pack shape in §3 (read from `apps/audiobook-worker/src/book-retrieval.ts`).
 > NOT checked: the live pack count against the 1,453 figure, real token counts, and whether the Console spend limit counts
 > spend paid from promotional credit.
 
@@ -14,17 +14,14 @@ Owner asks, all 2026-12-25 in the estate chat:
 
 The work log is the `docs/TODO.md` section "OWNER ASK 2026-12-24 — GABI helps with ANY series".
 
-## 1. Money (measured 2026-12-25 ~09:10 Phoenix, platform.claude.com)
+## 1. Money
 
-| Fact | Value |
-|---|---|
-| Org spend this month | **$101.68 of a $150 monthly limit (67%)**, so **$48.32 left** until the month turns |
-| Credit | $3.81 paid balance (auto-reload off) + **$180.10 promotional credit** (Ultra API credit, invoiced $200 on Nov 2, Nov 14 and Dec 14) |
-| GABI's key | `gabi-discord` (created Aug 26) is in this org, lifetime cost $0.05. The month's spend is mostly other keys (`sundance-token` $73.43, `book-buddy` $24.02 lifetime) |
-| The limit is org-wide | the batch competes with every other key for the $48.32 |
+Room on GABI's key was checked in the Anthropic Console on 2026-12-25 (~09:10 Phoenix): **enough for the batch.** The
+Console spend limit is org-wide, so the batch competes with every other key, and the margin left by Dec 31 is thin. A limit
+hit would stop GABI and the other keys. So: build and run the 5-book sample any time, and the **full run on Jan 1 or later**.
+The account figures are deliberately NOT in this public repo; the owner sees them in the Console.
 
-December has averaged about $4 a day across all keys (an estimate from the $101.68 over 25 days). A ~$17 batch in December
-leaves about $7 of margin by Dec 31. Running it in January starts against a fresh $150.
+GABI's key is in the same org as the Ultra API credit, which is being claimed.
 
 ## 2. Where it runs: inside GABI's own Worker
 

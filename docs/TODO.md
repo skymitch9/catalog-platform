@@ -70,8 +70,8 @@
     - docker1: no GPU (4 cores, 7 GB).
     - ~~this PC's RTX 4080~~: OFF the list. The owner's standing rule is that heavy compute never runs on Eliza (relayed by the pilot).
   - Plan credit: the docs page "API credits for Max, Ultra, and Team plans" (platform.claude.com, read 2026-12-24) says Ultra includes
-    $200 USD a month of Claude API credit, which must be claimed by linking a Console org and does not roll over. NOT confirmed:
-    whether he claimed it, or whether GABI's API key is in that linked org.
+    $200 USD a month of Claude API credit, which must be claimed by linking a Console org and does not roll over. Checked in the
+    Console 2026-12-25: claimed, and GABI's key is in that org.
 - **2026-12-25: OWNER CHOSE (b) Haiku batch, ~$14-18** (his click, estate chat ~08:45 Phoenix). That yes covers the spend at that
   size ONLY. Guards before any submit:
   - Model pinned to `claude-haiku-5-5` batch (NOT GABI's chat model Haiku 4.5, ~10x the price).
@@ -86,8 +86,8 @@
   - Owner 2026-12-25 ~08:57: "Also make this set skip the discord usage check" → the summary batch must NOT count against or
     be stopped by GABI's Discord usage limits (per-person book turns/day, bytes/passages per turn, any spend guard). Read as:
     the batch runs as its own job, not through a Discord turn. Confirm which check he means when the design is put to him.
-  - Room on the key, measured 2026-12-25 ~09:10 (Console): org $101.68 of $150/month spent → **$48.32 left**; $180.10 promo
-    credit + $3.81 paid. GABI's key = `gabi-discord`, in this org. Design: [`info/gabi-book-summaries-design.md`](info/gabi-book-summaries-design.md)
+  - Room on the key: checked in the Console 2026-12-25 ~09:10, enough for the batch, but the margin to the monthly spend limit
+    by Dec 31 is thin, so the FULL run is recommended for Jan 1 or later (figures kept off this public repo). Design: [`info/gabi-book-summaries-design.md`](info/gabi-book-summaries-design.md)
     (job inside her Worker, key never moves). ☐ ASKED the owner to approve the design 2026-12-25.
   - Each needs its own owner yes: a new prefix in `ebooks-gated`, the
     audiobook-worker route deploy, the discord tool deploy. The nightly top-up for new books is NOT covered (pipeline code; no
