@@ -95,7 +95,7 @@ MEASURED 2026-12-17:
   "recap before book N" needs per-book summaries made at ingest time — a design + LLM-cost decision.
 - ☐ owner: which fix — (a) widen routing + make the chat lane obey the tool rule (small); (b) add ingest-time book summaries so recaps
   work (bigger); (c) transcribe + ingest Saint of Water (book 5).
-- **2026-12-24: (a) BUILT, NOT DEPLOYED.** Owner's go-ahead relayed by the pilot session (owner typed "Fox now", read as "Fix now"); (b)
+- **2026-12-24: (a) BUILT; DEPLOYED 2026-12-25 (version f448456f).** Owner's go-ahead relayed by the pilot session (owner typed "Fox now", read as "Fix now"); (b)
   and (c) NOT approved and not started.
   - Routing: `booksIntent()` gains recap words (synopsis/recap/summary/catch me up/"so I'm prepared") and start/begin as WEAK verbs,
     a volume RANGE anchor ("books 1-4", "the first four books"), and STRONG second-person read questions ("you haven't read them",
@@ -105,7 +105,10 @@ MEASURED 2026-12-17:
     `READ_CLAIM_UNCHECKED` appended, never as fact.
   - Tests: `apps/discord-worker/test/gabi-read-claims.test.ts` (Diva's 3 messages + GABI's 2 replies verbatim, 8 routing controls,
     6 loop cases, and the three messages driven through `handleMention` with the lane read off the turn trace), 28/28; worker suite 1360/1360; typecheck clean.
-  - ☐ Deploy (hand-run `npx wrangler deploy` from `apps/discord-worker/`; waiting on the owner's own word), then one real Discord turn.
+  - Deployed 2026-12-25 15:33Z on the owner's "Grow yes" in the estate chat: worktree at 7a4fd5d (worker code = 95ddf91),
+    tests 1360/1360 + typecheck clean in that tree, live 100% f448456f, `/api/health` 200 ok:true (curl; Python urllib gets a
+    Cloudflare 403). Rollback: 662adfa9. Line in `docs/deploys.log`.
+  - ☐ One real Discord turn in #gabi-test (e.g. Diva's "synopsis of Eight books 1-4" message): NOT yet checked.
   - Still unverified: the turn log for the 12-17 turn (whether the book tools were offered then).
 
 ## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)
