@@ -83,6 +83,9 @@
     `ANTHROPIC_API_KEY_GABI` (shares the Discord spend cap; a cap hit would also stop her Discord answers, so size the cap first).
     How the job reaches that key without anyone reading it is NOT settled yet (Worker secret can't be read back; a run on this PC
     needs a local copy, or the job runs inside the Worker). Paused 08:55 for the owner's Eliza update + restart; nothing built yet.
+  - Owner 2026-12-25 ~08:57: "Also make this set skip the discord usage check" → the summary batch must NOT count against or
+    be stopped by GABI's Discord usage limits (per-person book turns/day, bytes/passages per turn, any spend guard). Read as:
+    the batch runs as its own job, not through a Discord turn. Confirm which check he means when the design is put to him.
   - Each needs its own owner yes: a new prefix in `ebooks-gated`, the
     audiobook-worker route deploy, the discord tool deploy. The nightly top-up for new books is NOT covered (pipeline code; no
     Claude credentials on servers).
