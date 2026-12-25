@@ -76,10 +76,13 @@ import {
   metadataAsk,
   renderRow,
   searchCatalog,
+  seriesNamedIn,
+  seriesVolumes,
   yearOf,
   type CatalogRow,
   type MetadataAsk,
 } from './catalog-data.js';
+import { seriesBrief, statusFromTitles, type SeriesReadState, type VolumeRead } from './series-brief.js';
 import type { ToolContext } from './tool-exec.js';
 import {
   buildChoiceComponents,
@@ -1250,6 +1253,85 @@ function fieldValue(row: CatalogRow, field: MetadataAsk['field']): string {
  * index carries 1,246 rows to this shelf's 1,079, ebooks included) and falling
  * through to it beats reporting a miss this shelf alone cannot justify.
  */
+/** How many volumes get their OWN title lookup when the series-name query
+ *  missed them. Bounds the subrequests a long series can cost one turn. */
+const SERIES_TITLE_CHECKS = 8;
+
+/**
+ * ⚠️ **THE SERIES GROUNDING (owner ask 2026-12-24).** When a question names a
+ * catalogued series, fetch what the estate knows of it BEFORE the model is
+ * asked: volumes in order, gaps, blurbs inside the spoiler bound, and which
+ * volumes the ASKER's reading list says GABI has read (`series-brief.ts`).
+ *
+ * `null` means "not a series question, carry on as before": no catalogue, no
+ * series named, nothing matched. ⚠️ A reading-list failure is NOT `null`: the
+ * brief still goes out, saying the list could not be read, because the volumes
+ * and blurbs are still true.
+ *
+ * ⚠️ The listing route returns at most 25 fuzzy matches per query, so one query
+ * by series name cannot be trusted to cover every volume. Volumes it missed get
+ * their own title query (up to `SERIES_TITLE_CHECKS`), and anything still not
+ * covered is `unchecked`, never `not_read`.
+ */
+async function seriesGrounding(
+  question: string,
+  cfg: MentionConfig,
+  books?: BooksToolContext,
+): Promise<{ brief: string; series: string; allChecked: boolean } | null> {
+  const load = await loadCatalog(
+    cfg.catalogBaseUrl ?? DEFAULT_CATALOG_BASE,
+    cfg.fetchOverride ? { fetch: cfg.fetchOverride } : undefined,
+  );
+  if (!load.ok) return null;
+  const name = seriesNamedIn(load.rows, question);
+  if (!name) return null;
+  const answer = seriesVolumes(load.rows, name);
+  if (!answer) return null;
+
+  let read: SeriesReadState = { ok: false, why: 'not_configured' };
+  let allChecked = false;
+  if (books) {
+    read = { ok: false, why: 'unavailable' };
+    try {
+      const asker = await books.port.askerEmail(books.discordUserId);
+      if (asker.ok) {
+        const titlesOf = (body: Record<string, unknown> | null | undefined): string[] =>
+          (Array.isArray(body?.books) ? body.books : []).map((b) => String((b as { title?: unknown }).title ?? ''));
+        const first = await books.port.available(asker.email, answer.series);
+        if (first.ok) {
+          const known = titlesOf(first.body);
+          const status = new Map<string, VolumeRead>();
+          // ⚠️ Only a confident `read` is taken from the series query: its 25
+          // fuzzy matches cannot prove a volume ABSENT, so everything else gets
+          // its own title lookup below.
+          for (const v of answer.volumes) {
+            if (statusFromTitles(v.title, known) === 'read') status.set(v.title, 'read');
+          }
+          const missed = answer.volumes.filter((v) => !status.has(v.title));
+          const checks = await Promise.all(
+            missed.slice(0, SERIES_TITLE_CHECKS).map(async (v) => {
+              const call = await books.port.available(asker.email, v.title);
+              if (!call.ok) return [v.title, 'unchecked'] as const;
+              return [v.title, statusFromTitles(v.title, titlesOf(call.body))] as const;
+            }),
+          );
+          for (const [title, st] of checks) status.set(title, st);
+          allChecked = answer.volumes.every((v) => {
+            const st = status.get(v.title);
+            return st === 'read' || st === 'not_read';
+          });
+          read = { ok: true, statusOf: (title) => status.get(title) ?? 'unchecked' };
+        }
+      }
+    } catch (err) {
+      console.error('GABI series: the reading list could not be read:', err instanceof Error ? err.message : err);
+      read = { ok: false, why: 'unavailable' };
+      allChecked = false;
+    }
+  }
+  return { brief: seriesBrief(answer, read, question), series: answer.series, allChecked };
+}
+
 async function catalogAnswer(cfg: MentionConfig, ask: MetadataAsk): Promise<string | null> {
   const load = await loadCatalog(
     cfg.catalogBaseUrl ?? DEFAULT_CATALOG_BASE,
@@ -2583,12 +2665,23 @@ async function answerQuestion(
   // nothing on the shelf matched a sentence that was never about a book. A
   // search is not a fallback: it is right when somebody named something and
   // wrong otherwise, and `titleShaped` is that test.
-  const shouldLookUp = intent === 'question' && titleShaped(question);
+  // ⚠️ A QUESTION THAT NAMES A CATALOGUED SERIES is grounded with the series
+  // brief instead of a shelf search (owner ask 2026-12-24, `seriesGrounding`).
+  const series = intent === 'question' ? await seriesGrounding(question, cfg, books) : null;
+  const shouldLookUp = !series && intent === 'question' && titleShaped(question);
   cfg.trace?.lane(
-    intent !== 'question' ? 'smalltalk' : shouldLookUp ? 'chat_grounded' : 'chat_unknown',
+    intent !== 'question'
+      ? 'smalltalk'
+      : series
+        ? 'chat_series'
+        : shouldLookUp
+          ? 'chat_grounded'
+          : 'chat_unknown',
   );
-  let grounding: string | null = null;
-  if (shouldLookUp) {
+  let grounding: string | null = series?.brief ?? null;
+  if (series) {
+    // grounded above
+  } else if (shouldLookUp) {
     const found = await shelf(cfg.indexBaseUrl, question);
     grounding = shelfAnswer(question, found.term, found.books, found.failure);
   } else if (intent === 'question') {
@@ -2610,7 +2703,11 @@ async function answerQuestion(
             question,
             grounding,
             who,
-            toolContext(cfg, docs, books, shelfCtx),
+            {
+              ...toolContext(cfg, docs, books, shelfCtx),
+              // ⚠️ Only when EVERY volume's status came from a lookup this turn.
+              ...(series?.allChecked ? { readListChecked: true } : {}),
+            },
             overrides,
             history,
             extraBlock,

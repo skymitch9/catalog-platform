@@ -156,6 +156,13 @@ export interface ToolContext {
    */
   books?: BooksToolContext;
   /**
+   * ⚠️ True when THIS turn's grounding already carries the asker's reading list
+   * (the series brief, `series-brief.ts`). A read claim made from it is a
+   * checked claim, so the read-claim guard in `converseWithTools` stands down.
+   * Set only by a caller that actually made the lookup this turn.
+   */
+  readListChecked?: boolean;
+  /**
    * ⚠️ **TIER 0d — the asker's own shelf, OPTIONAL BY DESIGN.** Absent means this
    * surface cannot read a shelf: the state of every caller not given one, and of
    * production while `GABI_SHELF` is off. The port's only implementation

@@ -880,7 +880,10 @@ ${CHAT_CUT_SHORT}`
   // READ_CLAIM_UNCHECKED, not by a loop.
   let readClaimNudged = false;
   const readClaimUnchecked = (text: string): boolean =>
-    booksOffered && claimsReadingState(text) && !executed.some((n) => BOOK_CHECK_TOOLS.has(n));
+    booksOffered &&
+    !toolCtx.readListChecked &&
+    claimsReadingState(text) &&
+    !executed.some((n) => BOOK_CHECK_TOOLS.has(n));
 
   /** ⚠️ Built ONCE and shared by both providers, byte for byte. `gabi-edge`'s
    *  own test pins that Anthropic's and Groq's system strings are equal, for the

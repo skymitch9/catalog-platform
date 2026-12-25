@@ -109,10 +109,12 @@ export function catalogUrl(base: string): string {
  * One catalogued audiobook, reduced to what somebody in a Discord channel might
  * ask about.
  *
- * ⚠️ `desc`, `cover_href`, `companion_files` and `library_work_id` are parsed
- * and THROWN AWAY. `desc` alone is most of the file's bytes and no tool here
- * answers "summarise the blurb" — keeping it would multiply the retained memory
- * of every isolate for a feature nobody asked for.
+ * ⚠️ `cover_href`, `companion_files` and `library_work_id` are parsed and
+ * THROWN AWAY. `desc` was too until 2026-12-24, when the owner asked for help
+ * with ANY series (*"I want to be able to ask about any series and it be able to
+ * help me with info given"*): "what is it about" is the publisher's blurb, so it
+ * is now kept, CLIPPED to `BLURB_MAX` characters (measured: 1,197 of 1,258 rows
+ * carry one), which bounds what each isolate retains.
  */
 export interface CatalogRow {
   title: string;
@@ -142,6 +144,19 @@ export interface CatalogRow {
   /** The pipeline's own one-line summary of what the estate holds of a series,
    * e.g. `Volumes 1-2, 2.5, 3, 3.5, 4-5 owned`. */
   seriesGap: string;
+  /** The publisher's blurb, whitespace-collapsed and clipped to `BLURB_MAX`.
+   *  Empty when the catalogue has none. ⚠️ A later volume's blurb names events
+   *  of the earlier ones, so it is only shown inside the asker's spoiler bound
+   *  (`series-brief.ts`). */
+  blurb: string;
+}
+
+/** How much of a blurb is kept in memory and shown. */
+export const BLURB_MAX = 500;
+
+function clipBlurb(desc: string): string {
+  const t = desc.replace(/\s+/g, ' ').trim();
+  return t.length <= BLURB_MAX ? t : `${t.slice(0, BLURB_MAX - 1).trimEnd()}…`;
 }
 
 // ---------------------------------------------------------------------------
@@ -208,6 +223,8 @@ const COLUMNS = [
   'library_formats',
   'universe',
   'series_gap',
+  // ⚠️ Kept since 2026-12-24, clipped to BLURB_MAX (see CatalogRow.blurb).
+  'desc',
 ] as const;
 
 /**
@@ -254,6 +271,7 @@ export function parseCatalogCsv(text: string): CatalogRow[] {
         .map((f) => f.trim())
         .filter(Boolean),
       seriesGap: cell(r, 'series_gap'),
+      blurb: clipBlurb(cell(r, 'desc')),
     });
   }
   return out;
@@ -691,6 +709,70 @@ export function seriesVolumes(rows: readonly CatalogRow[], query: string): Serie
     universe: volumes.find((v) => v.universe)?.universe ?? '',
     volumes,
   };
+}
+
+/**
+ * ⚠️ **WHICH CATALOGUED SERIES DOES THIS MESSAGE NAME?** (owner ask 2026-12-24:
+ * help with ANY series). The catalogue's own series names are the vocabulary,
+ * not a word list, so a series joins the moment the pipeline catalogues it.
+ *
+ * Returns the catalogue's spelling, or `null`. Whole-word matching on the fold;
+ * the LONGEST name wins, so "Mistborn: The Wax and Wayne Series" beats
+ * "Mistborn" when the message names the longer one.
+ *
+ * ⚠️ **A one-word series name is an ordinary word too** ("Eight", "Cradle",
+ * "Defiance"). It counts only when the message capitalises it or says
+ * "series": *"which Eight books have you read?"* is the series, *"I've got
+ * eight books on my list"* is not.
+ */
+const SERIES_NAME_MIN = 4;
+const seriesNameCache = new WeakMap<readonly CatalogRow[], { name: string; folded: string; oneWord: boolean }[]>();
+
+function seriesNames(rows: readonly CatalogRow[]) {
+  let names = seriesNameCache.get(rows);
+  if (names) return names;
+  const seen = new Map<string, string>();
+  for (const r of rows) {
+    if (!r.series) continue;
+    const folded = foldNoArticle(r.series);
+    if (folded.length >= SERIES_NAME_MIN && !seen.has(folded)) seen.set(folded, r.series);
+  }
+  names = [...seen.entries()]
+    .map(([folded, name]) => ({ name, folded, oneWord: !folded.includes(' ') }))
+    .sort((a, b) => b.folded.length - a.folded.length);
+  seriesNameCache.set(rows, names);
+  return names;
+}
+
+/**
+ * Is the word written with a capital INSIDE a sentence? ⚠️ Not as the first
+ * word of the message or of a sentence: measured 2026-12-24, the catalogue has
+ * one-word series called "You", "Tower", "Bride" and "Legion", and *"You said
+ * earlier…"* must not become a question about a series.
+ */
+function capitalisedMidSentence(raw: string, folded: string): boolean {
+  const word = `${folded[0]!.toUpperCase()}${folded.slice(1)}`;
+  const re = new RegExp(`(?<![A-Za-z])${word}(?![A-Za-z])`, 'g');
+  for (const m of raw.matchAll(re)) {
+    const before = raw.slice(0, m.index).trimEnd();
+    if (before.length === 0) continue; // first word of the message
+    if (/[.!?:]$/.test(before)) continue; // first word of a sentence
+    return true;
+  }
+  return false;
+}
+
+export function seriesNamedIn(rows: readonly CatalogRow[], text: string): string | null {
+  const raw = (text ?? '').trim();
+  if (!raw) return null;
+  const q = ` ${fold(raw)} `;
+  const seriesWord = /\bseries\b/i.test(raw);
+  for (const n of seriesNames(rows)) {
+    if (!q.includes(` ${n.folded} `)) continue;
+    if (n.oneWord && !seriesWord && !capitalisedMidSentence(raw, n.folded)) continue;
+    return n.name;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------

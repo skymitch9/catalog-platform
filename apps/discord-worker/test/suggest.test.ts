@@ -66,6 +66,7 @@ function row(over: Partial<CatalogRow> & { title: string }): CatalogRow {
     universe: '',
     libraryFormats: [],
     seriesGap: '',
+    blurb: '',
     ...over,
   };
 }
@@ -771,7 +772,9 @@ describe('⚠️ she answers when she does not know — the soup-search default 
       fileURLToPath(new URL('../src/mention-flow.ts', import.meta.url).href),
       'utf8',
     );
-    assert.match(flow, /const shouldLookUp = intent === 'question' && titleShaped\(question\)/);
+    // ⚠️ `!series &&` since 2026-12-24: a question naming a catalogued series is
+    // grounded with the series brief instead; every other question is gated as before.
+    assert.match(flow, /const shouldLookUp = !series && intent === 'question' && titleShaped\(question\)/);
     assert.match(flow, /grounding = DONT_KNOW_NOTE/);
   });
 });

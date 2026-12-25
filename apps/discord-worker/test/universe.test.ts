@@ -37,6 +37,7 @@ const row = (over: Partial<CatalogRow>): CatalogRow => ({
   universe: '',
   libraryFormats: [],
   seriesGap: '',
+  blurb: '',
   ...over,
 });
 
