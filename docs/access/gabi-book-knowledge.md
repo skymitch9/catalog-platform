@@ -2,6 +2,8 @@
 
 > **Audience:** Claude sessions. **Status:** TRACKED (this repo is PUBLIC on
 > GitHub — resource and secret NAMES only, never values).
+> **Updated 2026-12-25** — §10, book summaries: a sixth tool, four routes, a new token pair, a job that
+> spends money and ships `off`. Written from source; nothing in §10 has run against live R2 or the real API.
 > ⚠️ **Updated 2026-09-03** — a FIFTH tool (`count_phrase`) and its two routes
 > shipped that day, with the read-state bound ladder
 > ([design §4.7/§4.8](../info/gabi-book-knowledge-design.md), incident §10f).
@@ -30,8 +32,8 @@ The books the nightly ingester has packed into `ebooks-gated/text/` are
 answerable in conversation: GABI can search a book's actual text, read one
 passage, roll a term up across several books, and **count how often a phrase is
 said** — bounded by where the asker has got to, which since 2026-09-03 she can
-also work out from their own rating. **Five** Discord tools (§4), **six**
-retrieval routes on the audiobook Worker, one `vis_ebooks` gate, and a posture
+also work out from their own rating. **Six** Discord tools (§4), **six**
+retrieval routes on the audiobook Worker (plus the summary routes, §10), one `vis_ebooks` gate, and a posture
 that ships dark.
 
 ⚠️ **The knowledge base is a SUBSET of the shelf and it grows nightly with no
@@ -81,7 +83,7 @@ The port goes null on the next request; every other answer is untouched.
 
 ## 4. What she can actually do
 
-**Five** tools, all read-only, all GET, none of which can write anything:
+**Six** tools, all read-only, all GET, none of which can write anything:
 
 | Tool | Does |
 |---|---|
@@ -90,12 +92,12 @@ The port goes null on the next request; every other answer is untouched.
 | `read_book_passage` | one passage by `ord`, stitched with its ±1 neighbours |
 | `book_presence` | one term rolled up across ≤6 books, in reading order |
 | `count_phrase` **(2026-09-03)** | **how many times** a phrase is said — counts, chapter anchors, ≤3 short quotes, ⚠️ never the book. `{bookIds ≤6, phrase, variants ≤6, quotes ≤3}`; several books ⇒ totals only, whole-book scope only |
+| `book_summary` **(2026-12-25)** | the stored plot summary of ≤6 books, for a recap. ⚠️ How much of each comes back is decided in code from the reader's own words, never by the model (§10) |
 
-⚠️ **`count_phrase` is the ONE book tool that is NOT on `GROQ_READ_ONLY_TOOL_NAMES`**
-(design source §4.3: *"tools stay on Anthropic"*). The book tools are offered as
-a family, so **a books turn now keeps the whole tool loop on Anthropic** — the
-per-loop gate ([`gabi-groq-rung.md`](../info/gabi-groq-rung.md) §8) working as
-designed, not a misconfiguration to fix.
+⚠️ **`book_summary` is the one book tool that is NOT on `GROQ_READ_ONLY_TOOL_NAMES`**, and one such
+name takes the whole tool loop off Groq (the per-loop gate, [`gabi-groq-rung.md`](../info/gabi-groq-rung.md)
+§8). So it is offered on recap turns only (§10). `count_phrase` was off the list for a few hours on
+2026-09-03, sank every conversation to Haiku, and was added the same day.
 
 Caps (per person), **raised and extended 2026-08-18 by owner decision (option
 C: auto-continue AND a modest raise)**:
@@ -311,3 +313,87 @@ posture + book token + service account. So a `ready: false` still means "a
 setup gap, never a permissions one" (§6), but it does **not** tell you *which*
 of the three is missing. Not fixed here; recorded so the next session does not
 hunt for a token name that was never published.
+
+---
+
+## 10. Book summaries — the job, and how to run and stop it
+
+*Added 2026-12-25. Why it is shaped this way:
+[`../info/gabi-book-summaries-design.md`](../info/gabi-book-summaries-design.md) (§7 is the as-built list).*
+
+A job inside `estate-discord` reads each pack once, has `claude-haiku-5-5` summarise it through the Message
+Batches API, and stores the result. `book_summary` reads it back for recaps. It is not a Discord turn: the
+per-person caps in §4 do not see it, and it cannot spend them.
+
+### The pieces
+
+| Piece | Where |
+|---|---|
+| The job (one cron tick, every 2 minutes) | `apps/discord-worker/src/summaries.ts`; its credentials only in `summaries-exec.ts` |
+| Its records | the gateway Durable Object, keys `gsum:meta`, `gsum:fly:*` (being worked on), `gsum:skip:*` (finished or set aside) |
+| The summaries | R2 `ebooks-gated`, `summaries/{bookId}.json.gz`, opaque gzip like the packs. In the nightly backup |
+| The routes | `apps/audiobook-worker/src/summary-routes.ts` |
+| Who may be told what | `apps/discord-worker/src/book-summary.ts` |
+
+| Route | For | Gate |
+|---|---|---|
+| `GET /api/books/summary-pending` | the job: packs with no current summary | `ESTATE_APP_TOKEN_SUMMARIES` only |
+| `GET /api/books/summary-source/:bookId` | the job: one book's text by chapter, overlap removed | same |
+| `PUT /api/book/:bookId/summary` | the job: store. Refused (409) if the pack has changed since | same |
+| `GET /api/book/:bookId/summary?scope=…` | a reader | exactly the packs' gate: `ESTATE_APP_TOKEN_BOOKS` + proven email + `vis_ebooks` |
+
+`scope=whole_book` returns the combined summary; `through_chapter` returns only the sections that end inside it; with
+no scope it returns the question to ask and no summary text. A summary written from another version of the text is
+refused, never served.
+
+### The levers (vars in `apps/discord-worker/wrangler.toml`)
+
+| Var | Values | Ships as |
+|---|---|---|
+| `GABI_SUMMARIES` | `off`; `shadow` (logs what it would send, spends nothing); `on` (runs, and offers the tool on recap turns) | `off` |
+| `GABI_SUMMARIES_MAX_USD` | lifetime ceiling in dollars. Unreadable means 0 | `18` |
+| `GABI_SUMMARIES_SAMPLE` | how many books may ever be started, or `all` | `5` |
+
+### The secret
+
+`ESTATE_APP_TOKEN_SUMMARIES`: the same value on `audiobook-worker` (checks it) and `estate-discord` (sends it), and nowhere
+else. ⚠️ Unlike the books token it reads whole books with no reader named, so treat a leak as a leak of the text:
+delete it on `audiobook-worker` first. The job also uses `ANTHROPIC_API_KEY_GABI`, already on `estate-discord`. Store it with the
+file redirect in [`discord-bot.md`](discord-bot.md) §7, never a PowerShell pipe.
+
+### Running it, in order
+
+1. Mint the token; put it on `audiobook-worker`, then on `estate-discord`.
+2. Deploy `audiobook-worker`, then `estate-discord`, with the posture still `off`.
+3. `shadow`, deploy, and read two `gabi_summaries_shadow` log lines and the worst-case total on health.
+4. `on` with the sample at `5`. It stops by itself; read `projected_usd_all_books`, and read a few of the summaries.
+5. The owner decides on the full run. Only then `GABI_SUMMARIES_SAMPLE = "all"`. Leaving it there is what summarises newly
+   packed books, and they count against the same ceiling.
+
+At two books a tick, about 1,450 books take about a day to send, or longer if batches are slow (30 at a time).
+
+### Reading `/api/health` → `gabi_summaries`
+
+`says` is the state in one sentence. `spent_usd` is what the API's returned `usage` adds up to at batch prices;
+`reserved_usd` is the worst case of what is still out. The Console is the authority on what was billed.
+
+| It says | Do |
+|---|---|
+| `ready: false` | one of the two secrets is missing. With the posture on, the job does nothing |
+| "The sample is finished…" | the owner's decision, above |
+| "Stopped at the spending ceiling" | raise `GABI_SUMMARIES_MAX_USD`, or leave it |
+| `last_error` with HTTP 400, 401 or 429 | the account: credit, spend limit, key or rate. Nothing is held against the books; it tries again each tick |
+| `books_set_aside` | books with no usable summary after 3 tries (tried again after 7 days), or that the model declined. The log line names them; health does not, because it is public |
+
+### Turning it off, and rolling back
+
+| Want | Do |
+|---|---|
+| Stop spending | `GABI_SUMMARIES = "off"` + deploy. ⚠️ This also withdraws `book_summary`; recaps go back to text search. Batches already sent are still billed, and are collected if it is turned on again within 29 days |
+| Stop it with no deploy | `npx wrangler secret delete ESTATE_APP_TOKEN_SUMMARIES` in `apps/discord-worker`. The job stops on its next tick; stored summaries go on being served |
+| Remove the summaries | delete the `summaries/` prefix. ⚠️ The job then sees those books as undone, and only the `gsum:skip:` records stop it paying again |
+| Undo the code | roll both Workers back to the previous version. Nothing else reads the prefix or the routes |
+
+**Probes:** `AB28`–`AB32` (the four routes refuse in words with no token; a 503 means the secret is not set yet), and `D5` now
+expects six tool names. ⚠️ `D5` fails from the merge until `estate-discord` is deployed, and `AB28`–`AB32` until
+`audiobook-worker` is.

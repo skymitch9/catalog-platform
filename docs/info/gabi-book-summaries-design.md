@@ -1,7 +1,9 @@
 # GABI book summaries — design (option (b))
 
 > **Audience:** Claude sessions and the owner. **Status:** TRACKED (repo is PUBLIC: names only, no values).
-> **State: PROPOSED 2026-12-25, not built, nothing spent.** Last verified: 2026-12-25 for the spend room in §1 (read
+> **State: BUILT 2026-12-25 on branch `gabi-summaries`, not merged, not deployed, nothing spent** (owner, same day: "Why
+> would we wait At all"). §7 lists where the build differs from this design, and why. How to run it:
+> [`../access/gabi-book-knowledge.md`](../access/gabi-book-knowledge.md) §10. Last verified: 2026-12-25 for the spend room in §1 (read
 > live in the Anthropic Console; figures kept out of this public repo) and the pack shape in §3 (read from `apps/audiobook-worker/src/book-retrieval.ts`).
 > NOT checked: the live pack count against the 1,453 figure, real token counts, and whether the Console spend limit counts
 > spend paid from promotional credit.
@@ -82,3 +84,20 @@ reading.
    nightly top-up.
 2. The two deploys (audiobook-worker routes, then discord-worker job + tool), with the posture `off` at first.
 3. Turning on the 5-book sample, then the full run, after the projected cost is shown.
+
+## 7. As built, where it differs from the above
+
+| This design says | Built | Why |
+|---|---|---|
+| sections of ~80k tokens at bytes/4 (§4) | **240,000 bytes** (60k by that estimate) | Haiku 5.5's tokenizer makes about 30% more tokens of the same text, so 80k estimated can pass 100,000 real tokens, where the whole prompt costs five times more. Health reports the largest prompt actually seen |
+| `custom_id` = `{bookId}:{ingester_version}:{section}` (§5) | `gs1_{hash of bookId}_v{version}_{text hash}_r{round}_s{n}` or `_all` | the API allows only letters, digits, `-` and `_`, and at most 64 characters; a book id may be 120. The map back is in the book's own record |
+| stop on the running total from `usage` (§5) | checked before each submit: spent + the worst case of everything still out + this one | `usage` arrives when a batch ends, so a stop that waits for it stops late. It can stop a little under the ceiling |
+| if the projection is over $18, stop and ask (§5) | it ALWAYS stops after the sample, whatever the projection | the full run is its own yes. `GABI_SUMMARIES_SAMPLE = "all"` is the only thing that starts it |
+| batch ids stored before polling (§5) | also an intent stored before the POST | a deploy can evict the object between the two. A lost answer is settled from the API's own batch list, and until then the book is not sent again |
+| the tool is on the books allowlist, not on Groq (§4) | also **offered only on recap turns, and only while `GABI_SUMMARIES` is `on`** | one tool off the Groq list takes the whole turn off Groq. Offered on every books turn it would repeat the `count_phrase` incident of 2026-09-03 |
+| three routes (§3) | four: `GET /api/books/summary-pending` lists what lacks a summary | the job needs it, and `available` has a 60-second lease, during which a finished book would still look unpaid-for |
+
+**What "earlier volume" rests on.** The volume comes from the reader's own words ("about to start book 5", "I'm on book
+3", "I've read books 1-4"), from this message or a recent one in the same conversation. The book's number and series come
+from the catalogue row whose title makes that `bookId`. If any of that does not line up she asks. A volume that is only
+mentioned ("recap book 4") says nothing about what they have read, so she asks then too.
