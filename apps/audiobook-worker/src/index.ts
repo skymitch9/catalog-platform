@@ -58,6 +58,11 @@
  *   GET  /api/book/:bookId/passage  one passage by ord, same gate, same ceiling.
  *                          ⚠️ All four also accept an app bearer + the asker's
  *                          proven email (door B), for GABI's two chat surfaces.
+ *   GET  /api/book/:bookId/summary  the book's stored summary, as far as the
+ *                          caller's bound allows (summary-routes.ts), same gate.
+ *   GET  /api/books/summary-pending, GET /api/books/summary-source/:bookId,
+ *   PUT  /api/book/:bookId/summary  the summary JOB's routes: its own app token
+ *                          (ESTATE_APP_TOKEN_SUMMARIES), no sign-in accepted.
  *   Phase 3 wave A writes  enforce-routes.ts — ⚠️ DORMANT: every one answers
  *                          503 not_enabled (touching nothing) unless
  *                          ESTATE_CHECK === 'enforce', which is the OWNER'S
@@ -75,6 +80,7 @@ import { reportEvent } from '@platform/estate-events';
 import { parseServiceAccount } from '@platform/firebase-sa';
 import { appCheckRoutes } from './app-check.js';
 import { bookRoutes } from './book-routes.js';
+import { summaryRoutes } from './summary-routes.js';
 import { estateCheckMode, parseOwnerEmails, parseSiteOrigins, type Env } from './env.js';
 import { ebookDownloadRoutes } from './ebook-download.js';
 import { ebookFileRoutes } from './ebook-file.js';
@@ -346,6 +352,11 @@ app.route('/', ebookReconcileRoutes);
 app.route('/', appCheckRoutes);
 
 app.route('/', bookRoutes);
+
+// GABI's per-book summaries (summary-routes.ts). Three routes for the estate's
+// own summary job, behind ESTATE_APP_TOKEN_SUMMARIES and nothing else, and one
+// reader's route behind the packs' own gate.
+app.route('/', summaryRoutes);
 
 // Phase 3 wave A — the prebuilt write routes, DORMANT until the owner flips
 // ESTATE_CHECK to 'enforce' (enforce-routes.ts carries its own mode gate as

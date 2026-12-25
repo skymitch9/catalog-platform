@@ -9,6 +9,7 @@
  *   GET /api/book/:bookId/search        the four modes, scoped, stitched
  *   GET /api/book/:bookId/passage       one passage by ord, stitched
  *   GET /api/book/:bookId/count         one phrase, counted — never the book
+ *   (the per-book SUMMARY routes live in summary-routes.ts, behind this gate)
  * ```
  *
  * ⚠️ **The plural/singular asymmetry now covers three pairs, not two.**
@@ -138,7 +139,7 @@ export const BOOK_MSG = {
  * to door A and is refused there with the worded 401, so a wrong guess learns
  * nothing about which door it missed.
  */
-function booksGate(): MiddlewareHandler<{ Bindings: Env }> {
+export function booksGate(): MiddlewareHandler<{ Bindings: Env }> {
   return async (c, next) => {
     const appToken = c.env.ESTATE_APP_TOKEN_BOOKS;
     if (appToken && (await bearerMatches(c.req.header('authorization'), appToken))) {
@@ -178,7 +179,7 @@ export async function bearerMatches(header: string | undefined, expected: string
 
 /** Resolve the bucket, or the WORDED config failure — the `ebooks.ts` idiom.
  *  "Our setup is wrong" and "you may not read this" never wear the same clothes. */
-function resolveBucket(c: Ctx): { bucket: R2Bucket } | { response: Response } {
+export function resolveBucket(c: Ctx): { bucket: R2Bucket } | { response: Response } {
   const bucket = c.env.EBOOKS_GATED;
   if (!bucket) {
     return {
@@ -201,7 +202,7 @@ function resolveBucket(c: Ctx): { bucket: R2Bucket } | { response: Response } {
  * (design §4.3 — the 28-chapter leak). `iv` is the `ingester_version` the caller
  * derived an `ord` bound at; a mismatch is refused rather than warned about.
  */
-function parseBound(c: Ctx): { bound: ScopeBound } | { response: Response } {
+export function parseBound(c: Ctx): { bound: ScopeBound } | { response: Response } {
   const scope = (c.req.query('scope') ?? 'unknown').trim();
   if (scope === 'whole_book') return { bound: { kind: 'whole_book' } };
   if (scope === 'unknown' || scope === '') return { bound: { kind: 'unknown' } };
@@ -251,7 +252,7 @@ function parseBound(c: Ctx): { bound: ScopeBound } | { response: Response } {
 
 /** The pack, or the finished worded response. ⚠️ `absent` is a 200 — see the
  *  header's absence rule. */
-async function packOrAnswer(
+export async function packOrAnswer(
   c: Ctx,
   bucket: R2Bucket,
   bookId: string,

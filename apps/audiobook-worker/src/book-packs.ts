@@ -118,9 +118,39 @@ export function packKey(bookId: string): string {
  *  `content-encoding: gzip` — measured there, because setting it made a GET
  *  transparently inflate 246,033 stored bytes into 802,920 with nothing saying a
  *  transform had happened. One explicit gunzip, on both ends, no ambiguity. */
-async function gunzipJson(body: ReadableStream): Promise<unknown> {
+export async function gunzipJson(body: ReadableStream): Promise<unknown> {
   const stream = body.pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).json();
+}
+
+export type FreshPackResult =
+  | { ok: true; pack: BookPack; etag: string }
+  | { ok: false; reason: 'absent' | 'unreadable' | 'store_unreachable' };
+
+/**
+ * One book's pack straight from R2, never from the isolate cache, with the
+ * object's `etag`. ⚠️ The summary routes need this one: they decide whether a
+ * stored summary still matches the text, and a five-minute-old copy could
+ * answer that question about a pack that has since been re-chunked.
+ */
+export async function readPackFresh(bucket: R2Bucket, bookId: string): Promise<FreshPackResult> {
+  let obj: R2ObjectBody | null;
+  try {
+    obj = await bucket.get(packKey(bookId));
+  } catch {
+    return { ok: false, reason: 'store_unreachable' };
+  }
+  if (!obj) return { ok: false, reason: 'absent' };
+
+  let parsed: unknown;
+  try {
+    parsed = await gunzipJson(obj.body);
+  } catch {
+    return { ok: false, reason: 'unreadable' };
+  }
+  const pack = asPack(parsed);
+  if (!pack) return { ok: false, reason: 'unreadable' };
+  return { ok: true, pack, etag: obj.etag };
 }
 
 /**
@@ -143,23 +173,9 @@ export async function loadPack(
     return { ok: true, pack: cached.pack };
   }
 
-  let obj: R2ObjectBody | null;
-  try {
-    obj = await bucket.get(packKey(bookId));
-  } catch {
-    return { ok: false, reason: 'store_unreachable' };
-  }
-  if (!obj) return { ok: false, reason: 'absent' };
-
-  let parsed: unknown;
-  try {
-    parsed = await gunzipJson(obj.body);
-  } catch {
-    return { ok: false, reason: 'unreadable' };
-  }
-
-  const pack = asPack(parsed);
-  if (!pack) return { ok: false, reason: 'unreadable' };
+  const fresh = await readPackFresh(bucket, bookId);
+  if (!fresh.ok) return fresh;
+  const { pack } = fresh;
 
   packCache.set(bookId, { pack, at: nowMs });
   while (packCache.size > PACK_CACHE_MAX) {

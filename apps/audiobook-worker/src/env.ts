@@ -75,6 +75,15 @@ export interface Env {
   ESTATE_APP_TOKEN_BOOKS?: string;
 
   /**
+   * ⚠️ **The summary JOB's bearer** (`summary-routes.ts`): a secret whose only
+   * other holder is `apps/discord-worker`. It reads a whole book's text with no
+   * reader named and writes under `summaries/`, so it is its own pair and can be
+   * pulled without touching GABI's reading. Unset ⇒ those routes answer a worded
+   * 503. The reader's summary route does not use it.
+   */
+  ESTATE_APP_TOKEN_SUMMARIES?: string;
+
+  /**
    * The estate-check mode (migration design §2/§4): 'off' | 'shadow' |
    * 'enforce'. Governs BOTH the /api/gate/shadow receiver (inert unless
    * shadow/enforce) and whether /api/me's answer demotes a revoked caller
