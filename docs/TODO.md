@@ -89,7 +89,11 @@
   - Room on the key: checked in the Console 2026-12-25 ~09:10, enough for the batch, but the margin to the monthly spend limit
     by Dec 31 is thin, so the FULL run is recommended for Jan 1 or later (figures kept off this public repo). Design: [`info/gabi-book-summaries-design.md`](info/gabi-book-summaries-design.md)
     (job inside her Worker, key never moves). Owner 2026-12-25 ~09:45, asked build-now-or-wait: "Why would we wait At all"
-    → BUILD APPROVED. Building on branch `gabi-summaries` (subagent). The run-timing question (the monthly limit margin)
+    → BUILD APPROVED. BUILT on branch `gabi-summaries` (tip 5c2c414, pushed, NOT merged/deployed): audiobook-worker 327/327,
+    discord-worker 1488/1488, typecheck clean (rerun by the conductor). Review found 3 bugs + public dollar figures, all fixed
+    (monthly ceiling, named-series-only bound, separate `GABI_SUMMARY_TOOL` lever, dollars owner-only at `/admin/gabi/summaries`).
+    ⚠️ Monthly ceiling: if a full run hits $18 it resumes by itself on the 1st, so settle a >$18 projection with the owner
+    before `SAMPLE=all`. ☐ ASKED the owner 2026-12-25 for the merge + token + two deploys (everything shipped off). The run-timing question (the monthly limit margin)
     comes with the 5-book sample's measured cost.
   - Each needs its own owner yes: a new prefix in `ebooks-gated`, the
     audiobook-worker route deploy, the discord tool deploy. The nightly top-up for new books is NOT covered (pipeline code; no
