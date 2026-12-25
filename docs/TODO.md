@@ -53,11 +53,24 @@
     up to ≈310M. ⚠️ Estimate: token counting needs an API key this session does not hold.
   - Haiku 5.5 (docs, 2026-12-24): $0.10/M input for prompts up to 100k tokens, $0.50/M above; Batch API $0.05 / $0.25 per M. Chunked
     to under 100k tokens, batch: about $14-18 one-time (input $12-16, output ≈$2); about $28-36 without batch. Per new book ≈$0.01-0.03.
-  - Free routes: Groq's tier ceiling is 8,000 tokens a request (`gabi-chat.ts` comment), so a 100k chunk is impossible and 8k chunks
-    mean ~40k requests (daily limit not measured). docker1 has no GPU (4 cores, 7 GB). This PC has an RTX 4080 SUPER 16 GB but no
-    local model runtime, and the GPU is shared with transcription; speed and quality unmeasured.
-  - The Ultra plan includes $200/month of API credits (docs). Whether they are claimed for the org that holds GABI's key is the owner's
-    fact.
+  - ⚠️ ESTIMATES: the token count and the $14-18 are both estimates. No token count was run, because this session holds no API key.
+  - Free routes:
+    - **compute1 (Izzy), the candidate:** RTX 3080 12 GB, read 2026-12-24 ~22:0x Phoenix at 1 MiB used, 0% load; 25 GB RAM, 32
+      cores; runs `vgc-worker-worker-1` and `jobq-worker-audiobook` (transcription goes through jobq). **No local model runtime is
+      installed** (no ollama, llama-server or vllm), so a speed trial needs an install the owner has not approved. compute1 changes
+      need his typed yes in the servers chat, and no Claude or ChatGPT logins go on servers. Stated in the question as **"free, speed
+      not measured"**.
+      - Which model fits: likely a 7-8B model at 4-bit with a ~32k context (general knowledge, UNVERIFIED on this card).
+      - Speed and hours for 1,453 books: NOT measured.
+      - Quality next to Haiku: UNCOMPARED. A Haiku sample would spend his money.
+      - Contention: it would share the GPU with transcription and VGC jobs. Needs jobq priority; NOT measured.
+    - Groq: the tier ceiling is 8,000 tokens a request (`gabi-chat.ts` comment), so 8k chunks mean ~40k requests; the daily limit
+      was not measured.
+    - docker1: no GPU (4 cores, 7 GB).
+    - ~~this PC's RTX 4080~~: OFF the list. The owner's standing rule is that heavy compute never runs on Eliza (relayed by the pilot).
+  - Plan credit: the docs page "API credits for Max, Ultra, and Team plans" (platform.claude.com, read 2026-12-24) says Ultra includes
+    $200 USD a month of Claude API credit, which must be claimed by linking a Console org and does not roll over. NOT confirmed:
+    whether he claimed it, or whether GABI's API key is in that linked org.
 
 ## ☐ 🧑 OWNER — GABI told Diva she "hasn't read" Eight 1-4 when she has (owner ask 2026-12-17: "Why is Gabi saying in discord she hasn't read the transcription for eight")
 
