@@ -93,7 +93,12 @@
     discord-worker 1488/1488, typecheck clean (rerun by the conductor). Review found 3 bugs + public dollar figures, all fixed
     (monthly ceiling, named-series-only bound, separate `GABI_SUMMARY_TOOL` lever, dollars owner-only at `/admin/gabi/summaries`).
     ⚠️ Monthly ceiling: if a full run hits $18 it resumes by itself on the 1st, so settle a >$18 projection with the owner
-    before `SAMPLE=all`. ☐ ASKED the owner 2026-12-25 for the merge + token + two deploys (everything shipped off). The run-timing question (the monthly limit margin)
+    before `SAMPLE=all`. Owner 2026-12-25 ~10:45 Phoenix: "Where is this cap coming from / Just run it" → MERGED (a5a62a1),
+    `ESTATE_APP_TOKEN_SUMMARIES` minted + put on both Workers, audiobook-worker 958f6b04 (CI run 51824368535), estate-discord
+    791e6208 (off) then **4f991cce with GABI_SUMMARIES=on, SAMPLE=all, GABI_SUMMARY_TOOL=on** (db7bf54). The $18 cap is the
+    job's own monthly fuse (sized to his $14-18 approval), not an Anthropic limit; if hit it pauses and resumes on the 1st.
+    ☐ Watch the first batches (health `gabi_summaries`: done / in flight / last_error); owner reads dollars at
+    `/admin/gabi/summaries`. ☐ Read a few finished summaries for quality. ☐ One real #gabi-test recap turn. The run-timing question (the monthly limit margin)
     comes with the 5-book sample's measured cost.
   - Each needs its own owner yes: a new prefix in `ebooks-gated`, the
     audiobook-worker route deploy, the discord tool deploy. The nightly top-up for new books is NOT covered (pipeline code; no
