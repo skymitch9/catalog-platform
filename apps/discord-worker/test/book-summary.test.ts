@@ -439,6 +439,7 @@ describe('⚠️ using summaries and writing them are two switches', () => {
       assert.match(source, /summaryToolEnabled: summaryToolOn\((?:this\.)?env\)/, f);
     }
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-    assert.match(toml, /^GABI_SUMMARY_TOOL = "off"\r?$/m);
+    // Turned on by the owner 2026-12-25 ("Just run it").
+    assert.match(toml, /^GABI_SUMMARY_TOOL = "on"\r?$/m);
   });
 });

@@ -470,7 +470,7 @@ AUDIOBOOK_API_URL = "https://audiobook-api.heygabi.ai"
 #   shadow  reads books and logs what it would send. Spends nothing.
 #   on      runs on the existing 2-minute cron.
 # It decides nothing about USING the summaries: that is GABI_SUMMARY_TOOL below.
-GABI_SUMMARIES = "off"
+GABI_SUMMARIES = "on"
 # Ceiling in dollars PER UTC CALENDAR MONTH, checked before every submit against
 # what was spent this month plus the worst case of everything still out, whenever
 # it was sent. Unreadable means 0, never no limit. ⚠️ A run that stops here carries
@@ -478,7 +478,7 @@ GABI_SUMMARIES = "off"
 GABI_SUMMARIES_MAX_USD = "18"
 # How many books may ever be started. The job stops there and GET /admin/gabi/summaries (owner only) shows the
 # projected cost of all of them. "all" is the only value that runs the rest.
-GABI_SUMMARIES_SAMPLE = "5"
+GABI_SUMMARIES_SAMPLE = "all"
 
 # ⚠️ WHETHER GABI MAY RECAP FROM THE STORED SUMMARIES. "on" offers her the
 # book_summary tool on recap questions; anything else does not. Spends nothing on
@@ -486,7 +486,7 @@ GABI_SUMMARIES_SAMPLE = "5"
 # finished summaries in use, and running it does not put them in front of anybody.
 # Ships off until somebody has read the sample's summaries. Recap turns that carry
 # the tool stay on Anthropic, because it is not on GROQ_READ_ONLY_TOOL_NAMES.
-GABI_SUMMARY_TOOL = "off"
+GABI_SUMMARY_TOOL = "on"
 
 # ⚠️ TIER 2 — GABI REMEMBERS YOU BETWEEN CONVERSATIONS. Affirmative-only: "on"
 # and nothing else.
