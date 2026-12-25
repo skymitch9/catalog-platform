@@ -23,6 +23,8 @@ import {
   type BooksToolContext,
 } from '../src/book-knowledge.js';
 import { converseWithTools, READ_CLAIM_NUDGE, READ_CLAIM_UNCHECKED } from '../src/gabi-chat.js';
+import { handleMention, NO_MEMORY } from '../src/mention-flow.js';
+import { newTurnTrace } from '../src/turnlog.js';
 import type { ToolContext } from '../src/tool-exec.js';
 
 // Diva's three messages in #gabi-test, 2026-12-17, verbatim.
@@ -71,6 +73,9 @@ describe('⚠️ routing controls: these must NOT go to the book lane', () => {
     'can you start the pipeline',
     'morning! how are you',
     'give me a summary of my week',
+    'where do I start with Mistborn?', // reading order: the catalogue
+    'which book do I start with in the series?',
+    'should I start with book 1?',
   ]) {
     it(q, () => assert.equal(booksIntent(q), false, q));
   }
@@ -96,6 +101,10 @@ describe('⚠️ claimsReadingState: her own claims about what she has read', ()
       "Here's a recap of book 2 from the transcript.",
       'I can read the passage out if you like.',
       'Romance it is! Any favourite authors?',
+      "I've read the deploy section and it says to run the guard first.", // a docs answer
+      "I've finished pulling the sheet.",
+      "There's no entry for that in the catalogue.",
+      "I've read it twice and the docs say no.",
       '',
     ]) {
       assert.equal(claimsReadingState(t), false, t);
@@ -216,6 +225,22 @@ describe('⚠️ the read-claim rule is held in code, not only in the prompt', (
     assert.ok((result.text ?? '').endsWith(READ_CLAIM_UNCHECKED));
   });
 
+  it('⚠️ a claim on the LAST tool-bearing pass is not nudged (the next pass has no tools), it is marked', async () => {
+    // Two FINISH_NUDGE passes use up the tool-bearing iterations, so the claim
+    // arrives where a nudge would name a tool the model can no longer see.
+    const { result, bodies } = await run(
+      [
+        reply([{ type: 'text', text: 'Let me look that up:' }], 'end_turn'),
+        reply([{ type: 'text', text: 'Checking:' }], 'end_turn'),
+        reply([{ type: 'text', text: GABI_SAID[0] }], 'end_turn'),
+      ],
+      booksCtx(),
+    );
+    assert.equal(bodies.length, 3);
+    for (const b of bodies) assert.notEqual(lastUserText(b), READ_CLAIM_NUDGE);
+    assert.ok((result.text ?? '').endsWith(READ_CLAIM_UNCHECKED));
+  });
+
   it('with no book tools offered there is nothing to check with, so no nudge', async () => {
     const { result, bodies } = await run(
       [reply([{ type: 'text', text: GABI_SAID[0] }], 'end_turn')],
@@ -232,5 +257,59 @@ describe('⚠️ the read-claim rule is held in code, not only in the prompt', (
     );
     assert.equal(bodies.length, 1);
     assert.equal(result.text, 'Romance it is! Any favourite authors?');
+  });
+});
+
+// ── the lane outcome, through the real router ───────────────────────────────
+//
+// ⚠️ The incident was a LANE outcome, not a detector result: docsIntent and
+// the shelf router run before the book router, and Diva's messages are first
+// person. So her three messages go through handleMention and the lane is read
+// off the turn trace.
+
+async function laneOf(question: string): Promise<string | undefined> {
+  const trace = newTurnTrace();
+  await handleMention(
+    {
+      capCheck: async () => ({ ok: true }),
+      recordTurn: async () => {},
+      conversation: NO_MEMORY,
+      reply: async () => {},
+      followUp: async () => {},
+      books: { port: port(), capCheck: async () => ({ ok: true }), record: async () => {} },
+    } as never,
+    {
+      kind: 'ask',
+      question,
+      authorId: '1234',
+      authorName: 'Diva',
+      guildId: 'g1',
+      channelId: 'c1',
+      messageId: 'm1',
+      surface: 'discord_channel',
+      via: 'mention',
+    } as never,
+    {
+      indexBaseUrl: 'https://index.test',
+      panelUrl: 'https://padhard.heygabi.ai/',
+      catalogBaseUrl: 'https://catalog.test',
+      anthropicKey: 'test-key-not-real',
+      booksEnabled: true,
+      trace,
+      fetchOverride: (async () =>
+        reply([{ type: 'text', text: 'ok' }], 'end_turn')) as unknown as typeof fetch,
+    } as never,
+  );
+  return trace.read().lane;
+}
+
+describe("⚠️ Diva's three messages land in the BOOK lane through handleMention", () => {
+  for (const q of [DIVA.start, DIVA.synopsis, DIVA.agreed]) {
+    it(q, async () => assert.equal(await laneOf(q), 'books'));
+  }
+  it('control: a reading-order question does not', async () => {
+    const lane = await laneOf('where do I start with Mistborn?');
+    assert.ok(lane, 'the control took no lane at all, so it proves nothing');
+    assert.notEqual(lane, 'books');
   });
 });

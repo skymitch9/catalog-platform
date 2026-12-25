@@ -1135,7 +1135,10 @@ ${CHAT_CUT_SHORT}`
         // turn; on 2026-12-17 the model told Diva it had not read four ingested
         // books with no lookup at all. While tools remain, send it back to look.
         if (readClaimUnchecked(text)) {
-          if (!last && !readClaimNudged) {
+          // ⚠️ Only when the NEXT pass still offers tools: the final pass sends
+          // none, and a nudge naming a tool the model cannot see is how a loop
+          // ends narrating instead of answering.
+          if (i + 1 < MAX_TOOL_ITERATIONS && !readClaimNudged) {
             readClaimNudged = true;
             console.error(
               `GABI mentions: a read claim with no book tool call this turn (iterations=${iterations}, ` +

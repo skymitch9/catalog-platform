@@ -54,8 +54,8 @@ MEASURED 2026-12-17:
     this turn gets one `READ_CLAIM_NUDGE` pass (tools still offered); if it still won't look, the claim is posted with
     `READ_CLAIM_UNCHECKED` appended, never as fact.
   - Tests: `apps/discord-worker/test/gabi-read-claims.test.ts` (Diva's 3 messages + GABI's 2 replies verbatim, 8 routing controls,
-    5 loop cases), 20/20; worker suite 1352/1352; typecheck clean.
-  - ☐ Deploy (hand-run `npx wrangler deploy` from `apps/discord-worker/`; owner's word asked 2026-12-24), then one real Discord turn.
+    6 loop cases, and the three messages driven through `handleMention` with the lane read off the turn trace), 28/28; worker suite 1360/1360; typecheck clean.
+  - ☐ Deploy (hand-run `npx wrangler deploy` from `apps/discord-worker/`; waiting on the owner's own word), then one real Discord turn.
   - Still unverified: the turn log for the 12-17 turn (whether the book tools were offered then).
 
 ## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)

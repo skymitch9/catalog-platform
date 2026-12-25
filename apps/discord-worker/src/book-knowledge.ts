@@ -361,6 +361,16 @@ const BOOKS_STRONG = [
     'i',
   ),
   new RegExp(`\\b(?:have|did)\\s+you\\s+(?:actually\\s+|even\\s+|already\\s+|ever\\s+)?read\\s+${READ_OBJECT}`, 'i'),
+  // ⚠️ A READER ABOUT TO START A NUMBERED VOLUME — *"I am trying to start
+  // Eight: Saint of Water book 5"* (Diva, 2026-12-17). That is the moment
+  // someone wants the earlier volumes, and a list_book_knowledge question.
+  // ⚠️ Narrow: the progress framing AND a volume number are both required, so
+  // the reading-order questions "where do I start with Mistborn?" and "should
+  // I start with book 1?" stay with the catalogue.
+  new RegExp(
+    `\\b(?:trying\\s+to|about\\s+to|going\\s+to|gonna|getting\\s+ready\\s+to|before\\s+i|i(?:'m|’m|\\s+am)(?:\\s+just)?)\\s+(?:start|starting|begin|beginning)\\b[^?.!]*\\b(?:book|volume|vol\\.?|part)\\s*(?:\\d{1,2}|${NUMBER_WORDS})\\b`,
+    'i',
+  ),
 ];
 
 /** Questions about the SHELF, not the story. ⚠️ Kept local rather than shared
@@ -394,9 +404,6 @@ const BOOKS_WEAK = [
   // beside "happens"; they still need an anchor, so *"what's a good summary of
   // the estate"* stays out.
   /\b(?:synops[ie]s|recaps?|summar(?:y|ies|i[sz]e|i[sz]ing)|refresher|catch\s+(?:me\s+)?up|so\s+i(?:'m|’m|\s+am)\s+(?:prepared|ready|caught\s+up))\b/i,
-  // Starting a later volume is the moment someone wants the earlier ones
-  // ("I am trying to start Eight: Saint of Water book 5").
-  /\b(?:start|starting|begin|beginning)\b/i,
   // ⚠️ The LitRPG nouns, weak on their own and needing an anchor.
   // ⚠️ **`title` is deliberately ABSENT here** while staying in the STRONG
   // possessive pattern above. "Jake's titles" is a LitRPG award; *"what's the
@@ -489,11 +496,27 @@ export function booksIntent(text: string): boolean {
  * got". ⚠️ Narrow on purpose: a false positive costs one extra model pass, a
  * false negative is the incident.
  */
+/** What a POSITIVE claim names when it is about a book: an explicit book noun,
+ *  never a bare pronoun, so "I've read the deploy section" or "I've read it"
+ *  in a docs answer is not taken for a reading claim. */
+const CLAIM_BOOK_OBJECT =
+  `(?:(?:all\\s+of\\s+|both\\s+of\\s+|the\\s+first\\s+\\S+\\s+of\\s+|every\\s+one\\s+of\\s+)?(?:the\\s+)?(?:\\w+\\s+)?(?:books?|series|novels?|volumes?)\\b|books?\\s*\\d|volumes?\\s*\\d)`;
+
 const READ_CLAIMS = [
-  /\bI\s*(?:have\s*n[o']t|haven[’']?t|have\s+not|['’]ve\s+not|did\s*n[o']t|didn[’']?t|never)\s+(?:actually\s+|really\s+|yet\s+|even\s+|got(?:ten)?\s+(?:a\s+chance\s+)?to\s+)*(?:read|opened|got(?:ten)?\s+to)\b/i,
-  /\bI(?:['’]ve|\s+have)\s+(?:already\s+|actually\s+|only\s+|now\s+)?(?:read|finished)\b/i,
-  /\b(?:not|isn[’']?t|aren[’']?t)\s+(?:yet\s+)?in\s+my\s+(?:knowledge(?:\s+base)?|reading\s+list)\b/i,
-  /\bno\s+entry\s+for\b/i,
+  // The negative claim, with the pronoun allowed: in the incident it was
+  // "I haven't actually read THEM yet".
+  new RegExp(
+    `\\bI\\s*(?:have\\s*n[o']t|haven[’']?t|have\\s+not|['’]ve\\s+not|did\\s*n[o']t|didn[’']?t|never)\\s+(?:actually\\s+|really\\s+|yet\\s+|even\\s+|got(?:ten)?\\s+(?:a\\s+chance\\s+)?to\\s+)*(?:read|opened|got(?:ten)?\\s+to)\\s+(?:${READ_OBJECT}|${CLAIM_BOOK_OBJECT}|that\\s+one|this\\s+one|any\\s+of)`,
+    'i',
+  ),
+  new RegExp(
+    `\\bI(?:['’]ve|\\s+have)\\s+(?:already\\s+|actually\\s+|only\\s+|now\\s+)?(?:read|finished)\\s+${CLAIM_BOOK_OBJECT}`,
+    'i',
+  ),
+  /\b(?:not|isn[’']?t|aren[’']?t)\s+(?:yet\s+)?in\s+my\s+(?:book\s+)?(?:knowledge(?:\s+base)?|reading\s+list)\b/i,
+  // "no entry for those four TITLES" — a book noun is required, so "no entry
+  // for that in the catalogue" is not a reading claim.
+  /\bno\s+entry\s+for\s+(?:th(?:ose|ese|at|is|e)\s+)?(?:\w+\s+){0,3}(?:titles?|books?|volumes?|novels?)\b/i,
   /\bfurthest\s+I(?:['’]ve|\s+have)\s+(?:got|gotten|read)\b/i,
 ];
 
