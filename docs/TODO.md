@@ -88,7 +88,9 @@
     the batch runs as its own job, not through a Discord turn. Confirm which check he means when the design is put to him.
   - Room on the key: checked in the Console 2026-12-25 ~09:10, enough for the batch, but the margin to the monthly spend limit
     by Dec 31 is thin, so the FULL run is recommended for Jan 1 or later (figures kept off this public repo). Design: [`info/gabi-book-summaries-design.md`](info/gabi-book-summaries-design.md)
-    (job inside her Worker, key never moves). ☐ ASKED the owner to approve the design 2026-12-25.
+    (job inside her Worker, key never moves). Owner 2026-12-25 ~09:45, asked build-now-or-wait: "Why would we wait At all"
+    → BUILD APPROVED. Building on branch `gabi-summaries` (subagent). The run-timing question (the monthly limit margin)
+    comes with the 5-book sample's measured cost.
   - Each needs its own owner yes: a new prefix in `ebooks-gated`, the
     audiobook-worker route deploy, the discord tool deploy. The nightly top-up for new books is NOT covered (pipeline code; no
     Claude credentials on servers).
