@@ -22,6 +22,15 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
+## ☐ OWNER ASK 2026-12-24 — GABI helps with ANY series (relayed by the pilot session, verbatim: *"good, I want to be able to ask about any series and it be able to help me with info given"*)
+
+- Pilot's reading (not his words): name any series, and she says what it is about, which books are in it and in what order, which ones we own, which she has read, and recaps before the next book. Where something is missing, she names exactly which books or facts.
+- ☐ Measure first: a spread of series (fully read, partly read, owned but unread, not owned). For each, note where she fails and why (routing, tools per turn, missing data).
+- ☐ Build what existing data and tools allow. Recognise a series by looking it up in the catalogs, not by growing a word list. The per-person checks on book text stay as they are.
+- ☐ Whole-series recaps likely need per-book summaries made in advance (option (b) below). That needs one owner question with measured numbers: book count, model, one-time cost, cost per new book, and whether a free route (the Groq lane, the docker1 GPU) would do. "No subscription upgrades" stands. No bulk summary run before he answers.
+- ☐ Decide and record how recaps avoid spoiling books the asker hasn't reached.
+- Order: after the "haven't read" fix (a) and the library_catalog Tests fix.
+
 ## ☐ 🧑 OWNER — GABI told Diva she "hasn't read" Eight 1-4 when she has (owner ask 2026-12-17: "Why is Gabi saying in discord she hasn't read the transcription for eight")
 
 Diva in #gabi-test, ~13:40-13:43: *"a good synopsis of Eight by Samer Rabadi books 1-4 so i am prepared"*. GABI: *"Books 1-4 are in
