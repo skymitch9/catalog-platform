@@ -87,14 +87,16 @@ export async function probeDiscordWorker() {
     // failure, which is the kind that makes people stop reading a suite. The
     // fix is the array, NOT the assertion: keep it a SET (a length check would
     // silently accept a swap) and do not relax it to a subset test.
-    const BOOKS_TOOLS = ['book_presence', 'count_phrase', 'list_book_knowledge', 'read_book_passage', 'search_book_text'];
+    // `book_summary` is the sixth (2026-12-25), added here in the same change.
+    // The list is the ALLOWLIST: it is there whether or not GABI_SUMMARIES is on.
+    const BOOKS_TOOLS = ['book_presence', 'book_summary', 'count_phrase', 'list_book_knowledge', 'read_book_passage', 'search_book_text'];
     const got = Array.isArray(body.gabi_books_tools) ? [...body.gabi_books_tools].sort() : null;
     check(
       AREA,
       'D5',
       'GET',
       healthUrl,
-      `gabi_books_tools === the five names in GABI_BOOKS_TOOL_NAMES (${BOOKS_TOOLS.join(', ')})`,
+      `gabi_books_tools === the six names in GABI_BOOKS_TOOL_NAMES (${BOOKS_TOOLS.join(', ')})`,
       got !== null && got.length === BOOKS_TOOLS.length && got.every((n, i) => n === BOOKS_TOOLS[i]),
       `gabi_books_tools=${JSON.stringify(body.gabi_books_tools)}`,
     );
@@ -107,5 +109,8 @@ export async function probeDiscordWorker() {
       `      ↳ gabi_books: enabled=${body.gabi_books_enabled} ready=${body.gabi_books_ready} ` +
         `bytes/turn=${body.gabi_books_bytes_per_turn} passages/turn=${body.gabi_books_passages_per_turn} turns/day=${body.gabi_books_turns_per_day}`,
     );
+    // Printed for the same reason: "off", a sample waiting and a reached ceiling
+    // are all states somebody chose.
+    console.log(`      ↳ gabi_summaries: ${JSON.stringify(body.gabi_summaries)}`);
   }
 }

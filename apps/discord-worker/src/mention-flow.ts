@@ -117,6 +117,7 @@ import {
   type DocsPort,
   type DocsToolContext,
 } from './estate-docs.js';
+import { recapContext } from './book-summary.js';
 import {
   BOOKS_MAX_REPLY_PARTS,
   BOOKS_MSG,
@@ -543,6 +544,8 @@ export interface MentionConfig {
    * a single book tool is described to the model.
    */
   booksEnabled?: boolean;
+  /** `GABI_SUMMARIES` is on, so a recap may be offered `book_summary`. */
+  summariesEnabled?: boolean;
   /**
    * ⚠️ TIER 2. The `GABI_MEMORY` posture, affirmative-only and read at the
    * composition root. Defaults to FALSE so a caller that predates memory — or
@@ -780,6 +783,8 @@ async function booksContextFor(
   cfg: MentionConfig,
   discordUserId: string,
   question: string,
+  /** ⚠️ For the volume they say they are on, never for a chunk position. */
+  history: readonly ConversationTurn[],
   shelfCtx?: { port: ShelfPort; discordUserId: string },
 ): Promise<BooksToolContext | undefined> {
   if (!cfg.booksEnabled || !deps.books) return undefined;
@@ -792,9 +797,11 @@ async function booksContextFor(
     console.error('GABI books: the daily fuse could not be read:', err instanceof Error ? err.message : err);
     capped = true;
   }
+  const recap = cfg.summariesEnabled ? recapContext(question, history) : undefined;
   return {
     port: deps.books.port,
     discordUserId,
+    ...(recap ? { recap } : {}),
     budget: makeBooksBudget(),
     capped,
     // ⚠️ THE LADDER (design §3), rows 1, 2 and 8. Row 7 is per-`bookId` and is
@@ -2965,6 +2972,7 @@ export async function handleMention(
         cfg,
         trigger.authorId,
         trigger.question,
+        memory.turns,
         // ⚠️ The ladder's row 7 (§3) — the asker's OWN rating, read lazily and at
         // most once per turn, and only if a book call reaches an unresolved
         // scope. A turn that opens no book pays nothing for it.
@@ -3252,6 +3260,7 @@ export async function handleTypedQuestion(
         cfg,
         who.discordUserId,
         question,
+        memory.turns,
         // ⚠️ The ladder's row 7 needs the shelf port, and the typed-follow-up
         // lane reaches the SAME ladder as a DM — a person who answered in a modal
         // has the same rating on the same book.

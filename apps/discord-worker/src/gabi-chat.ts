@@ -638,6 +638,13 @@ You can also read the actual TEXT of some of the household's books. Four tools: 
 - ⚠️ If the text came from a TRANSCRIPT of the audiobook rather than the written book, say so when you quote it. Numbers are reliable; single letters and unusual names are not.
 - If a tool refuses, relay its sentence as it is, and do not answer the question from memory instead.`;
 
+/** Rides only a turn where `book_summary` is offered. */
+const CHAT_SUMMARY_SYSTEM = `
+You also have book_summary this turn, because they want to be caught up. Call list_book_knowledge for the series, then book_summary ONCE with every book the recap needs: for somebody starting book 5, that is books 1 to 4. Do not piece a recap together from search_book_text when a summary came back.
+
+- It decides from their own words how much of each book they may be told. Where it gives you nothing, tell them nothing about that book, not even a hint from your own memory of it.
+- If it says to ask how far they have got, ask, and wait for the answer.`;
+
 /**
  * ⚠️ **THE KILLER OF 2026-08-18, AND THE ONE-LINE VERSION OF IT.**
  *
@@ -873,7 +880,14 @@ ${CHAT_CUT_SHORT}`
   const messages: { role: 'user' | 'assistant'; content: unknown }[] = modelMessages(history, user);
 
   const client = chatClient(apiKey, overrides);
-  const tools = toolsForApi({ docs: docsOffered, books: booksOffered, shelf: shelfOffered, recall: recallOffered });
+  const summaryOffered = Boolean(toolCtx.books?.recap);
+  const tools = toolsForApi({
+    docs: docsOffered,
+    books: booksOffered,
+    bookSummary: summaryOffered,
+    shelf: shelfOffered,
+    recall: recallOffered,
+  });
   const executed: string[] = [];
   let iterations = 0;
   // ⚠️ One read-claim nudge per turn: a second refusal to look is answered by
@@ -896,6 +910,7 @@ ${CHAT_CUT_SHORT}`
     // describes books and not docs, and vice versa.
     ...(docsOffered ? [CHAT_DOCS_SYSTEM] : []),
     ...(booksOffered ? [CHAT_BOOKS_SYSTEM] : []),
+    ...(summaryOffered ? [CHAT_SUMMARY_SYSTEM] : []),
     // ⚠️ LAST, so the freshest thing in the system prompt is who she is
     // talking to — and absent entirely when there is nothing to say, since a
     // block reading "here is what you know: nothing" spends tokens teaching

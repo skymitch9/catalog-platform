@@ -35,6 +35,7 @@
  * `gabi_turn` gains byte counts rather than text.
  */
 
+import type { RecapContext } from './book-summary.js';
 import type { Env } from './env.js';
 
 // ---------------------------------------------------------------------------
@@ -1082,6 +1083,9 @@ export interface BooksPort {
    *  different chapter tables, and the shapes that would invent one are the
    *  shapes that leaked twenty-eight chapters (design §4.3). */
   countAcross(email: string, params: Record<string, string>): Promise<BooksCallResult>;
+  /** One book's stored summary, as far as the bound in `params` allows. The
+   *  route returns no summary text at all for an unknown bound. */
+  summary(email: string, bookId: string, params: Record<string, string>): Promise<BooksCallResult>;
 }
 
 /** The identity failure, as the sentence she says. */
@@ -1127,6 +1131,10 @@ export interface BooksToolContext {
    * be read is `unknown`, never `whole_book`.
    */
   readState?: () => Promise<BooksReadState>;
+  /** ⚠️ Present only when `GABI_SUMMARIES` is on and this turn is a recap. It is
+   *  what offers `book_summary`, and it carries where they said they are in the
+   *  series (`book-summary.ts`). */
+  recap?: RecapContext;
 }
 
 // ---------------------------------------------------------------------------

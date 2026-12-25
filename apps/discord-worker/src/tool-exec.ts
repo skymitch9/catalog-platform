@@ -99,6 +99,7 @@ import {
   type BooksToolContext,
   type QuestionBound,
 } from './book-knowledge.js';
+import { BOOK_SUMMARY_MAX, bookSummaries } from './book-summary.js';
 import {
   bookIdFromTitle,
   SHELF_MSG,
@@ -259,7 +260,8 @@ export async function runTool(
         error: 'unknown_tool',
         allowed:
           'catalog_lookup, series_volumes, search_estate_docs, read_estate_doc, ' +
-          'list_book_knowledge, search_book_text, read_book_passage, book_presence, ' +
+          'list_book_knowledge, search_book_text, read_book_passage, book_presence, count_phrase, ' +
+          'book_summary, ' +
           'my_tbr, my_reviews, book_reviews, my_unread, recall_conversation',
         note: 'That tool does not exist on this surface. Nothing was run.',
       },
@@ -720,6 +722,7 @@ async function runBooksTool(
   if (name === 'book_presence') return await presenceAcross(books, who.email, args);
   if (name === 'read_book_passage') return await readPassage(books, who.email, args);
   if (name === 'count_phrase') return await countPhrase(books, who.email, args);
+  if (name === 'book_summary') return await recapBooks(books, who.email, args, ctx);
   return await searchBook(books, who.email, args);
 }
 
@@ -807,6 +810,64 @@ function notIngested(name: string, body: Record<string, unknown>): ToolOutcome {
         'date on when this one might arrive; you cannot know.',
     },
   };
+}
+
+/** ⚠️ How much of each book they may see is decided in `book-summary.ts` from
+ *  their own words, never from an argument here: there is none for it. */
+async function recapBooks(
+  books: BooksToolContext,
+  email: string,
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolOutcome> {
+  const name = 'book_summary';
+  if (!books.recap) {
+    return booksRefusal(
+      name,
+      'not_offered',
+      'I can look that up in the text itself.',
+      'This tool is not available this turn. Use search_book_text.',
+    );
+  }
+  const ids = [
+    ...new Set(
+      (Array.isArray(args.bookIds) ? args.bookIds : [])
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter(Boolean),
+    ),
+  ];
+  if (ids.length === 0) {
+    return booksRefusal(
+      name,
+      'no_books',
+      'I need to know which books to recap.',
+      'Call list_book_knowledge for the ids first. Nothing was read.',
+    );
+  }
+  if (ids.length > BOOK_SUMMARY_MAX) {
+    return booksRefusal(
+      name,
+      'too_many_books',
+      `I can recap ${BOOK_SUMMARY_MAX} books at a time.`,
+      'Ask for the most recent ones, or go in two calls. Nothing was read.',
+    );
+  }
+  const answer = await bookSummaries(
+    {
+      books,
+      email,
+      // No catalogue means no volume numbers, which can only make it ask.
+      rows: async () => {
+        const load = await loadCatalog(ctx.catalogBaseUrl, ctx.fetchOverride ? { fetch: ctx.fetchOverride } : undefined);
+        return load.ok ? load.rows : [];
+      },
+      ladder: (bookId) => bookBound(books, bookId),
+    },
+    books.recap,
+    ids,
+  );
+  if (!answer.ok) return callFailure(name, answer.failure);
+  return { name, isError: false, result: { books: answer.books, note: answer.note } };
 }
 
 async function listKnowledge(

@@ -1772,6 +1772,7 @@ export class GabiGateway {
         confirmT2: confirmT2On(this.env),
         docsEnabled: docsOn(this.env),
         booksEnabled: booksOn(this.env),
+        summariesEnabled: summariesPosture(this.env) === 'on',
         memoryEnabled: memoryOn(this.env),
         // ⚠️ ONE POSTURE ACROSS TIERS 2-4, by design §9. Passed as its own field
         // rather than reusing `memoryEnabled` so the two are separable the day

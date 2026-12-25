@@ -968,6 +968,10 @@ describe('⚠️ THE ELIGIBILITY ALLOWLIST — read-only names, written out, def
     // ⚠️ So this assertion is the inverse of what it was: an EMPTY blocked list
     // over every offered tool is what proves the converse loop is eligible.
     assert.deepEqual(groqBlockedTools(everything), [], 'the allowlist has drifted');
+    // ⚠️ `book_summary` (2026-12-25) is off the list by design, so a RECAP turn
+    // stays on Anthropic. It is offered on those turns alone, which is what keeps
+    // the line above true for every other one.
+    assert.deepEqual(groqBlockedTools(toolsForApi({ books: true, bookSummary: true })), ['book_summary']);
     assert.deepEqual(groqBlockedTools([...everything, { name: 'fix-field' }]), ['fix-field']);
     assert.deepEqual(groqBlockedTools([{ name: 'add-isbn' }, { name: 'catalog_lookup' }]), ['add-isbn']);
   });

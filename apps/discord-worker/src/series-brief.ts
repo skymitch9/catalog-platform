@@ -130,7 +130,7 @@ export function seriesBrief(answer: SeriesAnswer, read: SeriesReadState, questio
   lines.push(
     'Answer from this brief. The catalogue lists only what the estate owns: a volume missing here may exist ' +
       'but is not on the shelf, so say that rather than inventing it. For what HAPPENS in a volume you have ' +
-      'read, use search_book_text; for one you have not read, say so by title.',
+      'read, use book_summary if you have it this turn, otherwise search_book_text; for one you have not read, say so by title.',
   );
   return lines.join('\n');
 }

@@ -121,7 +121,7 @@ describe('the book allowlist and its definitions are one thing', () => {
 // ── 2. ⚠️ the gated surfaces are opt-in, separately ─────────────────────────
 
 describe('⚠️ toolsForApi keeps the gated families opt-in and INDEPENDENT', () => {
-  const names = (opts?: { docs?: boolean; books?: boolean }) =>
+  const names = (opts?: { docs?: boolean; books?: boolean; bookSummary?: boolean }) =>
     toolsForApi(opts).map((t) => t.name);
 
   it('⚠️ with no argument it returns Tier 0 and NOTHING else', () => {
@@ -140,11 +140,19 @@ describe('⚠️ toolsForApi keeps the gated families opt-in and INDEPENDENT', (
   it('⚠️ books:true does not smuggle in the docs tools', () => {
     const got = names({ books: true });
     for (const d of GABI_DOCS_TOOL_NAMES) assert.ok(!got.includes(d), `${d} leaked in with books`);
-    for (const b of GABI_BOOKS_TOOL_NAMES) assert.ok(got.includes(b), `${b} is missing`);
+    for (const b of GABI_BOOKS_TOOL_NAMES) {
+      assert.equal(got.includes(b), b !== 'book_summary', `${b}: wrong`);
+    }
+  });
+
+  it('⚠️ book_summary is its own opt-in, and means nothing without the books one', () => {
+    // It is off the Groq allowlist, and one such name sinks the whole loop.
+    assert.ok(names({ books: true, bookSummary: true }).includes('book_summary'));
+    assert.deepEqual(names({ bookSummary: true }), [...GABI_TOOL_NAMES]);
   });
 
   it('both together is Tier 0 + docs + books, and no delegated verb anywhere', () => {
-    const got = names({ docs: true, books: true });
+    const got = names({ docs: true, books: true, bookSummary: true });
     assert.equal(got.length, GABI_TOOL_NAMES.length + GABI_DOCS_TOOL_NAMES.length + GABI_BOOKS_TOOL_NAMES.length);
     for (const verb of ['whoami', 'add-isbn', 'run-details']) {
       assert.ok(!got.includes(verb), `the delegated verb ${verb} is described to the model`);
@@ -523,6 +531,7 @@ function port(overrides: Partial<BooksPort> = {}): BooksPort {
     count: async () =>
       OK({ ingested: true, book_id: 'ph-1', total: 0, by_variant: [], by_chapter: [], quotes: [], hidden_by_scope: 0 }),
     countAcross: async () => OK({ ok: true, mode: 'count', books: [] }),
+    summary: async () => OK({ ok: true, ingested: true, summarised: false }),
     ...overrides,
   };
 }

@@ -98,6 +98,7 @@ function booksPort(over: Partial<BooksPort> = {}): BooksPort {
     presence: async () => ({ ok: true, status: 200, body: {} }),
     count: async () => ({ ok: true, status: 200, body: {} }),
     countAcross: async () => ({ ok: true, status: 200, body: {} }),
+    summary: async () => ({ ok: true, status: 200, body: {} }),
     ...over,
   };
 }

@@ -468,6 +468,9 @@ export const GABI_BOOKS_TOOL_NAMES = [
   'read_book_passage',
   'book_presence',
   'count_phrase',
+  // 2026-12-25. ⚠️ Offered only on a recap turn with GABI_SUMMARIES on, see
+  // `toolsForApi`.
+  'book_summary',
 ] as const;
 
 export type GabiBooksToolName = (typeof GABI_BOOKS_TOOL_NAMES)[number];
@@ -710,6 +713,36 @@ export const GABI_BOOKS_TOOLS: readonly GabiBooksTool[] = [
         },
       },
       required: ['bookIds', 'phrase'],
+      additionalProperties: false,
+    },
+    reads: 'gated_book_text',
+    methods: ['GET'],
+    mutates: false,
+  },
+  {
+    name: 'book_summary',
+    description:
+      'Get the plot summary of one or more books you have read, for a recap: "catch me up before book ' +
+      '5", "remind me what happened in the first two", "a synopsis of books 1-4". ' +
+      'USE THIS FIRST for a recap. It covers a whole book in one go, where search_book_text returns a ' +
+      'few passages that you would have to guess your way between. ' +
+      'Ask for every book the recap needs in ONE call: someone starting book 5 needs books 1 to 4. ' +
+      '⚠️ You do not choose how much of a book comes back, and there is no way to ask for more. Books ' +
+      'before the one they are on come back whole, the one they are in stops where they have got to, ' +
+      'and a book they have not reached comes back with nothing. When it says to ask how far they have ' +
+      'got, ask that and tell nothing. ' +
+      '⚠️ A book with no summary yet is not a book you have not read. Use search_book_text for it.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        bookIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'The books to recap, in reading order, as ids from list_book_knowledge. At most six.',
+        },
+      },
+      required: ['bookIds'],
       additionalProperties: false,
     },
     reads: 'gated_book_text',
@@ -1012,6 +1045,8 @@ export const GROQ_READ_ONLY_TOOL_NAMES = [
   // 2026-09-03 after a live `tool_not_allowlisted` line showed it was sinking every
   // converse loop to Haiku.
   'count_phrase',
+  // ⚠️ `book_summary` is deliberately NOT here (design §4). Recap turns, and only
+  // those, stay on Anthropic for it.
   // Tier 0d — the asker's own shelf.
   'my_tbr',
   'my_reviews',
@@ -1060,7 +1095,7 @@ export function groqBlockedTools(
  * asserted in both modes by the build-failing guard.
  */
 export function toolsForApi(
-  opts: { docs?: boolean; books?: boolean; shelf?: boolean; recall?: boolean } = {},
+  opts: { docs?: boolean; books?: boolean; bookSummary?: boolean; shelf?: boolean; recall?: boolean } = {},
 ): {
   name: string;
   description: string;
@@ -1076,7 +1111,12 @@ export function toolsForApi(
   // posture has said NOTHING about the books posture, and a single `gated: true`
   // would make one owner decision silently grant the other.
   if (opts.docs) out.push(...GABI_DOCS_TOOLS.map(wire));
-  if (opts.books) out.push(...GABI_BOOKS_TOOLS.map(wire));
+  // ⚠️ `book_summary` is its own opt-in on top of the books one. It is not on
+  // `GROQ_READ_ONLY_TOOL_NAMES`, and one such name takes the whole loop off Groq,
+  // so describing it on every books turn would move every conversation to Haiku.
+  if (opts.books) {
+    out.push(...GABI_BOOKS_TOOLS.filter((t) => t.name !== 'book_summary' || opts.bookSummary).map(wire));
+  }
   if (opts.shelf) out.push(...GABI_SHELF_TOOLS.map(wire));
   if (opts.recall) out.push(...GABI_RECALL_TOOLS.map(wire));
   return out;

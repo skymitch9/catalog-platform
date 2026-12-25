@@ -127,6 +127,7 @@ function port(): BooksPort {
     count: async () =>
       OK({ ingested: true, book_id: 'eight-eight-book-1', total: 0, by_variant: [], by_chapter: [], quotes: [], hidden_by_scope: 0 }),
     countAcross: async () => OK({ ok: true, mode: 'count', books: [] }),
+    summary: async () => OK({ ok: true, ingested: true, summarised: false }),
   } as BooksPort;
 }
 

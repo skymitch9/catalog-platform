@@ -49,7 +49,7 @@
  * 240/min per-isolate budget. That is the entire blast radius.
  */
 
-import { get, post, options, check, header } from '../lib/kit.mjs';
+import { get, post, options, request, check, header } from '../lib/kit.mjs';
 import { AUDIOBOOK_API_ORIGIN, AUDIOBOOK_SITE_ORIGIN, FOREIGN_ORIGIN, GARBAGE_BEARER } from '../lib/origins.mjs';
 
 const AREA = 'ab-worker';
@@ -366,6 +366,46 @@ export async function probeAudiobookWorker() {
         // away from a rotation script reading a refusal as a success.
         r.json?.app === undefined &&
         r.json?.ok === undefined,
+      `status=${r.status} body=${body.slice(0, 240)}`,
+    );
+  }
+
+  // --- The book SUMMARY routes (2026-12-25) -------------------------------
+  //
+  // A reader's route on the packs' own gate, and three for the estate's summary
+  // job on `ESTATE_APP_TOKEN_SUMMARIES` alone. `summary-source` hands over a
+  // whole book, so its refusal is the one here that matters most. This suite
+  // holds no token; the PUT is refused before its body is read.
+  expectWordedUnauthenticated(
+    'AB28',
+    'GET',
+    '/api/book/:bookId/summary',
+    await get(`${AUDIOBOOK_API_ORIGIN}/api/book/b-probe000000/summary?scope=whole_book`),
+  );
+  const putUrl = `${AUDIOBOOK_API_ORIGIN}/api/book/b-probe000000/summary`;
+  const garbage = { headers: { Authorization: GARBAGE_BEARER } };
+  for (const [id, method, url, init] of [
+    ['AB29', 'GET', `${AUDIOBOOK_API_ORIGIN}/api/books/summary-pending`, {}],
+    ['AB30', 'GET', `${AUDIOBOOK_API_ORIGIN}/api/books/summary-source/b-probe000000`, {}],
+    ['AB31', 'GET', `${AUDIOBOOK_API_ORIGIN}/api/books/summary-source/b-probe000000`, garbage],
+    ['AB32', 'PUT', putUrl, { body: '{}' }],
+  ]) {
+    const r = await request(method, url, init);
+    if (!r.ok) {
+      check(AREA, id, method, url, 'refused, worded', false, `request failed: ${r.error}`);
+      continue;
+    }
+    // A 503 means the secret is not set yet, which is how this ships.
+    const unset = r.status === 503 && r.json?.error === 'summaries_token_unset';
+    const refused = r.status === 401 && r.json?.error === 'unrecognised_app_token';
+    const body = JSON.stringify(r.json ?? r.text ?? '');
+    check(
+      AREA,
+      id,
+      method,
+      url,
+      unset ? '503 summaries_token_unset (not set up yet), worded' : '401 unrecognised_app_token, worded, naming no pack',
+      (unset || refused) && Boolean(r.json?.detail) && !/ebooks-gated|\.json\.gz|text\//.test(body),
       `status=${r.status} body=${body.slice(0, 240)}`,
     );
   }

@@ -191,6 +191,14 @@ export function makeBooksPort(env: Env): BooksPort | null {
     countAcross(email, params) {
       return call(`${base}/api/books/count?${new URLSearchParams(params)}`, email, token);
     },
+
+    summary(email, bookId, params) {
+      return call(
+        `${base}/api/book/${encodeURIComponent(bookId)}/summary?${new URLSearchParams(params)}`,
+        email,
+        token,
+      );
+    },
   };
 }
 
