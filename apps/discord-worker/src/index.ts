@@ -116,6 +116,8 @@ import {
   booksOn,
 } from './book-knowledge.js';
 import { audiobookApiBase } from './book-knowledge-exec.js';
+import { summariesHealth } from './summaries-health.js';
+import { summariesPosture } from './summaries.js';
 import { memoryOn, PROFILE_MAX_BYTES } from './memory.js';
 import { GABI_GROQ_MODEL, groqMode } from './gabi-groq.js';
 import { groqInputBudget, GROQ_TPM_LIMIT } from './gabi-groq-tools.js';
@@ -183,7 +185,7 @@ app.get('/api/health', async (c) => {
   // memo makes a second call free, but a reader should not have to know that).
   // With `GABI_CATALOG_REGISTRY` off this makes NO subrequest and answers the
   // configured pair, which is what the `gabi_catalog_registry` row says.
-  const shelves = await resolveLibraryInstances(c.env);
+  const [shelves, summaries] = await Promise.all([resolveLibraryInstances(c.env), summariesHealth(c.env)]);
   return c.json({
     ok: true,
     service: 'estate-discord',
@@ -484,6 +486,9 @@ app.get('/api/health', async (c) => {
     // of a permission question, and these are what stops that being unlimited.
     gabi_books_max_reply_parts: BOOKS_MAX_REPLY_PARTS,
     gabi_books_passage_run_max: BOOKS_PASSAGE_RUN_MAX,
+    // The book-summary job: posture, books done / in flight / pending, dollars
+    // spent and projected, last error. Counts and our own sentences only.
+    gabi_summaries: summaries,
     // ⚠️ TIER 2 — the durable per-person profile. `ready` is the AND a reader
     // would otherwise compute: the posture is on AND the service account that
     // stores profiles exists. No app token appears here, and that absence is the
@@ -1658,6 +1663,19 @@ app.post('/interactions', async (c) => {
 // Object duration is accrued, so shipping this dark costs exactly zero.
 // ---------------------------------------------------------------------------
 async function scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+  // ⚠️ Before the mentions check and on its own: the summary job is not a
+  // Discord turn, and neither switch may stop or start the other.
+  if (summariesPosture(env) !== 'off') {
+    const job = gatewayStub(env)?.fetch('https://gateway.internal/summaries/tick', { method: 'POST' });
+    if (job) {
+      ctx.waitUntil(
+        job
+          .then(() => undefined)
+          .catch((err) => console.error('GABI summaries tick failed:', err instanceof Error ? err.message : err)),
+      );
+    }
+  }
+
   if (!mentionsOn(env)) return;
   const stub = gatewayStub(env);
   if (!stub) {

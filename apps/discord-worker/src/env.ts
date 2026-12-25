@@ -386,6 +386,23 @@ export interface Env {
   ESTATE_APP_TOKEN_BOOKS?: string;
 
   /**
+   * ⚠️ **THE BOOK-SUMMARY JOB** (`summaries.ts`): `off` | `shadow` | `on`, and
+   * anything else is off. It ships OFF because `on` spends money. `on` is also
+   * what offers the `book_summary` tool.
+   */
+  GABI_SUMMARIES?: string;
+  /** The job's lifetime ceiling in dollars. Unset is 18; unreadable is ZERO. */
+  GABI_SUMMARIES_MAX_USD?: string;
+  /** How many books the job may ever start. Unset is 5; `"all"` runs the rest. */
+  GABI_SUMMARIES_SAMPLE?: string;
+  /**
+   * The summary job's bearer for the audiobook Worker: its own pair, those two
+   * holders only. It reads whole packs with no reader named, so it is never the
+   * books token. Read by exactly one module, `src/summaries-exec.ts`.
+   */
+  ESTATE_APP_TOKEN_SUMMARIES?: string;
+
+  /**
    * The estate's audiobook Worker, which serves the book-text routes behind the
    * `vis_ebooks` gate. A var, not a secret: it is a public hostname
    * (`audiobook-api.heygabi.ai`) and the credential is the bearer, not the

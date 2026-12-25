@@ -132,6 +132,8 @@ import { docsCapDecision, docsOn } from './estate-docs.js';
 import { makeDocsPort } from './estate-docs-exec.js';
 import { booksCapDecision, booksOn } from './book-knowledge.js';
 import { makeBooksPort } from './book-knowledge-exec.js';
+import { summariesPosture, summaryStatus, summaryTick } from './summaries.js';
+import { durableStore, makeBatchApi, makeSummaryLibrary } from './summaries-exec.js';
 import { memoryOn } from './memory.js';
 import {
   advancePersona,
@@ -351,6 +353,7 @@ export class GabiGateway {
   private sessionId: string | null = null;
   private resumeUrl: string | null = null;
   private connecting = false;
+  private summarising = false;
 
   constructor(
     private readonly state: DurableObjectState,
@@ -398,6 +401,13 @@ export class GabiGateway {
     // sit ahead of the `/start` fallthrough, or the cron's sweep would open a
     // socket every two minutes as a side effect.
     if (path === '/conv/sweep') return Response.json(await this.distillSweep());
+
+    // ⚠️ THE BOOK-SUMMARY JOB. Above the `/start` fallthrough like every route
+    // here, so neither the cron nor a health read can open a socket.
+    if (path === '/summaries/tick') return Response.json(await this.summariesTick());
+    if (path === '/summaries/status') {
+      return Response.json(await summaryStatus(durableStore(this.state.storage), this.env));
+    }
 
     // ⚠️ THE RECENT TURN RING — read-only, and it sits with the routes above
     // rather than below the `/start` fallthrough for exactly their reason: a
@@ -506,6 +516,33 @@ export class GabiGateway {
     await this.ensureAlarm();
     await this.ensureConnected();
     return Response.json(await this.status());
+  }
+
+  /** One tick of the summary job (`summaries.ts` is the whole of it). ⚠️ One at a
+   *  time: a tick that outlives its two minutes must not meet the next one. */
+  private async summariesTick(): Promise<{ ran: string }> {
+    const posture = summariesPosture(this.env);
+    if (posture === 'off') return { ran: 'off' };
+    if (this.summarising) return { ran: 'still busy with the last tick' };
+    const library = makeSummaryLibrary(this.env);
+    const batches = makeBatchApi(this.env);
+    if (!library || !batches) {
+      console.error('GABI summaries: the posture is not off, but a secret this job needs is not set.');
+      return { ran: 'not configured' };
+    }
+    this.summarising = true;
+    try {
+      return await summaryTick({
+        store: durableStore(this.state.storage),
+        library,
+        batches,
+        vars: this.env,
+        now: () => Date.now(),
+        log: (line) => console.log(JSON.stringify(line)),
+      });
+    } finally {
+      this.summarising = false;
+    }
   }
 
   /** ⚠️ Booleans and counts only — no token, no session id, no message text.

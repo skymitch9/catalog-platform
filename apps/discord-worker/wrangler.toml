@@ -464,6 +464,21 @@ GABI_BOOKS = "on"
 # (src/book-knowledge-exec.ts) is this same host.
 AUDIOBOOK_API_URL = "https://audiobook-api.heygabi.ai"
 
+# ⚠️ THE BOOK-SUMMARY JOB (src/summaries.ts, docs/info/gabi-book-summaries-design.md).
+# "off" | "shadow" | "on"; anything else is off. IT SHIPS OFF: "on" spends money on
+# ANTHROPIC_API_KEY_GABI, and turning it on is the owner's own act.
+#   shadow  reads books and logs what it would send. Spends nothing.
+#   on      runs on the existing 2-minute cron, AND offers GABI the book_summary
+#           tool on recap questions. Those turns stay on Anthropic, because the
+#           tool is not on GROQ_READ_ONLY_TOOL_NAMES.
+GABI_SUMMARIES = "off"
+# Lifetime ceiling in dollars, checked before every submit against what was spent
+# plus the worst case of everything still out. Unreadable means 0, never no limit.
+GABI_SUMMARIES_MAX_USD = "18"
+# How many books may ever be started. The job stops there and /api/health shows the
+# projected cost of all of them. "all" is the only value that runs the rest.
+GABI_SUMMARIES_SAMPLE = "5"
+
 # ⚠️ TIER 2 — GABI REMEMBERS YOU BETWEEN CONVERSATIONS. Affirmative-only: "on"
 # and nothing else.
 #
@@ -815,3 +830,7 @@ GABI_GROQ = "first"
 #     no key `viaGroq` is a straight call to the existing Haiku path whatever
 #     GABI_GROQ says, and /api/health reports configured.groq_key_gabi = false
 #     with gabi_groq_ready = false.)
+#   ESTATE_APP_TOKEN_SUMMARIES - the summary job's own bearer, held here and on
+#     audiobook-worker only (same value, same name). Reads whole packs with no
+#     reader named, so it is never the books token. Unset: the job does nothing
+#     and /api/health says gabi_summaries.ready = false.
