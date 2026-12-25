@@ -322,6 +322,10 @@ const WEAK_ATTRIBUTE_NOUNS =
  * a sentence the catalogue cannot answer at all: it records a narrator, a
  * running time and a series position, and nothing whatsoever about the story.
  */
+/** What "have you read …" is about when it is about a BOOK. */
+const READ_OBJECT =
+  `(?:it|them|those|these|that\\s+(?:one|book|series)|this\\s+(?:one|book|series)|any\\s+of\\s+(?:them|those|the\\s+books)|(?:the\\s+)?(?:first|last|next|new|other)?\\s*(?:books?|series|novels?|volumes?)\\b|book\\s*\\d)`;
+
 const BOOKS_STRONG = [
   /\b(what|who|where|when|why|how)\b[^?]*\bin (book|chapter|volume) \d/i,
   // ⚠️ `stat sheet` AND `status sheet` — the 2026-08-18 miss, in one word.
@@ -344,6 +348,19 @@ const BOOKS_STRONG = [
   // shape that identifies a book by its CHARACTER instead of its title, and the
   // catalogue cannot answer it even in principle: it holds no character names.
   new RegExp(`\\b[a-z][\\w'’-]*'?s\\s+(?:${ATTRIBUTE_NOUNS}|${SHEET_NOUNS})\\b`, 'i'),
+  // ⚠️ **A QUESTION ABOUT WHAT SHE HAS READ — ADDED 2026-12-24** after the Diva
+  // miss (catalog-platform docs/DONE.md, "hasn't read Eight 1-4"). *"it is ok you
+  // haven't read them"* went to the chat lane, which agreed it had not read four
+  // books it had. Whether she has read something is a list_book_knowledge
+  // answer and nothing else, so the question goes to the lane that calls it
+  // first. Second person only: "I haven't read it yet" is the reader talking
+  // about themselves. ⚠️ The object must be book-shaped, so *"have you read my
+  // message?"* stays where it was.
+  new RegExp(
+    `\\byou\\s+(?:have\\s*n[o']t|haven[’']?t|have\\s+never|never|did\\s*n[o']t|didn[’']?t)\\s+(?:actually\\s+|even\\s+|yet\\s+)?read\\s+${READ_OBJECT}`,
+    'i',
+  ),
+  new RegExp(`\\b(?:have|did)\\s+you\\s+(?:actually\\s+|even\\s+|already\\s+|ever\\s+)?read\\s+${READ_OBJECT}`, 'i'),
 ];
 
 /** Questions about the SHELF, not the story. ⚠️ Kept local rather than shared
@@ -371,6 +388,15 @@ const BOOKS_WEAK = [
   // one missing word decided the lane.
   /\b(happens?|happened|say|said|says|kills?|killed|dies?|died|fights?|meets?|becomes?)\b/i,
   /\bhow\s+(?:often|many\s+times)\b/i,
+  // ⚠️ **THE RECAP WORDS — ADDED 2026-12-24**, measured: *"a good synopsis of
+  // Eight by Samer Rabadi books 1-4 so i am prepared"* matched nothing here and
+  // went to the chat lane. A summary of a book is the book's TEXT, so these sit
+  // beside "happens"; they still need an anchor, so *"what's a good summary of
+  // the estate"* stays out.
+  /\b(?:synops[ie]s|recaps?|summar(?:y|ies|i[sz]e|i[sz]ing)|refresher|catch\s+(?:me\s+)?up|so\s+i(?:'m|’m|\s+am)\s+(?:prepared|ready|caught\s+up))\b/i,
+  // Starting a later volume is the moment someone wants the earlier ones
+  // ("I am trying to start Eight: Saint of Water book 5").
+  /\b(?:start|starting|begin|beginning)\b/i,
   // ⚠️ The LitRPG nouns, weak on their own and needing an anchor.
   // ⚠️ **`title` is deliberately ABSENT here** while staying in the STRONG
   // possessive pattern above. "Jake's titles" is a LitRPG award; *"what's the
@@ -383,6 +409,14 @@ const BOOKS_ANCHOR = [
   BOOK_N,
   // ⚠️ ADDED after the 2026-08-18 miss. `9th book`, `the ninth book`.
   NTH_BOOK,
+  // ⚠️ ADDED 2026-12-24: a RANGE of volumes — "books 1-4", "books 1 to 4",
+  // "the first four books". BOOK_N needs the singular word directly before the
+  // number, so the plural range in the Diva miss anchored nothing.
+  new RegExp(
+    `\\b(?:books|volumes|vols\\.?|parts)\\s*(?:\\d{1,2}|${NUMBER_WORDS})\\s*(?:-|–|—|to|through|thru|and|&)\\s*(?:\\d{1,2}|${NUMBER_WORDS})\\b`,
+    'i',
+  ),
+  new RegExp(`\\b(?:the\\s+)?(?:first|last|previous)\\s+(?:\\d{1,2}|${NUMBER_WORDS})\\s+(?:books|volumes)\\b`, 'i'),
   /\bchapter \d/i,
   /\bin ["“][^"”]{3,}["”]/i,
   /\bin (the )?(book|series|story|novel)\b/i,
@@ -436,6 +470,36 @@ export function booksIntent(text: string): boolean {
   if (BOOKS_STRONG.some((re) => re.test(q))) return true;
   if (BOOKS_SHELF_SHAPED.some((re) => re.test(q))) return false;
   return BOOKS_WEAK.some((re) => re.test(q)) && BOOKS_ANCHOR.some((re) => re.test(q));
+}
+
+// ---------------------------------------------------------------------------
+// ⚠️ A CLAIM ABOUT WHAT SHE HAS READ — the rule the prompt could not hold
+// ---------------------------------------------------------------------------
+
+/**
+ * ⚠️ **INCIDENT 2026-12-17 (Diva, #gabi-test): "I haven't actually read them
+ * yet" about four books that were ingested in August.** CHAT_BOOKS_SYSTEM
+ * already said every have/haven't-read claim must come from a tool call THIS
+ * turn; the model said it anyway, from the conversation. A prompt rule broken
+ * once will be broken again, so `converseWithTools` now checks the reply with
+ * this and sends it back for a lookup when no book tool ran.
+ *
+ * First person only, and about READING: her own "I haven't read", "I've read
+ * books 1-4", "not in my knowledge base", "no entry for", "the furthest I've
+ * got". ⚠️ Narrow on purpose: a false positive costs one extra model pass, a
+ * false negative is the incident.
+ */
+const READ_CLAIMS = [
+  /\bI\s*(?:have\s*n[o']t|haven[’']?t|have\s+not|['’]ve\s+not|did\s*n[o']t|didn[’']?t|never)\s+(?:actually\s+|really\s+|yet\s+|even\s+|got(?:ten)?\s+(?:a\s+chance\s+)?to\s+)*(?:read|opened|got(?:ten)?\s+to)\b/i,
+  /\bI(?:['’]ve|\s+have)\s+(?:already\s+|actually\s+|only\s+|now\s+)?(?:read|finished)\b/i,
+  /\b(?:not|isn[’']?t|aren[’']?t)\s+(?:yet\s+)?in\s+my\s+(?:knowledge(?:\s+base)?|reading\s+list)\b/i,
+  /\bno\s+entry\s+for\b/i,
+  /\bfurthest\s+I(?:['’]ve|\s+have)\s+(?:got|gotten|read)\b/i,
+];
+
+export function claimsReadingState(text: string): boolean {
+  const t = (text ?? '').trim();
+  return t.length > 0 && READ_CLAIMS.some((re) => re.test(t));
 }
 
 // ---------------------------------------------------------------------------

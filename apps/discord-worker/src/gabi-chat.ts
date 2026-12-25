@@ -66,11 +66,13 @@ import { GABI_DISCORD_SYSTEM } from './gabi-prompt.js';
  */
 export { modelMessages, historyCost, type ModelMessage } from './conversation.js';
 import {
+  GABI_BOOKS_TOOL_NAMES,
   groqBlockedTools,
   MAX_TOOL_CALLS_PER_TURN,
   MAX_TOOL_ITERATIONS,
   toolsForApi,
 } from './gabi-tools.js';
+import { claimsReadingState } from './book-knowledge.js';
 import { runTool, type ToolContext } from './tool-exec.js';
 /**
  * ⚠️ **THE GROQ FIRST-LINE RUNG (2026-09-01) AND ITS PHASE-2 WIDENING
@@ -692,6 +694,25 @@ const FINISH_NUDGE =
   'question in full from what you already have. Do not describe what you are about to do — just give ' +
   'the answer, and say plainly if the documentation does not cover it.';
 
+/**
+ * ⚠️ What we say to a model that claimed what it has or has not read without
+ * looking (2026-12-17, Diva: "I haven't actually read them yet" about four
+ * ingested books). Sent only while tools are still offered, so naming the tool
+ * is safe here, unlike FINISH_NUDGE.
+ */
+export const READ_CLAIM_NUDGE =
+  'You just said what you have or have not read, but you have not called a book tool this turn, and ' +
+  'your earlier messages are not evidence. Call list_book_knowledge now for the books in question, then ' +
+  'answer from what it returns. Do not repeat the earlier claim unless the lookup confirms it.';
+
+/** ⚠️ The last-resort line when a read claim is STILL unchecked and no tools
+ *  are left this turn: the claim is admitted as unchecked rather than posted
+ *  as fact. */
+export const READ_CLAIM_UNCHECKED =
+  "(I didn't check my reading list before saying that, so don't take it as fact. Ask me again and I'll look it up first.)";
+
+const BOOK_CHECK_TOOLS: ReadonlySet<string> = new Set(GABI_BOOKS_TOOL_NAMES);
+
 /** ⚠️ The last-resort sentence. If a turn is STILL unfinished after its final
  *  tools-free pass, the person gets a complete thought rather than a dangling
  *  colon — the failure is admitted rather than posted as an answer. */
@@ -855,6 +876,11 @@ ${CHAT_CUT_SHORT}`
   const tools = toolsForApi({ docs: docsOffered, books: booksOffered, shelf: shelfOffered, recall: recallOffered });
   const executed: string[] = [];
   let iterations = 0;
+  // ⚠️ One read-claim nudge per turn: a second refusal to look is answered by
+  // READ_CLAIM_UNCHECKED, not by a loop.
+  let readClaimNudged = false;
+  const readClaimUnchecked = (text: string): boolean =>
+    booksOffered && claimsReadingState(text) && !executed.some((n) => BOOK_CHECK_TOOLS.has(n));
 
   /** ⚠️ Built ONCE and shared by both providers, byte for byte. `gabi-edge`'s
    *  own test pins that Anthropic's and Groq's system strings are equal, for the
@@ -1102,6 +1128,27 @@ ${CHAT_CUT_SHORT}`
           });
           messages.push({ role: 'user', content: FINISH_NUDGE });
           continue;
+        }
+
+        // ⚠️ THE READ-CLAIM RULE, HELD IN CODE (2026-12-24). CHAT_BOOKS_SYSTEM
+        // says every have/haven't-read claim must come from a book tool THIS
+        // turn; on 2026-12-17 the model told Diva it had not read four ingested
+        // books with no lookup at all. While tools remain, send it back to look.
+        if (readClaimUnchecked(text)) {
+          if (!last && !readClaimNudged) {
+            readClaimNudged = true;
+            console.error(
+              `GABI mentions: a read claim with no book tool call this turn (iterations=${iterations}, ` +
+                `tool_calls=${executed.length}); sending it back to check list_book_knowledge.`,
+            );
+            messages.push({ role: 'assistant', content: textBlocksOnly(blocks) });
+            messages.push({ role: 'user', content: READ_CLAIM_NUDGE });
+            continue;
+          }
+          console.error(
+            'GABI mentions: a read claim is STILL unchecked with no passes left; posting it marked unchecked.',
+          );
+          return finish(`${text.trimEnd()}\n\n${READ_CLAIM_UNCHECKED}`, executed.length, executed, iterations);
         }
 
         if (text.length === 0) {

@@ -45,6 +45,18 @@ MEASURED 2026-12-17:
   "recap before book N" needs per-book summaries made at ingest time — a design + LLM-cost decision.
 - ☐ owner: which fix — (a) widen routing + make the chat lane obey the tool rule (small); (b) add ingest-time book summaries so recaps
   work (bigger); (c) transcribe + ingest Saint of Water (book 5).
+- **2026-12-24: (a) BUILT, NOT DEPLOYED.** Owner's go-ahead relayed by the pilot session (owner typed "Fox now", read as "Fix now"); (b)
+  and (c) NOT approved and not started.
+  - Routing: `booksIntent()` gains recap words (synopsis/recap/summary/catch me up/"so I'm prepared") and start/begin as WEAK verbs,
+    a volume RANGE anchor ("books 1-4", "the first four books"), and STRONG second-person read questions ("you haven't read them",
+    "have you read book 5") with a book-shaped object.
+  - Rule in code: `converseWithTools` checks the reply with `claimsReadingState()`; a have/haven't-read claim with no book tool call
+    this turn gets one `READ_CLAIM_NUDGE` pass (tools still offered); if it still won't look, the claim is posted with
+    `READ_CLAIM_UNCHECKED` appended, never as fact.
+  - Tests: `apps/discord-worker/test/gabi-read-claims.test.ts` (Diva's 3 messages + GABI's 2 replies verbatim, 8 routing controls,
+    5 loop cases), 20/20; worker suite 1352/1352; typecheck clean.
+  - ☐ Deploy (hand-run `npx wrangler deploy` from `apps/discord-worker/`; owner's word asked 2026-12-24), then one real Discord turn.
+  - Still unverified: the turn log for the 12-17 turn (whether the book tools were offered then).
 
 ## ☐ Jamie's two catalogs are NOT BACKED UP yet, and the provisioners' default still publishes an address (logged 2026-12-08 18:5x)
 
