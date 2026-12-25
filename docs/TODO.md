@@ -79,7 +79,11 @@
   - Idempotent submit: one `custom_id` per book+chunk; batch ids written here before polling, so a re-run never double-spends.
   - Source = the R2 packs (`ebooks-gated/text/`), same `bookId`/`ord` as the tools. Output stays behind the same `vis_ebooks`
     on-behalf-of gate as the packs, never public; served only inside the asker's spoiler bound.
-  - Each needs its own owner yes: key custody + where the job runs (☐ ASKED 2026-12-25), a new prefix in `ebooks-gated`, the
+  - KEY: owner 2026-12-25 ~08:55 in the estate chat, "Gabi has an api key, do it through her" → the batch uses
+    `ANTHROPIC_API_KEY_GABI` (shares the Discord spend cap; a cap hit would also stop her Discord answers, so size the cap first).
+    How the job reaches that key without anyone reading it is NOT settled yet (Worker secret can't be read back; a run on this PC
+    needs a local copy, or the job runs inside the Worker). Paused 08:55 for the owner's Eliza update + restart; nothing built yet.
+  - Each needs its own owner yes: a new prefix in `ebooks-gated`, the
     audiobook-worker route deploy, the discord tool deploy. The nightly top-up for new books is NOT covered (pipeline code; no
     Claude credentials on servers).
   - ☐ First: one real #gabi-test turn on the two 2026-12-25 deploys (f448456f, f06c8330) before a third.
