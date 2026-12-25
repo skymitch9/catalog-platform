@@ -38,17 +38,18 @@
     The Graveyard Trees", "help me with the Space Knight series", "what is The Expanse series about" all went to `chat_grounded` or
     `chat_unknown`, with a shelf-search grounding and the facts left to the model's 3 tool rounds. Recap or "what happens" asks with
     an anchor went to `books`. ⚠️ Answer QUALITY is NOT measured: that needs real model turns.
-- **BUILT on branch `gabi-series-help` (`b972670`), NOT merged, NOT deployed:** a question naming a catalogued series gets a SERIES
+- **MERGED + DEPLOYED 2026-12-25** (owner "Yes" in the estate chat; branch rebased to `2198fc3`, fast-forwarded onto main; live
+  version `f06c8330`, health 200; rollback `f448456f`; ☐ real #gabi-test turn NOT checked, answer quality unmeasured): a question naming a catalogued series gets a SERIES
   BRIEF as grounding (lane `chat_series`): volumes in order, gap note, blurbs inside the spoiler bound, and read status from the
   ASKER's list this turn (read / NOT read yet / not checked). The series is recognised from the catalogue's own names, not a word
-  list. Per-person checks unchanged. Tests 1382/1382 in the worktree.
+  list. Per-person checks unchanged. Tests 1382/1382 + typecheck clean after the rebase.
   - **Spoiler decision:** blurbs only up to the book the asker names ("about to start book 5" → 1-5). If they name none, only book
     1's blurb, and she asks where they are. Titles, order, ownership and read status are always shown. Events still come only from
     the book tools inside their existing bound.
   - Real-data checks: 18 everyday messages gave no false series match. Title matching against the knowledge base gave 987 read, 25 not
     read, 3 not checked. 40 series have one-word names ("You", "Tower", "Bride"), so a one-word name counts only when capitalised
     mid-sentence or when "series" is said.
-- **Option (b) summaries, numbers for the owner question (NOT asked yet; the (a) deploy question comes first):**
+- **Option (b) summaries, numbers for the owner question (NOT asked yet; next owner question now that (a) and the series help are live):**
   - 1,453 readable books, 962 MB of text. ≈240M tokens at bytes/4; the pricing page says Claude 4.7+ tokenizers produce ~30% more, so
     up to ≈310M. ⚠️ Estimate: token counting needs an API key this session does not hold.
   - Haiku 5.5 (docs, 2026-12-24): $0.10/M input for prompts up to 100k tokens, $0.50/M above; Batch API $0.05 / $0.25 per M. Chunked
