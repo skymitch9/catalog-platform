@@ -72,6 +72,17 @@
   - Plan credit: the docs page "API credits for Max, Ultra, and Team plans" (platform.claude.com, read 2026-12-24) says Ultra includes
     $200 USD a month of Claude API credit, which must be claimed by linking a Console org and does not roll over. NOT confirmed:
     whether he claimed it, or whether GABI's API key is in that linked org.
+- **2026-12-25: OWNER CHOSE (b) Haiku batch, ~$14-18** (his click, estate chat ~08:45 Phoenix). That yes covers the spend at that
+  size ONLY. Guards before any submit:
+  - Model pinned to `claude-haiku-5-5` batch (NOT GABI's chat model Haiku 4.5, ~10x the price).
+  - Real token count on ~5 sample packs first; if the extrapolated total (chunk passes + combine pass) is over ~$18, stop and ask.
+  - Idempotent submit: one `custom_id` per book+chunk; batch ids written here before polling, so a re-run never double-spends.
+  - Source = the R2 packs (`ebooks-gated/text/`), same `bookId`/`ord` as the tools. Output stays behind the same `vis_ebooks`
+    on-behalf-of gate as the packs, never public; served only inside the asker's spoiler bound.
+  - Each needs its own owner yes: key custody + where the job runs (☐ ASKED 2026-12-25), a new prefix in `ebooks-gated`, the
+    audiobook-worker route deploy, the discord tool deploy. The nightly top-up for new books is NOT covered (pipeline code; no
+    Claude credentials on servers).
+  - ☐ First: one real #gabi-test turn on the two 2026-12-25 deploys (f448456f, f06c8330) before a third.
 
 ## ☐ 🧑 OWNER — GABI told Diva she "hasn't read" Eight 1-4 when she has (owner ask 2026-12-17: "Why is Gabi saying in discord she hasn't read the transcription for eight")
 
