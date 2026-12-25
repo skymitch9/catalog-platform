@@ -544,8 +544,8 @@ export interface MentionConfig {
    * a single book tool is described to the model.
    */
   booksEnabled?: boolean;
-  /** `GABI_SUMMARIES` is on, so a recap may be offered `book_summary`. */
-  summariesEnabled?: boolean;
+  /** `GABI_SUMMARY_TOOL` is on, so a recap may be offered `book_summary`. */
+  summaryToolEnabled?: boolean;
   /**
    * ⚠️ TIER 2. The `GABI_MEMORY` posture, affirmative-only and read at the
    * composition root. Defaults to FALSE so a caller that predates memory — or
@@ -797,7 +797,7 @@ async function booksContextFor(
     console.error('GABI books: the daily fuse could not be read:', err instanceof Error ? err.message : err);
     capped = true;
   }
-  const recap = cfg.summariesEnabled ? recapContext(question, history) : undefined;
+  const recap = cfg.summaryToolEnabled ? recapContext(question, history) : undefined;
   return {
     port: deps.books.port,
     discordUserId,

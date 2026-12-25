@@ -132,6 +132,7 @@ import { docsCapDecision, docsOn } from './estate-docs.js';
 import { makeDocsPort } from './estate-docs-exec.js';
 import { booksCapDecision, booksOn } from './book-knowledge.js';
 import { makeBooksPort } from './book-knowledge-exec.js';
+import { summaryToolOn } from './book-summary.js';
 import { summariesPosture, summaryStatus, summaryTick } from './summaries.js';
 import { durableStore, makeBatchApi, makeSummaryLibrary } from './summaries-exec.js';
 import { memoryOn } from './memory.js';
@@ -406,7 +407,7 @@ export class GabiGateway {
     // here, so neither the cron nor a health read can open a socket.
     if (path === '/summaries/tick') return Response.json(await this.summariesTick());
     if (path === '/summaries/status') {
-      return Response.json(await summaryStatus(durableStore(this.state.storage), this.env));
+      return Response.json(await summaryStatus(durableStore(this.state.storage), this.env, Date.now()));
     }
 
     // ⚠️ THE RECENT TURN RING — read-only, and it sits with the routes above
@@ -1772,7 +1773,7 @@ export class GabiGateway {
         confirmT2: confirmT2On(this.env),
         docsEnabled: docsOn(this.env),
         booksEnabled: booksOn(this.env),
-        summariesEnabled: summariesPosture(this.env) === 'on',
+        summaryToolEnabled: summaryToolOn(this.env),
         memoryEnabled: memoryOn(this.env),
         // ⚠️ ONE POSTURE ACROSS TIERS 2-4, by design §9. Passed as its own field
         // rather than reusing `memoryEnabled` so the two are separable the day

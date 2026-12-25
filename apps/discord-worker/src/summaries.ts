@@ -14,8 +14,8 @@
  * and nothing it does can spend anybody's allowance. Its limits are its own:
  *
  *  1. the posture, affirmative-only, shipped `off`;
- *  2. a dollar ceiling checked BEFORE each submit, against what was spent plus
- *     the worst case of everything still out, because `usage` only arrives when
+ *  2. a dollar ceiling per UTC calendar month, checked BEFORE each submit against
+ *     what was spent this month plus the worst case of everything still out, because `usage` only arrives when
  *     a batch ends and a stop that waits for it stops too late;
  *  3. a sample limit that holds until somebody changes the var;
  *  4. **no double submit**: the intent is stored before the POST. If the answer
@@ -47,7 +47,10 @@ export function summariesPosture(env: Pick<SummariesVars, 'GABI_SUMMARIES'>): Su
 export const DEFAULT_MAX_USD = 18;
 export const DEFAULT_SAMPLE = 5;
 
-/** Unset means the default. ⚠️ Unreadable means ZERO: `spent >= NaN` is never
+/** The most this job may spend in one UTC calendar month. Monthly, because the
+ *  same job summarises newly packed books for good, and a lifetime figure would
+ *  end that the day the first full run used it up.
+ *  Unset means the default. ⚠️ Unreadable means ZERO: `spent >= NaN` is never
  *  true, so a typo here would otherwise remove the ceiling altogether. */
 export function maxUsd(env: Pick<SummariesVars, 'GABI_SUMMARIES_MAX_USD'>): number {
   const raw = (env.GABI_SUMMARIES_MAX_USD ?? '').trim();
@@ -372,8 +375,9 @@ const P_FLY = 'gsum:fly:';
 const P_SKIP = 'gsum:skip:';
 
 interface Meta {
-  /** Everything ever paid for, finished book or not. */
-  spent_usd: number;
+  /** Everything paid for, finished book or not, by the UTC month it was charged
+   *  in ("2027-01"). The ceiling reads one month; the total is their sum. */
+  spent_by_month: Record<string, number>;
   books_started: number;
   books_done: number;
   books_failed: number;
@@ -383,14 +387,14 @@ interface Meta {
   largest_prompt_tokens: number;
   backlog: { at: number; packs: number; summarised: number; pending: number; startable: number; total_text_bytes: number } | null;
   /** The ceiling that last turned work away, and when. */
-  ceiling: { at: number; max: number } | null;
+  ceiling: { at: number; max: number; month: string } | null;
   last_error: { at: number; message: string } | null;
   last_tick_at: number | null;
   shadow: { at: number; books: number; est_usd_all: number } | null;
 }
 
 const EMPTY_META: Meta = {
-  spent_usd: 0,
+  spent_by_month: {},
   books_started: 0,
   books_done: 0,
   books_failed: 0,
@@ -403,6 +407,9 @@ const EMPTY_META: Meta = {
   last_tick_at: null,
   shadow: null,
 };
+
+/** A calendar month in UTC, as the key its spending is kept under. */
+export const utcMonth = (ms: number): string => new Date(ms).toISOString().slice(0, 7);
 
 interface Flight {
   book_id: string;
@@ -475,9 +482,17 @@ class Job {
 
   async run(): Promise<void> {
     for (const f of (await this.d.store.list<Flight>(P_FLY)).values()) this.flights.set(f.book_id, f);
-    // Looked at again when the var changes, or now and then as books settle.
+    // Looked at again when the var or the month changes, or now and then as
+    // books settle.
     const c = this.meta.ceiling;
-    if (c && (c.max !== maxUsd(this.d.vars) || this.d.now() - c.at >= BACKLOG_IDLE_MS)) this.meta.ceiling = null;
+    if (
+      c &&
+      (c.max !== maxUsd(this.d.vars) ||
+        c.month !== utcMonth(this.d.now()) ||
+        this.d.now() - c.at >= BACKLOG_IDLE_MS)
+    ) {
+      this.meta.ceiling = null;
+    }
     for (const f of [...this.flights.values()]) {
       if (this.halted) break;
       await this.advance(f);
@@ -584,7 +599,11 @@ class Job {
     f.spent_usd += usd;
     f.reserve_usd = Math.max(0, f.reserve_usd - usd);
     if (missed) f.tries += 1;
-    this.meta.spent_usd += usd;
+    const month = utcMonth(this.d.now());
+    this.meta.spent_by_month = {
+      ...this.meta.spent_by_month,
+      [month]: (this.meta.spent_by_month[month] ?? 0) + usd,
+    };
     await this.saveFlight(f);
     if (refused) {
       await this.giveUp(f, 'the model declined to summarise it', false);
@@ -627,10 +646,13 @@ class Job {
   }
 
   private roomFor(bookId: string, reserve: number): boolean {
-    let out = this.meta.spent_usd + reserve;
+    const month = utcMonth(this.d.now());
+    // ⚠️ Only the SPENDING is this month's. Work still out counts whenever it was
+    // sent, because it is charged when it comes back.
+    let out = (this.meta.spent_by_month[month] ?? 0) + reserve;
     for (const f of this.flights.values()) if (f.book_id !== bookId) out += f.reserve_usd;
     if (out <= maxUsd(this.d.vars)) return true;
-    this.meta.ceiling ??= { at: this.d.now(), max: maxUsd(this.d.vars) };
+    this.meta.ceiling ??= { at: this.d.now(), max: maxUsd(this.d.vars), month };
     return false;
   }
 
@@ -673,6 +695,9 @@ class Job {
       this.meta.books_done += 1;
       this.meta.settled_usd += f.spent_usd;
       this.meta.done_text_bytes += f.text_bytes;
+      // The only place that says WHICH books are done, so somebody can go and
+      // read the sample. The log is private; health is not.
+      this.d.log({ evt: 'gabi_summary_stored', book_id: f.book_id, sections: f.plan.length });
       return this.settle(f, { why: 'done', reason: 'summarised', retry_at: null });
     }
     if (put.status === 409 || put.status === 404) {
@@ -865,86 +890,111 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 const round4 = (n: number): number => Math.round(n * 10_000) / 10_000;
 
 // ---------------------------------------------------------------------------
-// What health says
+// The job's state: the public half on health, all of it on the owner's route
 // ---------------------------------------------------------------------------
 
 export interface SummaryStatus {
   posture: SummariesPosture;
   says: string;
-  model: string;
   books_done: number;
   books_in_flight: number;
   books_pending: number | null;
   books_set_aside: number;
   books_started: number;
   sample: number | 'all';
-  spent_usd: number;
-  reserved_usd: number;
-  max_usd: number;
-  projected_usd_all_books: number | null;
-  shadow_worst_case_usd_all_books: number | null;
-  largest_prompt_tokens: number;
   last_error: string | null;
   last_error_at: string | null;
   last_tick_at: string | null;
+  // Below here is the owner's: see PUBLIC_STATUS_FIELDS.
+  model: string;
+  month: string;
+  spent_usd_this_month: number;
+  spent_usd_total: number;
+  reserved_usd: number;
+  max_usd_per_month: number;
+  projected_usd_all_books: number | null;
+  shadow_worst_case_usd_all_books: number | null;
+  largest_prompt_tokens: number;
 }
+
+/** ⚠️ What `/api/health` may show the world, as a list: a field added to the
+ *  status stays private until somebody writes it here. No money, and nothing
+ *  money can be worked out from. */
+export const PUBLIC_STATUS_FIELDS = [
+  'posture',
+  'says',
+  'books_done',
+  'books_in_flight',
+  'books_pending',
+  'books_set_aside',
+  'books_started',
+  'sample',
+  'last_error',
+  'last_error_at',
+  'last_tick_at',
+] as const satisfies readonly (keyof SummaryStatus)[];
 
 /** Counts, dollars and our own sentences. No prompt, no summary, no book text. */
 export async function summaryStatus(
   store: Pick<SummaryStore, 'get' | 'list'>,
   vars: SummariesVars,
+  nowMs: number,
 ): Promise<SummaryStatus> {
   const meta: Meta = { ...EMPTY_META, ...(await store.get<Meta>(K_META)) };
   const flights = [...(await store.list<Flight>(P_FLY)).values()];
   const posture = summariesPosture(vars);
   const sample = sampleLimit(vars);
-  const max = maxUsd(vars);
-  const projected =
-    meta.done_text_bytes > 0 && meta.backlog
-      ? round2((meta.settled_usd / meta.done_text_bytes) * meta.backlog.total_text_bytes)
-      : null;
+  const month = utcMonth(nowMs);
   const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null);
 
   return {
     posture,
-    says: says(posture, meta, flights.length, sample, max, projected),
-    model: SUMMARY_MODEL,
+    says: says(posture, meta, flights.length, sample, month),
     books_done: meta.books_done,
     books_in_flight: flights.length,
     books_pending: meta.backlog ? Math.max(0, meta.backlog.packs - meta.backlog.summarised) : null,
     books_set_aside: meta.books_failed,
     books_started: meta.books_started,
     sample,
-    spent_usd: round4(meta.spent_usd),
-    reserved_usd: round4(flights.reduce((n, f) => n + f.reserve_usd, 0)),
-    max_usd: max,
-    projected_usd_all_books: projected,
-    shadow_worst_case_usd_all_books: meta.shadow?.est_usd_all ?? null,
-    largest_prompt_tokens: meta.largest_prompt_tokens,
     last_error: meta.last_error?.message ?? null,
     last_error_at: iso(meta.last_error?.at),
     last_tick_at: iso(meta.last_tick_at),
+    model: SUMMARY_MODEL,
+    month,
+    spent_usd_this_month: round4(meta.spent_by_month[month] ?? 0),
+    spent_usd_total: round4(Object.values(meta.spent_by_month).reduce((a, b) => a + b, 0)),
+    reserved_usd: round4(flights.reduce((n, f) => n + f.reserve_usd, 0)),
+    max_usd_per_month: maxUsd(vars),
+    projected_usd_all_books:
+      meta.done_text_bytes > 0 && meta.backlog
+        ? round2((meta.settled_usd / meta.done_text_bytes) * meta.backlog.total_text_bytes)
+        : null,
+    shadow_worst_case_usd_all_books: meta.shadow?.est_usd_all ?? null,
+    largest_prompt_tokens: meta.largest_prompt_tokens,
   };
 }
 
+/** ⚠️ Public, so it names no amount. The amounts are on the owner's route. */
 function says(
   posture: SummariesPosture,
   meta: Meta,
   inFlight: number,
   sample: number | 'all',
-  max: number,
-  projected: number | null,
+  month: string,
 ): string {
   if (posture === 'off') return 'Switched off. Nothing is read, sent or collected.';
   if (posture === 'shadow') return 'Shadow: it logs what it would send and spends nothing.';
-  if (meta.ceiling) {
-    return `Stopped at the spending ceiling ($${max}). No new work is sent until GABI_SUMMARIES_MAX_USD is raised.`;
+  if (meta.ceiling?.month === month) {
+    return (
+      'Stopped at this month’s spending ceiling. It carries on next month (UTC), or when ' +
+      'GABI_SUMMARIES_MAX_USD is raised.'
+    );
   }
   if (sample !== 'all' && meta.books_started >= sample) {
     if (inFlight > 0) return `The sample is sent; ${inFlight} book(s) still being summarised.`;
-    return projected === null
-      ? 'The sample is finished but no book succeeded, so there is no projection. Waiting for a person.'
-      : `The sample is finished. All books together are projected to cost about $${projected}. ` +
+    return meta.done_text_bytes === 0
+      ? 'The sample is finished but no book succeeded, so there is nothing to project from. Waiting for a person.'
+      : 'The sample is finished and the projected cost of the rest is ready for the owner. ' +
           'Waiting: set GABI_SUMMARIES_SAMPLE to "all" to run the rest.';
   }
   if (inFlight === 0 && meta.backlog?.startable === 0) return 'Up to date. It checks for new books every half hour.';

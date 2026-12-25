@@ -468,7 +468,7 @@ export const GABI_BOOKS_TOOL_NAMES = [
   'read_book_passage',
   'book_presence',
   'count_phrase',
-  // 2026-12-25. ⚠️ Offered only on a recap turn with GABI_SUMMARIES on, see
+  // 2026-12-25. ⚠️ Offered only on a recap turn with GABI_SUMMARY_TOOL on, see
   // `toolsForApi`.
   'book_summary',
 ] as const;

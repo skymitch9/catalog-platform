@@ -387,14 +387,21 @@ export interface Env {
 
   /**
    * ⚠️ **THE BOOK-SUMMARY JOB** (`summaries.ts`): `off` | `shadow` | `on`, and
-   * anything else is off. It ships OFF because `on` spends money. `on` is also
-   * what offers the `book_summary` tool.
+   * anything else is off. It ships OFF because `on` spends money. It has no say
+   * in whether stored summaries are used: that is `GABI_SUMMARY_TOOL`.
    */
   GABI_SUMMARIES?: string;
-  /** The job's lifetime ceiling in dollars. Unset is 18; unreadable is ZERO. */
+  /** The job's ceiling in dollars per UTC calendar month. Unset is 18;
+   *  unreadable is ZERO. */
   GABI_SUMMARIES_MAX_USD?: string;
   /** How many books the job may ever start. Unset is 5; `"all"` runs the rest. */
   GABI_SUMMARIES_SAMPLE?: string;
+  /**
+   * ⚠️ **Whether GABI may recap from stored summaries** (`book_summary`).
+   * Affirmative-only `"on"`, ships off. Spends nothing, and is independent of
+   * `GABI_SUMMARIES`: either may be on without the other.
+   */
+  GABI_SUMMARY_TOOL?: string;
   /**
    * The summary job's bearer for the audiobook Worker: its own pair, those two
    * holders only. It reads whole packs with no reader named, so it is never the

@@ -18,6 +18,7 @@ import {
   BACKLOG_IDLE_MS,
   maxUsd,
   planSections,
+  PUBLIC_STATUS_FIELDS,
   RECONCILE_AFTER_MS,
   sampleLimit,
   SECTION_MAX_BYTES,
@@ -168,7 +169,7 @@ function world(ids: string[], vars: SummariesVars = {}) {
     }
   };
   const sentFor = (id: string) => sent.flatMap((b) => b.requests).filter((r) => JSON.stringify(r.params).includes(`The ${id} book`));
-  return { t, data, store, books, stored, shelf, sent, api, logs, vars: v, deps, tick, sentFor, status: () => summaryStatus(store, v), commits: () => commits };
+  return { t, data, store, books, stored, shelf, sent, api, logs, vars: v, deps, tick, sentFor, status: () => summaryStatus(store, v, t.now), commits: () => commits };
 }
 
 // ── the levers ──────────────────────────────────────────────────────────────
@@ -274,7 +275,7 @@ describe('a book from pack to stored summary', () => {
     const s = await w.status();
     assert.equal(s.books_done, 1);
     assert.equal(s.books_in_flight, 0);
-    assert.equal(s.spent_usd, 0.0015, 'two requests at 10k in, 1k out');
+    assert.equal(s.spent_usd_total, 0.0015, 'two requests at 10k in, 1k out');
   });
 
   it('⚠️ the request keeps the API’s rules: pinned model, legal ids, no sampling, no prefill', async () => {
@@ -417,7 +418,7 @@ describe('⚠️ a submit whose answer was lost', () => {
     await assert.rejects(w.tick(1));
     w.store.commit = commit;
     await w.tick(4);
-    assert.equal((await w.status()).spent_usd, 0.0015);
+    assert.equal((await w.status()).spent_usd_total, 0.0015);
   });
 });
 
@@ -429,7 +430,7 @@ describe('answers that are not summaries', () => {
     await w.tick(6);
     assert.deepEqual(w.sent.map((b) => b.requests.length), [2, 1, 1]);
     assert.equal(w.stored.size, 1);
-    assert.equal((await w.status()).spent_usd, 0.003);
+    assert.equal((await w.status()).spent_usd_total, 0.003);
   });
 
   it('a book that keeps failing is set aside, and tried again a week later', async () => {
@@ -439,7 +440,7 @@ describe('answers that are not summaries', () => {
     assert.equal(w.sent.length, 3);
     const s = await w.status();
     assert.equal(s.books_set_aside, 1);
-    assert.equal(s.spent_usd, 0, 'errored requests are not billed');
+    assert.equal(s.spent_usd_total, 0, 'errored requests are not billed');
     w.api.outcome = () => ({});
     w.t.now += 7 * 24 * 3600_000;
     await w.tick(5);
@@ -489,14 +490,14 @@ describe('⚠️ the dollar ceiling', () => {
     await w.tick(10);
     const s = await w.status();
     assert.ok(w.sent.length > 0 && w.sent.length < 12, `sent ${w.sent.length}`);
-    assert.ok(s.spent_usd + s.reserved_usd <= 0.01);
-    assert.match(s.says, /spending ceiling \(\$0\.01\)/);
+    assert.ok(s.spent_usd_this_month + s.reserved_usd <= 0.01);
+    assert.match(s.says, /this month’s spending ceiling/);
 
     // And however it plays out, the total never passes it.
     w.api.finish = true;
     await w.tick(200);
     const end = await w.status();
-    assert.ok(end.spent_usd <= 0.01, `spent ${end.spent_usd}`);
+    assert.ok(end.spent_usd_this_month <= 0.01, `spent ${end.spent_usd_this_month}`);
     assert.ok(w.stored.size < 12);
 
     const before = w.sent.length;
@@ -515,18 +516,82 @@ describe('⚠️ the dollar ceiling', () => {
   });
 });
 
+describe('⚠️ the ceiling is per calendar month', () => {
+  const ids = Array.from({ length: 12 }, (_, i) => `b${String(i).padStart(2, '0')}`);
+  const lateJanuary = () => {
+    const w = world(ids, { GABI_SUMMARIES_MAX_USD: '0.01' });
+    w.t.now = Date.parse('2027-01-31T06:00:00Z');
+    return w;
+  };
+  const february = Date.parse('2027-02-01T00:00:00Z');
+
+  it('a new month restores the room, on its first tick and with no var change', async () => {
+    const w = lateJanuary();
+    await w.tick(200);
+    const jan = await w.status();
+    assert.equal(jan.month, '2027-01');
+    assert.ok(jan.spent_usd_this_month > 0 && jan.spent_usd_this_month <= 0.01);
+    assert.match(jan.says, /this month’s spending ceiling/);
+    const sent = w.sent.length;
+
+    w.t.now = february - 60_000;
+    await w.tick(1, 60_000);
+    assert.equal(w.sent.length, sent, 'a minute early is still January');
+    await w.tick(1);
+    assert.ok(w.sent.length > sent);
+    const feb = await w.status();
+    assert.equal(feb.month, '2027-02');
+    assert.equal(feb.spent_usd_this_month, 0);
+    assert.equal(feb.spent_usd_total, jan.spent_usd_total, 'the total never resets');
+
+    await w.tick(200);
+    const end = await w.status();
+    assert.ok(end.spent_usd_this_month > 0 && end.spent_usd_this_month <= 0.01);
+  });
+
+  it('⚠️ work still out from last month goes on counting in the new one', async () => {
+    const w = lateJanuary();
+    w.api.finish = false;
+    await w.tick(10);
+    const sent = w.sent.length;
+    const { reserved_usd } = await w.status();
+    assert.ok(sent > 0 && reserved_usd > 0);
+
+    w.t.now = february;
+    await w.tick(20);
+    assert.equal(w.sent.length, sent, 'an empty month is not free room while January is unpaid');
+
+    // It is charged to the month it comes back in, and that month keeps its cap.
+    w.api.finish = true;
+    await w.tick(200);
+    const feb = await w.status();
+    assert.ok(feb.spent_usd_this_month > 0 && feb.spent_usd_this_month <= 0.01, `spent ${feb.spent_usd_this_month}`);
+    assert.equal(feb.spent_usd_total, feb.spent_usd_this_month);
+  });
+
+  it('a new month does not lift the sample', async () => {
+    const w = world(ids, { GABI_SUMMARIES_SAMPLE: '2' });
+    await w.tick(20);
+    w.t.now = february;
+    await w.tick(20);
+    assert.equal(w.stored.size, 2);
+  });
+});
+
 describe('⚠️ the sample', () => {
   it('stops after its books, shows the projection, and waits for the var', async () => {
     const ids = Array.from({ length: 20 }, (_, i) => `b${String(i).padStart(2, '0')}`);
     const w = world(ids, { GABI_SUMMARIES_SAMPLE: '5' });
     await w.tick(40);
     assert.equal(w.stored.size, 5);
+    const named = w.logs.filter((l) => l.evt === 'gabi_summary_stored').map((l) => l.book_id);
+    assert.deepEqual(named.sort(), [...w.stored.keys()].sort(), 'the log says which books to go and read');
     // Spread over the sizes, not the first five.
     assert.ok(w.stored.has([...w.stored.keys()].sort().at(-1)!) && [...w.stored.keys()].some((k) => k > 'b14'));
     const s = await w.status();
     // 5 books, $0.0015 each for 1,000 bytes; 20,000 bytes in all.
     assert.equal(s.projected_usd_all_books, 0.03);
-    assert.match(s.says, /sample is finished.*\$0\.03.*"all"/s);
+    assert.match(s.says, /sample is finished.*"all"/s);
     const sent = w.sent.length;
     await w.tick(50);
     assert.equal(w.sent.length, sent);
@@ -598,6 +663,72 @@ describe('health', () => {
     const out = JSON.stringify(await w.status());
     assert.doesNotMatch(out, /alpha|beta|SECRET|gs1_|summarise this/i);
     assert.match(out, /declined to summarise/);
+  });
+
+  /** The object, answering with everything it knows. */
+  async function withObject(over: Partial<Env> = {}) {
+    const w = world(['alpha', 'beta', 'gamma'], { GABI_SUMMARIES_SAMPLE: '2', GABI_SUMMARIES_MAX_USD: '7.77' });
+    await w.tick(10);
+    const full = await w.status();
+    assert.ok(full.spent_usd_total > 0 && (full.projected_usd_all_books ?? 0) >= 0);
+    const stub = { fetch: async () => Response.json(full) };
+    const env = {
+      DISCORD_PUBLIC_KEY: 'x', GABI_SUMMARIES: 'on', GABI_SUMMARY_TOOL: 'on',
+      GABI_GATEWAY: { idFromName: () => 'x', get: () => stub }, ...over,
+    } as unknown as Env;
+    return { full, env };
+  }
+
+  it('⚠️ the public row shows the job and not one amount', async () => {
+    const { full, env } = await withObject();
+    const row = ((await (await app.request('/api/health', {}, env)).json()) as { gabi_summaries: Record<string, unknown> }).gabi_summaries;
+    assert.deepEqual(Object.keys(row).sort(), [...PUBLIC_STATUS_FIELDS, 'ready', 'tool_offered'].sort());
+    assert.equal(row.books_done, 2);
+    assert.equal(row.tool_offered, true);
+    assert.doesNotMatch(JSON.stringify(row), /usd|\$|dollar|7\.77|token/i);
+    assert.ok(!Object.values(row).includes(full.spent_usd_total));
+  });
+
+  it('⚠️ no sentence it can say names an amount', async () => {
+    const w = world(['alpha'], { GABI_SUMMARIES_MAX_USD: '0' });
+    await w.tick(2);
+    assert.match((await w.status()).says, /ceiling/);
+    for (const v of [{}, { GABI_SUMMARIES: 'off' }, { GABI_SUMMARIES: 'shadow' }, { GABI_SUMMARIES_SAMPLE: '0' }]) {
+      Object.assign(w.vars, v);
+      assert.doesNotMatch((await w.status()).says, /\$\s*\d|\d+\.\d\d/);
+    }
+  });
+
+  it('⚠️ the amounts are the owner’s: nobody else, not even an estate admin', async () => {
+    const { full, env } = await withObject({ FIREBASE_PROJECT_ID: 'p', OWNER_EMAILS: 'owner@example.com' });
+    const ask = async (over: Partial<Env>) => {
+      const original = globalThis.fetch;
+      // An admin role read would go out here. The owner check must come first.
+      globalThis.fetch = (async () => assert.fail('it went looking for a role')) as typeof fetch;
+      try {
+        const res = await app.request('/admin/gabi/summaries', {}, { ...env, ...over });
+        return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+      } finally {
+        globalThis.fetch = original;
+      }
+    };
+    const as = (email: string) => ({ ENVIRONMENT: 'development', DEV_EMAIL: email });
+
+    const nobody = await ask({});
+    assert.equal(nobody.status, 401);
+    const other = await ask(as('admin@example.com'));
+    assert.equal(other.status, 403);
+    for (const r of [nobody, other]) {
+      assert.ok(r.body.message);
+      assert.doesNotMatch(JSON.stringify(r.body), /usd/);
+    }
+    assert.equal((await ask({ ...as('owner@example.com'), OWNER_EMAILS: undefined })).status, 403, 'no owner set is nobody');
+
+    const owner = await ask(as('owner@example.com'));
+    assert.equal(owner.status, 200);
+    assert.equal(owner.body.spent_usd_total, full.spent_usd_total);
+    assert.equal(owner.body.max_usd_per_month, 7.77);
+    assert.equal(owner.body.projected_usd_all_books, full.projected_usd_all_books);
   });
 
   it('the live route answers in words with no object bound, and names the token only as present or not', async () => {

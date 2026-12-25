@@ -45,7 +45,7 @@ import { panelDeepLink, resolvePanelBase } from './gabi.js';
 import { catalogBase } from './catalog-data.js';
 import type { Env } from './env.js';
 import { gatewayStub } from './gateway.js';
-import { summariesPosture } from './summaries.js';
+import { summaryToolOn } from './book-summary.js';
 import {
   conversationKey,
   CONV_MSG,
@@ -328,7 +328,7 @@ export async function resumeConversation(
       delegatedWrites: delegatedWritesOn(env),
       docsEnabled: docsOn(env),
       booksEnabled: booksOn(env),
-      summariesEnabled: summariesPosture(env) === 'on',
+      summaryToolEnabled: summaryToolOn(env),
       memoryEnabled: memoryOn(env),
       shelfEnabled: shelfOn(env),
       ...(env.ANTHROPIC_API_KEY_GABI ? { anthropicKey: env.ANTHROPIC_API_KEY_GABI } : {}),

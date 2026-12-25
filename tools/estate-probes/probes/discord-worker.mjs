@@ -18,7 +18,7 @@
  */
 
 import { get, check } from '../lib/kit.mjs';
-import { DISCORD_API_ORIGIN } from '../lib/origins.mjs';
+import { DISCORD_API_ORIGIN, GARBAGE_BEARER } from '../lib/origins.mjs';
 
 const AREA = 'discord';
 
@@ -111,6 +111,35 @@ export async function probeDiscordWorker() {
     );
     // Printed for the same reason: "off", a sample waiting and a reached ceiling
     // are all states somebody chose.
-    console.log(`      ↳ gabi_summaries: ${JSON.stringify(body.gabi_summaries)}`);
+    const summaries = JSON.stringify(body.gabi_summaries) ?? 'absent (not deployed yet)';
+    console.log(`      ↳ gabi_summaries: ${summaries}`);
+
+    // ⚠️ THE JOB'S MONEY STAYS OFF THIS PUBLIC PAGE (owner's review, 2026-12-25).
+    // The amounts are on /admin/gabi/summaries, for the owner only.
+    check(
+      AREA,
+      'D6',
+      'GET',
+      healthUrl,
+      'gabi_summaries names no amount of money',
+      !/usd|\$\s*\d/i.test(summaries),
+      summaries.slice(0, 300),
+    );
+    const moneyUrl = `${DISCORD_API_ORIGIN}/admin/gabi/summaries`;
+    for (const [id, label, init] of [
+      ['D7', 'no bearer', {}],
+      ['D8', 'a garbage bearer', { headers: { Authorization: GARBAGE_BEARER } }],
+    ]) {
+      const m = await get(moneyUrl, init);
+      check(
+        AREA,
+        id,
+        'GET',
+        moneyUrl,
+        `${label} → 401, worded, with no figure in it`,
+        m.ok && m.status === 401 && Boolean(m.json?.message) && !/usd/i.test(m.text),
+        m.ok ? `status=${m.status} body=${m.text.slice(0, 200)}` : `request failed: ${m.error}`,
+      );
+    }
   }
 }

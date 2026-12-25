@@ -1131,7 +1131,7 @@ export interface BooksToolContext {
    * be read is `unknown`, never `whole_book`.
    */
   readState?: () => Promise<BooksReadState>;
-  /** ⚠️ Present only when `GABI_SUMMARIES` is on and this turn is a recap. It is
+  /** ⚠️ Present only when `GABI_SUMMARY_TOOL` is on and this turn is a recap. It is
    *  what offers `book_summary`, and it carries where they said they are in the
    *  series (`book-summary.ts`). */
   recap?: RecapContext;

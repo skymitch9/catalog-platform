@@ -8,12 +8,14 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   identifyBook,
   recapContext,
   seriesProgress,
   summaryScope,
+  summaryToolOn,
   SUMMARY_TOOL_MSG,
 } from '../src/book-summary.js';
 import {
@@ -34,6 +36,7 @@ import type { Env } from '../src/env.js';
 import { GABI_BOOKS_TOOL_NAMES, isGroqEligibleToolName } from '../src/gabi-tools.js';
 import { handleMention } from '../src/mention-flow.js';
 import { bookIdFromTitle } from '../src/shelf.js';
+import { summariesPosture } from '../src/summaries.js';
 import { runTool } from '../src/tool-exec.js';
 
 const START = 'I am trying to start Eight: Saint of Water book 5.';
@@ -140,7 +143,10 @@ describe('⚠️ which turns are offered it', () => {
 
 describe('⚠️ how much of each book', () => {
   /** One question against all five books, as `1:whole 2:… `. */
-  const plan = (question: string, opts: { history?: string[]; rated?: number[]; rows?: typeof ROWS } = {}) => {
+  const plan = (
+    question: string,
+    opts: { history?: string[]; rated?: number[]; rows?: typeof ROWS; ids?: string[] } = {},
+  ) => {
     const rows = opts.rows ?? ROWS;
     const recap = recapContext(question, (opts.history ?? []).map((text) => ({ role: 'user', text })));
     const turn = boundFromQuestion(question);
@@ -148,10 +154,10 @@ describe('⚠️ how much of each book', () => {
       ok: true, displayName: 'Diva',
       reviews: (opts.rated ?? []).map((n) => ({ bookId: EIGHT[n - 1]!, displayName: 'diva', rating: '5' })),
     };
-    return EIGHT.map((bookId) => {
+    return (opts.ids ?? EIGHT).map((bookId) => {
       const s = summaryScope({
-        rows, bookId, book: identifyBook(rows, bookId), question,
-        progress: recap?.progress ?? null, turn, ladder: boundForBook(turn, state, bookId),
+        rows, book: identifyBook(rows, bookId), question,
+        progress: recap?.progress ?? null, about: recap?.about ?? [], turn, ladder: boundForBook(turn, state, bookId),
       });
       if (s.serve === 'ask') return 'ask';
       if (s.serve === 'nothing') return s.why;
@@ -191,6 +197,54 @@ describe('⚠️ how much of each book', () => {
 
   it('⚠️ a volume number about ANOTHER series unlocks nothing here', () => {
     assert.equal(plan("I'm about to start the Dresden Files book 5, recap"), 'ask ask ask ask ask');
+  });
+
+  // The Expanse, as it would be catalogued.
+  const WITH_EXPANSE = parseCatalogCsv(
+    [CSV, ...[1, 2, 3, 4, 5].map((n) => `"Expanse Title ${n}","The Expanse",${n},${n},J,N,2011,SF,9:00,,,"b",,,,`)].join('\n'),
+  );
+  const EXPANSE = [1, 2, 3, 4, 5].map((n) => `expanse-title-${n}`);
+  const START5 = "I'm about to start book 5, catch me up";
+  const NONE = 'ask ask ask ask ask';
+  const FOUR = `${W} ${W} ${W} ${W} not_started`;
+
+  it('⚠️ a number with no series named anywhere unlocks no series at all', () => {
+    assert.equal(plan(START5, { rows: WITH_EXPANSE }), NONE);
+    assert.equal(plan(START5, { rows: WITH_EXPANSE, ids: EXPANSE }), NONE);
+    // An earlier turn that is about it without naming it is not a naming.
+    const history = ['who is the captain of the Rocinante?'];
+    assert.equal(plan(START5, { rows: WITH_EXPANSE, ids: EXPANSE, history }), NONE);
+    // A rating is still evidence of its own.
+    assert.equal(plan(START5, { rated: [1] }), `${W} ask ask ask ask`);
+  });
+
+  it('⚠️ the number belongs to the series last named before it, and to no other', () => {
+    const history = ['tell me about The Expanse'];
+    assert.equal(plan(START5, { rows: WITH_EXPANSE, ids: EXPANSE, history }), FOUR);
+    assert.equal(plan(START5, { rows: WITH_EXPANSE, history }), NONE, 'Eight was never mentioned');
+    const moved = ['tell me about The Expanse', 'and now what about Eight, is it good?'];
+    assert.equal(plan(START5, { rows: WITH_EXPANSE, ids: EXPANSE, history: moved }), NONE);
+    assert.equal(plan(START5, { rows: WITH_EXPANSE, history: moved }), FOUR);
+  });
+
+  it('⚠️ a series named AFTER the number does not inherit it', () => {
+    const history = [START5];
+    assert.equal(plan('recap The Expanse for me', { rows: WITH_EXPANSE, ids: EXPANSE, history }), NONE);
+    assert.equal(plan('recap The Expanse for me', { rows: WITH_EXPANSE, ids: EXPANSE, history: [START] }), NONE);
+  });
+
+  it('⚠️ two series in one sentence: it asks, because the number could be either’s', () => {
+    const q = "I finished The Expanse book 2 and I'm about to start Eight book 5, recap";
+    assert.equal(plan(q, { rows: WITH_EXPANSE, ids: EXPANSE }), NONE);
+    assert.equal(plan(q, { rows: WITH_EXPANSE }), NONE);
+  });
+
+  it('⚠️ a series whose name contains another’s does not unlock the other', () => {
+    const rows = parseCatalogCsv(
+      [CSV, '"The Final Empire",Mistborn,1,1,B,N,2006,F,9:00,,,"b",,,,', '"The Alloy of Law","Mistborn: The Wax and Wayne Series",1,1,B,N,2011,F,9:00,,,"b",,,,'].join('\n'),
+    );
+    const q = "I'm about to start Mistborn: The Wax and Wayne Series book 2, recap";
+    assert.equal(plan(q, { rows, ids: ['the-final-empire', 'the-alloy-of-law'] }), `ask ${W}`);
   });
 
   it('⚠️ with no catalogue it can only ask', () => {
@@ -314,7 +368,7 @@ describe('the tool', () => {
 });
 
 describe('⚠️ the whole path: a typed message, a greedy model, and what reaches it', () => {
-  async function mention(question: string, summariesEnabled: boolean, history: { role: 'user' | 'assistant'; text: string }[] = []) {
+  async function mention(question: string, summaryToolEnabled: boolean, history: { role: 'user' | 'assistant'; text: string }[] = []) {
     resetCatalogCache();
     const bodies: string[] = [];
     const reply = (content: unknown[], stop: string) =>
@@ -339,7 +393,7 @@ describe('⚠️ the whole path: a typed message, a greedy model, and what reach
       { kind: 'ask', question, authorId: '1', authorName: 'Diva', guildId: 'g', channelId: 'c', messageId: 'm', surface: 'discord_channel', via: 'mention' } as never,
       {
         indexBaseUrl: 'https://index.test', panelUrl: 'https://p.test/', catalogBaseUrl: 'https://catalog.test',
-        anthropicKey: 'test-key-not-real', booksEnabled: true, summariesEnabled, fetchOverride,
+        anthropicKey: 'test-key-not-real', booksEnabled: true, summaryToolEnabled, fetchOverride,
       } as never,
     );
     return { bodies, offered: bodies.some((b) => b.includes('"name":"book_summary","description"')) };
@@ -364,9 +418,27 @@ describe('⚠️ the whole path: a typed message, a greedy model, and what reach
     assert.ok(answered.includes('PLOT-4') && !answered.includes('PLOT-5'));
   });
 
-  it('⚠️ with GABI_SUMMARIES not on, nothing about her turns changes', async () => {
+  it('⚠️ with GABI_SUMMARY_TOOL not on, nothing about her turns changes', async () => {
     const { bodies, offered } = await mention(START, false);
     assert.equal(offered, false);
     assert.ok(!bodies.some((b) => b.includes('You also have book_summary this turn')));
+  });
+});
+
+describe('⚠️ using summaries and writing them are two switches', () => {
+  it('neither moves the other, in either direction', () => {
+    assert.equal(summaryToolOn({ GABI_SUMMARY_TOOL: 'on', GABI_SUMMARIES: 'off' } as Env), true, 'the job is off');
+    assert.equal(summaryToolOn({ GABI_SUMMARY_TOOL: 'off', GABI_SUMMARIES: 'on' } as Env), false, 'the job is on');
+    assert.equal(summariesPosture({ GABI_SUMMARY_TOOL: 'on' } as Env), 'off', 'the tool cannot start the spending');
+    for (const v of [undefined, '', 'true', '1', 'shadow']) assert.equal(summaryToolOn({ GABI_SUMMARY_TOOL: v }), false);
+  });
+
+  it('both ways into a turn read the tool’s own switch', () => {
+    for (const f of ['gateway.ts', 'conversation-flow.ts']) {
+      const source = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+      assert.match(source, /summaryToolEnabled: summaryToolOn\((?:this\.)?env\)/, f);
+    }
+    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+    assert.match(toml, /^GABI_SUMMARY_TOOL = "off"\r?$/m);
   });
 });

@@ -32,6 +32,12 @@ import { fold, foldNoArticle, seriesNamedIn, type CatalogRow } from './catalog-d
 import { reachedVolume } from './series-brief.js';
 import { bookIdFromTitle } from './shelf.js';
 
+/** ⚠️ Affirmative-only, and its own lever: the job that WRITES summaries spends
+ *  money, reading them does not, so neither switch may move the other. */
+export function summaryToolOn(env: { GABI_SUMMARY_TOOL?: string }): boolean {
+  return (env.GABI_SUMMARY_TOOL ?? '').trim().toLowerCase() === 'on';
+}
+
 /** Books per call. A series arc, and it matches the other multi-book tools. */
 export const BOOK_SUMMARY_MAX = 6;
 
@@ -42,8 +48,6 @@ export const BOOK_SUMMARY_MAX = 6;
 export interface SeriesProgress {
   kind: 'starting' | 'on' | 'finished';
   volume: number;
-  /** The message it came from, so the series it was about can be checked. */
-  said: string;
 }
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
@@ -91,16 +95,16 @@ function volumeIn(text: string, patterns: readonly string[], take: 'first' | 'la
 export function seriesProgress(raw: string): SeriesProgress | null {
   const text = (raw ?? '').replace(/[’‘]/g, "'");
   const starting = volumeIn(text, STARTING, 'first');
-  if (starting) return { kind: 'starting', volume: starting, said: raw };
+  if (starting) return { kind: 'starting', volume: starting };
   // "a synopsis of books 1-4 so I am prepared": prepared for the next one.
   if (/\bso\s+(?:that\s+)?i(?:'m|\s+am|'ll\s+be|\s+will\s+be|\s+can\s+be)\s+(?:prepared|ready|caught\s+up)\b/i.test(text)) {
     const upTo = volumeIn(text, [`\\bof\\b${VOLUMES}`, `^${VOLUMES}`], 'last');
-    if (upTo) return { kind: 'starting', volume: upTo + 1, said: raw };
+    if (upTo) return { kind: 'starting', volume: upTo + 1 };
   }
   const on = volumeIn(text, ON, 'first');
-  if (on) return { kind: 'on', volume: on, said: raw };
+  if (on) return { kind: 'on', volume: on };
   const finished = volumeIn(text, FINISHED, 'last');
-  if (finished) return { kind: 'finished', volume: finished, said: raw };
+  if (finished) return { kind: 'finished', volume: finished };
   return null;
 }
 
@@ -115,6 +119,10 @@ const RECAP =
 export interface RecapContext {
   question: string;
   progress: SeriesProgress | null;
+  /** The message that said it, then their earlier ones, newest first: where to
+   *  look for the series the number is about. ⚠️ Never a LATER message. "I'm
+   *  about to start book 5" and then "recap The Expanse" is two subjects. */
+  about: readonly string[];
 }
 
 /**
@@ -133,14 +141,14 @@ export function recapContext(
   const isRecap = (t: string) => RECAP.test(t.replace(/[’‘]/g, "'")) || seriesProgress(t)?.kind === 'starting';
   // The last two, so "book 4 please" after a recap ask still counts as one.
   if (!isRecap(question) && !earlier.slice(0, 2).some(isRecap)) return undefined;
-  if (now) return { question, progress: now };
+  if (now) return { question, progress: now, about: [question, ...earlier] };
   // This message said how far they are in some other way; do not overrule it.
-  if (boundFromQuestion(question).scope !== 'unknown') return { question, progress: null };
-  for (const t of earlier) {
+  if (boundFromQuestion(question).scope !== 'unknown') return { question, progress: null, about: [] };
+  for (const [i, t] of earlier.entries()) {
     const p = seriesProgress(t);
-    if (p) return { question, progress: p };
+    if (p) return { question, progress: p, about: earlier.slice(i) };
   }
-  return { question, progress: null };
+  return { question, progress: null, about: [] };
 }
 
 // ---------------------------------------------------------------------------
@@ -165,15 +173,25 @@ export function identifyBook(rows: readonly CatalogRow[], bookId: string): Volum
   return { title: null, series: null, volume: tail?.[1] ? Number(tail[1]) : null };
 }
 
-function sameSeries(rows: readonly CatalogRow[], bookId: string, book: VolumeIdentity, said: string): boolean {
-  const named = seriesNamedIn(rows, said);
-  if (book.series) {
-    // Checked directly first: a longer series name in the same sentence would
-    // otherwise win the lookup.
-    if (named === null || named === book.series) return true;
-    return ` ${fold(said)} `.includes(` ${foldNoArticle(book.series)} `);
+/**
+ * ⚠️ **Is the number they gave about THIS book's series?** Only when they named
+ * it: in the message with the number, or failing that in the nearest one before
+ * it. A number with no series near it says nothing about any book, and neither
+ * does a book the catalogue cannot place. Both fall through to asking, and so
+ * does a message naming two series, where the number could belong to either.
+ */
+function sameSeries(rows: readonly CatalogRow[], book: VolumeIdentity, about: readonly string[]): boolean {
+  if (!book.series) return false;
+  for (const said of about) {
+    const named = seriesNamedIn(rows, said);
+    if (named === null) continue;
+    const same = (series: string) => foldNoArticle(series) === foldNoArticle(named);
+    if (!same(book.series)) return false;
+    const other = seriesNamedIn(rows.filter((r) => !same(r.series)), said);
+    // "Mistborn" inside "Mistborn: The Wax and Wayne Series" is not a second one.
+    return other === null || fold(named).includes(fold(other));
   }
-  return named !== null && `-${bookId}-`.includes(`-${bookIdFromTitle(named)}-`);
+  return false;
 }
 
 export type SummaryScope =
@@ -183,18 +201,18 @@ export type SummaryScope =
 
 export function summaryScope(input: {
   rows: readonly CatalogRow[];
-  bookId: string;
   book: VolumeIdentity;
   question: string;
   progress: SeriesProgress | null;
+  about: readonly string[];
   /** The turn's own bound: a chapter, an endpoint, or nothing said. */
   turn: QuestionBound;
   /** The turn's bound with this book's rating consulted. */
   ladder: QuestionBound;
 }): SummaryScope {
-  const { rows, bookId, book, progress, turn, ladder } = input;
+  const { rows, book, progress, turn, ladder } = input;
   const vol = book.volume;
-  if (progress && vol !== null && sameSeries(rows, bookId, book, progress.said)) {
+  if (progress && vol !== null && sameSeries(rows, book, input.about)) {
     if (vol < progress.volume) return { serve: 'bound', bound: { scope: 'whole_book' } };
     if (vol > progress.volume) return { serve: 'nothing', why: 'ahead' };
     if (progress.kind === 'starting') return { serve: 'nothing', why: 'not_started' };
@@ -248,10 +266,10 @@ export async function bookSummaries(
       const head = { book_id: bookId, ...(book.title ? { title: book.title } : {}), ...(book.volume !== null ? { volume: book.volume } : {}) };
       const scope = summaryScope({
         rows,
-        bookId,
         book,
         question: recap.question,
         progress: recap.progress,
+        about: recap.about,
         turn: books.bound,
         ladder: await deps.ladder(bookId),
       });

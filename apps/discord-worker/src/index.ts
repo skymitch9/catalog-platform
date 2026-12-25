@@ -486,8 +486,8 @@ app.get('/api/health', async (c) => {
     // of a permission question, and these are what stops that being unlimited.
     gabi_books_max_reply_parts: BOOKS_MAX_REPLY_PARTS,
     gabi_books_passage_run_max: BOOKS_PASSAGE_RUN_MAX,
-    // The book-summary job: posture, books done / in flight / pending, dollars
-    // spent and projected, last error. Counts and our own sentences only.
+    // The book-summary job: posture, books done / in flight / pending, last error.
+    // ⚠️ No amounts: this page is public. They are on /admin/gabi/summaries.
     gabi_summaries: summaries,
     // ⚠️ TIER 2 — the durable per-person profile. `ready` is the AND a reader
     // would otherwise compute: the posture is on AND the service account that
@@ -707,11 +707,15 @@ app.use(
  * happened, what it needs and how to get it, and an OUTAGE is never dressed up
  * as a permissions problem (the estate's no-bare-status rule).
  */
-async function adminGate(c: {
-  req: { raw: Request };
-  env: Env;
-  json: (body: unknown, status?: number) => Response;
-}): Promise<Response | null> {
+async function adminGate(
+  c: {
+    req: { raw: Request };
+    env: Env;
+    json: (body: unknown, status?: number) => Response;
+  },
+  /** Stop at `OWNER_EMAILS`: an estate admin is refused as well. */
+  opts: { ownerOnly?: boolean } = {},
+): Promise<Response | null> {
   let identity;
   try {
     identity = await resolveIdentity(c.req.raw, c.env);
@@ -728,6 +732,18 @@ async function adminGate(c: {
           'token as `Authorization: Bearer <token>` from an estate admin account.',
       },
       401,
+    );
+  }
+
+  if (opts.ownerOnly && !isOwnerEmail(c.env, identity.email)) {
+    return c.json(
+      {
+        ok: false,
+        message:
+          'These figures are for the estate owner only, and this account is not the owner’s. ' +
+          'An admin role does not open them; the owner can read them out to you.',
+      },
+      403,
     );
   }
 
@@ -1004,6 +1020,38 @@ app.get('/admin/gabi/turnlog', async (c) => {
   }
   const res = await stub.fetch('https://gateway.internal/turnlog');
   return c.json((await res.json()) as Record<string, unknown>);
+});
+
+// GET /admin/gabi/summaries — what the book-summary job has spent, holds in
+// reserve and is projected to cost. ⚠️ OWNER ONLY, by the admin gate's own
+// verifier stopped at OWNER_EMAILS. `/api/health` shows the same job with no
+// amounts, because that page is public.
+app.use(
+  '/admin/gabi/summaries',
+  cors({
+    origin: 'https://heygabi.ai',
+    allowMethods: ['GET', 'OPTIONS'],
+    allowHeaders: ['Authorization', 'Content-Type'],
+    maxAge: 600,
+  }),
+);
+app.get('/admin/gabi/summaries', async (c) => {
+  const refusal = await adminGate(c, { ownerOnly: true });
+  if (refusal) return refusal;
+  const stub = gatewayStub(c.env);
+  if (!stub) {
+    return c.json(
+      {
+        ok: false,
+        message:
+          'The gateway Durable Object is not bound on this Worker, so there are no records to read ' +
+          '(a configuration gap, NOT a permissions problem). Check GABI_GATEWAY in wrangler.toml.',
+      },
+      503,
+    );
+  }
+  const res = await stub.fetch('https://gateway.internal/summaries/status');
+  return c.json({ ok: true, ...((await res.json()) as Record<string, unknown>) });
 });
 
 // Which Discord servers is the bot actually in, + a member count per server —

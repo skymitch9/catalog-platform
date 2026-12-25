@@ -1,12 +1,14 @@
 /**
- * The summary job's row on `/api/health`. ⚠️ Public, so it carries counts,
- * dollars and our own sentences: no book, no prompt, no text, no secret.
+ * The summary job's row on `/api/health`. ⚠️ Public, so it carries counts and our
+ * own sentences, picked from `PUBLIC_STATUS_FIELDS`: no money, no book, no
+ * prompt, no text, no secret. The dollars are on `GET /admin/gabi/summaries`.
  */
 
 import type { Env } from './env.js';
 import { gatewayStub } from './gateway.js';
 import { mentionsOn } from './mentions.js';
-import { summariesPosture, type SummaryStatus } from './summaries.js';
+import { summaryToolOn } from './book-summary.js';
+import { PUBLIC_STATUS_FIELDS, summariesPosture, type SummaryStatus } from './summaries.js';
 
 /** Health must answer even when the object is slow or gone. */
 const STATUS_TIMEOUT_MS = 2_000;
@@ -16,6 +18,8 @@ export async function summariesHealth(env: Env): Promise<Record<string, unknown>
   const head = {
     posture,
     ready: Boolean(env.ESTATE_APP_TOKEN_SUMMARIES) && Boolean(env.ANTHROPIC_API_KEY_GABI),
+    /** `GABI_SUMMARY_TOOL`: whether recaps may use what is stored. */
+    tool_offered: summaryToolOn(env),
   };
   // With everything dark there is no object yet, and looking would create one.
   const stub = posture !== 'off' || mentionsOn(env) ? gatewayStub(env) : null;
@@ -28,7 +32,7 @@ export async function summariesHealth(env: Env): Promise<Record<string, unknown>
         timer = setTimeout(() => done(null), STATUS_TIMEOUT_MS);
       }),
     ]);
-    if (status) return { ...status, ...head };
+    if (status) return { ...Object.fromEntries(PUBLIC_STATUS_FIELDS.map((k) => [k, status[k]])), ...head };
   } catch {
     // Said below.
   } finally {
