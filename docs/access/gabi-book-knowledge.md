@@ -350,9 +350,14 @@ refused, never served.
 
 | Var | Values | Ships as |
 |---|---|---|
-| `GABI_SUMMARIES` | `off`; `shadow` (logs what it would send, spends nothing); `on` (runs, and offers the tool on recap turns) | `off` |
-| `GABI_SUMMARIES_MAX_USD` | lifetime ceiling in dollars. Unreadable means 0 | `18` |
-| `GABI_SUMMARIES_SAMPLE` | how many books may ever be started, or `all` | `5` |
+| `GABI_SUMMARIES` | `off`; `shadow` (logs what it would send, spends nothing); `on` (runs). Says nothing about whether stored summaries are USED | `off` |
+| `GABI_SUMMARIES_MAX_USD` | ceiling in dollars **per UTC calendar month**: what was charged this month, plus the worst case of everything still out, whenever it was sent. Unreadable means 0 | `18` |
+| `GABI_SUMMARIES_SAMPLE` | how many books may ever be started, or `all`. A new month does not lift it | `5` |
+| `GABI_SUMMARY_TOOL` | `on` offers GABI `book_summary` on recap turns; anything else does not. Independent of `GABI_SUMMARIES` both ways | `off` |
+
+⚠️ **A run that reaches the ceiling carries on by itself on the 1st, with a fresh month's money.** That is what keeps new books
+being summarised. It also means a full run bigger than one month's ceiling finishes the next month without asking. If the
+projection is over the ceiling, settle that with the owner before setting `all`.
 
 ### The secret
 
@@ -365,35 +370,70 @@ file redirect in [`discord-bot.md`](discord-bot.md) §7, never a PowerShell pipe
 
 1. Mint the token; put it on `audiobook-worker`, then on `estate-discord`.
 2. Deploy `audiobook-worker`, then `estate-discord`, with the posture still `off`.
-3. `shadow`, deploy, and read two `gabi_summaries_shadow` log lines and the worst-case total on health.
-4. `on` with the sample at `5`. It stops by itself; read `projected_usd_all_books`, and read a few of the summaries.
-5. The owner decides on the full run. Only then `GABI_SUMMARIES_SAMPLE = "all"`. Leaving it there is what summarises newly
-   packed books, and they count against the same ceiling.
+3. `GABI_SUMMARIES = "shadow"`, deploy, and read two `gabi_summaries_shadow` log lines. The worst-case total is on the
+   owner's route below.
+4. `GABI_SUMMARIES = "on"` with the sample at `5`. It stops by itself. Read the projection on the owner's route.
+5. Read a few of the sample's summaries (below).
+6. `GABI_SUMMARY_TOOL = "on"`, once they read well. Recaps then use whatever is stored; for a book with no summary yet she
+   goes on using text search.
+7. The owner decides on the full run. Only then `GABI_SUMMARIES_SAMPLE = "all"`. Leaving it there is what summarises newly
+   packed books, inside each month's ceiling. Steps 6 and 7 do not depend on each other.
+
+**Reading a summary yourself.** The Worker log has one `gabi_summary_stored` line per finished book, with its `book_id`.
+Signed in on `heygabi.ai/status` (an account with `vis_ebooks`), in the console:
+
+```js
+const t = await (await import('/assets/estate-auth.js')).idToken();
+await (await fetch('https://audiobook-api.heygabi.ai/api/book/<book_id>/summary?scope=whole_book',
+  { headers: { authorization: `Bearer ${t}` } })).json();
+```
 
 At two books a tick, about 1,450 books take about a day to send, or longer if batches are slow (30 at a time).
 
 ### Reading `/api/health` → `gabi_summaries`
 
-`says` is the state in one sentence. `spent_usd` is what the API's returned `usage` adds up to at batch prices;
-`reserved_usd` is the worst case of what is still out. The Console is the authority on what was billed.
+Public, so it carries counts, times and `says` (the state in one sentence), and **no amount of money**. `tool_offered` is
+`GABI_SUMMARY_TOOL`.
 
 | It says | Do |
 |---|---|
 | `ready: false` | one of the two secrets is missing. With the posture on, the job does nothing |
 | "The sample is finished…" | the owner's decision, above |
-| "Stopped at the spending ceiling" | raise `GABI_SUMMARIES_MAX_USD`, or leave it |
+| "Stopped at this month's spending ceiling" | leave it until the 1st, or raise `GABI_SUMMARIES_MAX_USD` |
 | `last_error` with HTTP 400, 401 or 429 | the account: credit, spend limit, key or rate. Nothing is held against the books; it tries again each tick |
 | `books_set_aside` | books with no usable summary after 3 tries (tried again after 7 days), or that the model declined. The log line names them; health does not, because it is public |
+
+### The money: `GET https://discord.heygabi.ai/admin/gabi/summaries`
+
+**Owner only.** The Worker's existing admin gate (a verified Firebase ID token), stopped at `OWNER_EMAILS`: an estate admin or
+a devops account is refused, in words. Signed in on `heygabi.ai/admin`, in the console:
+
+```js
+const t = await (await import('/assets/estate-auth.js')).idToken();
+await (await fetch('https://discord.heygabi.ai/admin/gabi/summaries',
+  { headers: { authorization: `Bearer ${t}` } })).json();
+```
+
+| Field | Is |
+|---|---|
+| `spent_usd_this_month`, `spent_usd_total` | what the returned `usage` adds up to at batch prices, charged to the month a batch comes back in. The Console is the authority on what was billed |
+| `reserved_usd` | the worst case of what is still out |
+| `max_usd_per_month` | the ceiling as the job reads it. 0 when the var is unreadable |
+| `projected_usd_all_books` | the finished books' cost per byte of text, times all the text |
+| `shadow_worst_case_usd_all_books` | the same from a shadow run, priced at the worst case, so expect it to be high |
+| `largest_prompt_tokens` | must stay under 100,000, where the price goes up five times |
 
 ### Turning it off, and rolling back
 
 | Want | Do |
 |---|---|
-| Stop spending | `GABI_SUMMARIES = "off"` + deploy. ⚠️ This also withdraws `book_summary`; recaps go back to text search. Batches already sent are still billed, and are collected if it is turned on again within 29 days |
+| Stop using the summaries | `GABI_SUMMARY_TOOL = "off"` + deploy. Recaps go back to text search. The job is not affected |
+| Stop spending | `GABI_SUMMARIES = "off"` + deploy. Finished summaries stay in use. Batches already sent are still billed, and are collected if it is turned on again within 29 days |
 | Stop it with no deploy | `npx wrangler secret delete ESTATE_APP_TOKEN_SUMMARIES` in `apps/discord-worker`. The job stops on its next tick; stored summaries go on being served |
 | Remove the summaries | delete the `summaries/` prefix. ⚠️ The job then sees those books as undone, and only the `gsum:skip:` records stop it paying again |
 | Undo the code | roll both Workers back to the previous version. Nothing else reads the prefix or the routes |
 
-**Probes:** `AB28`–`AB32` (the four routes refuse in words with no token; a 503 means the secret is not set yet), and `D5` now
-expects six tool names. ⚠️ `D5` fails from the merge until `estate-discord` is deployed, and `AB28`–`AB32` until
+**Probes:** `AB28`–`AB32` (the four routes refuse in words with no token; a 503 means the secret is not set yet). `D5` now
+expects six tool names, `D6` that the health row names no money, `D7`–`D8` that the owner's route refuses strangers.
+⚠️ `D5`, `D7` and `D8` fail from the merge until `estate-discord` is deployed, and `AB28`–`AB32` until
 `audiobook-worker` is.

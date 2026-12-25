@@ -94,10 +94,15 @@ reading.
 | stop on the running total from `usage` (§5) | checked before each submit: spent + the worst case of everything still out + this one | `usage` arrives when a batch ends, so a stop that waits for it stops late. It can stop a little under the ceiling |
 | if the projection is over $18, stop and ask (§5) | it ALWAYS stops after the sample, whatever the projection | the full run is its own yes. `GABI_SUMMARIES_SAMPLE = "all"` is the only thing that starts it |
 | batch ids stored before polling (§5) | also an intent stored before the POST | a deploy can evict the object between the two. A lost answer is settled from the API's own batch list, and until then the book is not sent again |
-| the tool is on the books allowlist, not on Groq (§4) | also **offered only on recap turns, and only while `GABI_SUMMARIES` is `on`** | one tool off the Groq list takes the whole turn off Groq. Offered on every books turn it would repeat the `count_phrase` incident of 2026-09-03 |
+| the tool is on the books allowlist, not on Groq (§4) | also **offered only on recap turns, and only while its own lever `GABI_SUMMARY_TOOL` is `on`** | one tool off the Groq list takes the whole turn off Groq. Offered on every books turn it would repeat the `count_phrase` incident of 2026-09-03 |
+| one posture var for all of it (§2) | two: `GABI_SUMMARIES` writes summaries and spends, `GABI_SUMMARY_TOOL` uses them and does not | review, 2026-12-25: stopping the spending must not take away what was already paid for |
+| the ceiling is a running total (§5) | per UTC calendar month; reserves for work still out count in whichever month it is | review, same day: a lifetime total would be used up by the first full run and end the nightly top-up |
+| a worded health row reports the dollars (§5) | the public row has counts only; the dollars are on `GET /admin/gabi/summaries`, owner only | review, same day: `/api/health` is public |
 | three routes (§3) | four: `GET /api/books/summary-pending` lists what lacks a summary | the job needs it, and `available` has a 60-second lease, during which a finished book would still look unpaid-for |
 
 **What "earlier volume" rests on.** The volume comes from the reader's own words ("about to start book 5", "I'm on book
-3", "I've read books 1-4"), from this message or a recent one in the same conversation. The book's number and series come
-from the catalogue row whose title makes that `bookId`. If any of that does not line up she asks. A volume that is only
+3", "I've read books 1-4"), from this message or a recent one in the same conversation. The number counts for ONE
+series: the one named in that message, or failing that in the nearest of their messages before it. If none is named, or that
+message names two, the number unlocks nothing. The book's own number and series come from the catalogue row whose title
+makes that `bookId`. If any of that does not line up she asks (or goes by their rating, as for every book tool). A volume that is only
 mentioned ("recap book 4") says nothing about what they have read, so she asks then too.
