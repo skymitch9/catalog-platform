@@ -30,6 +30,34 @@
 - ☐ Whole-series recaps likely need per-book summaries made in advance (option (b) below). That needs one owner question with measured numbers: book count, model, one-time cost, cost per new book, and whether a free route (the Groq lane, the docker1 GPU) would do. "No subscription upgrades" stands. No bulk summary run before he answers.
 - ☐ Decide and record how recaps avoid spoiling books the asker hasn't reached.
 - Order: after the "haven't read" fix (a) and the library_catalog Tests fix.
+- **MEASURED 2026-12-24 (offline, no model calls):**
+  - Coverage, joining the public `catalog.csv` to docker1 `ingest_state.json` titles (a PROXY for the per-person `list_book_knowledge`):
+    406 catalogued series; 379 fully read, 15 partly read (Eight 4/5, Stormlight 6/7, Space Knight 5/11, ACOTAR 10/11…), 12 not
+    read (e.g. The Graveyard Trees 0/2). 1,197 of 1,258 rows carry a publisher blurb (`desc`), which the Worker was throwing away.
+  - Routing (`handleMention`, fake model): "tell me about the Dresden Files", "which Eight books have you read?", "give me a recap of
+    The Graveyard Trees", "help me with the Space Knight series", "what is The Expanse series about" all went to `chat_grounded` or
+    `chat_unknown`, with a shelf-search grounding and the facts left to the model's 3 tool rounds. Recap or "what happens" asks with
+    an anchor went to `books`. ⚠️ Answer QUALITY is NOT measured: that needs real model turns.
+- **BUILT on branch `gabi-series-help` (`b972670`), NOT merged, NOT deployed:** a question naming a catalogued series gets a SERIES
+  BRIEF as grounding (lane `chat_series`): volumes in order, gap note, blurbs inside the spoiler bound, and read status from the
+  ASKER's list this turn (read / NOT read yet / not checked). The series is recognised from the catalogue's own names, not a word
+  list. Per-person checks unchanged. Tests 1382/1382 in the worktree.
+  - **Spoiler decision:** blurbs only up to the book the asker names ("about to start book 5" → 1-5). If they name none, only book
+    1's blurb, and she asks where they are. Titles, order, ownership and read status are always shown. Events still come only from
+    the book tools inside their existing bound.
+  - Real-data checks: 18 everyday messages gave no false series match. Title matching against the knowledge base gave 987 read, 25 not
+    read, 3 not checked. 40 series have one-word names ("You", "Tower", "Bride"), so a one-word name counts only when capitalised
+    mid-sentence or when "series" is said.
+- **Option (b) summaries, numbers for the owner question (NOT asked yet; the (a) deploy question comes first):**
+  - 1,453 readable books, 962 MB of text. ≈240M tokens at bytes/4; the pricing page says Claude 4.7+ tokenizers produce ~30% more, so
+    up to ≈310M. ⚠️ Estimate: token counting needs an API key this session does not hold.
+  - Haiku 5.5 (docs, 2026-12-24): $0.10/M input for prompts up to 100k tokens, $0.50/M above; Batch API $0.05 / $0.25 per M. Chunked
+    to under 100k tokens, batch: about $14-18 one-time (input $12-16, output ≈$2); about $28-36 without batch. Per new book ≈$0.01-0.03.
+  - Free routes: Groq's tier ceiling is 8,000 tokens a request (`gabi-chat.ts` comment), so a 100k chunk is impossible and 8k chunks
+    mean ~40k requests (daily limit not measured). docker1 has no GPU (4 cores, 7 GB). This PC has an RTX 4080 SUPER 16 GB but no
+    local model runtime, and the GPU is shared with transcription; speed and quality unmeasured.
+  - The Ultra plan includes $200/month of API credits (docs). Whether they are claimed for the org that holds GABI's key is the owner's
+    fact.
 
 ## ☐ 🧑 OWNER — GABI told Diva she "hasn't read" Eight 1-4 when she has (owner ask 2026-12-17: "Why is Gabi saying in discord she hasn't read the transcription for eight")
 
