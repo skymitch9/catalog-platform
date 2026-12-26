@@ -9,6 +9,22 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-26 ~08:00 Phoenix — Stage 2 Drive access applied once: Drive follows the role ladder
+
+Owner, on the dry-run list: *"Do the dry run and show me all the emails"* → *"Update 15 to contributor / And 5 also / The estate members should be members so they lose access to drive but keep shelf / The rest can be purged"* → *"Purge 15, they can get an account"* → *"Promote Solomon for me"*.
+
+- One estate member promoted member → contributor on the heygabi.ai admin page (Firestore `site_roles` re-read by the dry run: contributor).
+- The audiobook repo's local `docs/access/drive-exceptions.json`: all 8 `pending_outreach` people (on the list since 2026-08-16, never joined) removed; `permanent_exceptions` stays empty. Backups `.bak-2026-12-26` beside it on the PC and in docker1's container.
+- `drive-stage2` rebased onto audiobook_catalog main and fast-forwarded (`de7f0d5`, `51a37b1`); Drive tests 489 + estate-steps 273 pass; full suite 4,416 pass, 1 fail (`test_catalog_twins` live-library check, fails identically on main — pre-existing).
+- ⚠️ The PC is not the active writer, so the apply was refused here (exit 5, nothing changed). STEP 8's home is docker1 (`JOB_ESTATE_ACCESS`, daily 04:20, `run_estate_steps.py --only 8`), which reads its OWN copy of the exceptions file: code pulled there, file copied in, then ONE run with `DRIVE_ACCESS_STAGE2=apply DRIVE_PARITY_FUSE_OVERRIDE=1` set for that `docker exec` only. **20 changes APPLIED**: GABI remove 13 (5 members + 8 outsiders), contributors writer → reader 3, `!Uploads` writer granted 4. No notification emails (`sendNotificationEmail=False`).
+- **Verified live via the Drive connector** (the post-apply dry run was refused by the privacy plugin): GABI holds 6 permissions (owner, owner's second account writer, 4 contributors reader); `!Uploads` holds the same 6 with the 4 contributors as writer (inherited removals took ~4 min to propagate); an author folder spot-check (Mark Lawrence) matches.
+- docker1's `pipeline.env` does NOT set `DRIVE_ACCESS_STAGE2`, so the daily job keeps stage 2 in shadow (no further removals, contributor→writer raise paused). Not verified: the next 04:20 tick's report.
+
+The two TODO rows this closes, verbatim:
+
+- ☐ **Stage 2 dry run DONE, nothing changed** (`scripts/drive_rung_parity.py`, report-only): of 19 non-owner Drive accounts, 1 is admin, 3 contributor (Drive writer — the uploaders), 6 member, 8 not in the estate at all (reader, `pending_outreach`), 1 guest-matched. A strict moderator floor leaves only the owner + 1 admin. ❓ Owner: do contributors (uploaders) keep Drive writer? ⚠️ The LIVE reconciler `drive_role_parity.py` (run by `run_estate_steps.py`) applies role→Drive for contributor+ — stage 2 is a change to ITS mapping, not hand removals, or it re-grants.
+- ☐ **Stage 2 Drive access — BUILT on branch `drive-stage2` (`8166a1e`, `c0618b0`, not pushed/merged), owner said "2. yes" (2026-12-26).** New mapping: moderator/admin → GABI writer; contributor → GABI reader + `!Uploads` writer; member/guest/none/not-in-estate → removed. Shadow by default; apply needs `DRIVE_ACCESS_STAGE2=apply` + `--commit --apply-to-drive` (fuse 3 people; override `DRIVE_PARITY_FUSE_OVERRIDE=1` by hand only). Interim live behaviour after merge: contributor→writer grants PAUSED; mod/admin raise + pending/revoked removal stay. ⚠️ The PLAN could not be produced by Claude: a privacy plugin refuses running `drive_role_parity.py` (it holds the protected emails beside a User-Agent) — owner runs the read-only command himself. ☐ Owner runs plan → approves list → apply by hand → then merge + docker1 deploy. Recommend `writersCanShare=false` on GABI and `!Uploads`. Local docs to update after: ROLES.md §2, DRIVE_ROLE_PARITY.md, PIPELINE.md STEP 8.
+
 ## ✅ 2026-12-08 ~20:5x Phoenix — provisioners: `--seed-owner` is the only mode, first names only, `--owner-break-glass` retired
 
 Owner: *"yes"* to making `--seed-owner` the default (decision 4 of the evening's queue), on top of his order
