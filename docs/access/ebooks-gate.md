@@ -67,7 +67,7 @@ Visibility is checked first, on every request:
 
 | They have | They can |
 |---|---|
-| `visible` only | browse the shelf, read in the browser viewer — **no file** |
+| `visible` only | browse the shelf and read — **no file**. ⚠️ Since 2026-12-08 the built-in browser reader is OFF (`site/reader-config.js`), so "Read" opens the book on Shelf, which needs the Shelf login (approved + `vis_audiobook` + rung ≥ member since 2026-12-25) |
 | audiobook `admin` only | nothing — they never reach a shelf to download from |
 | both | read **and** download |
 

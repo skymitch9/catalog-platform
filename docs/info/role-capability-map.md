@@ -9,6 +9,11 @@
 > ⚠️ The download-floor gap this header used to flag is **CLOSED**: the code
 > now floors `download` at `admin` and `capabilities.test.ts` pins it. No row
 > below is known to disagree with source as of this date.
+> **Re-verified 2026-12-26 for the audiobook grid only** (after the owner's
+> role audit, [`audiobook-site-role-audit-2026-12-25.md`](audiobook-site-role-audit-2026-12-25.md)):
+> added the Drive-links and Shelf rows and the club Archive change, and
+> corrected the enforce posture (live `/api/health` says `enforce`).
+> ⚠️ NOT re-checked: the library and games grids.
 
 ## The two axes — never confuse them
 
@@ -70,9 +75,20 @@ recovery identity (`OWNER_EMAILS` forces it at sign-in — the break-glass).
 | Remove others' content notes ³ | | | | ✅ | ✅ | ✅ |
 | Approve users / roles UI ⁵ | | | | ✅ | ✅ | ✅ |
 | **Download an ebook file** ⁶ | | | | | ✅ | ✅ |
+| Drive links on book pages (audiobook + library) ⁸ | | | | ✅ | ✅ | ✅ |
+| "View on Shelf" button + Shelf login ⁹ | | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Remove anyone's review | | | | | ✅ | ✅ |
-| **Delete a club / structural edits** ⁷ | | | | | ✅ | ✅ |
+| **Archive a club / structural edits** ⁷ | | | | | ✅ | ✅ |
 
+⁸ `openDrive` (floor moderator; audiobook-worker `capabilities.ts` + library
+`@lc/core`), owner 2026-12-25: readers get the shelf, not Drive. A curtain, not
+a lock — who can open Drive is the share list.
+⁹ Shelf's Cloudflare Access login (auth-worker `decideShelf` +
+`SHELF_ROLE_FLOOR`) = estate-approved + `vis_audiobook` + rung ≥ member (owner
+2026-12-25 "Keep guests off"); the button mirrors it (`shelfDoorAllows`).
+Since 2026-12-26 there is no hard club delete in the site: Delete became
+**Archive** (hidden, nothing deleted); the database rules and the worker's
+`DELETE /api/clubs/:id` still could, with no site caller.
 ¹ Public — the estate's open slice, no sign-in needed at all.
 ² Gated by the **`vis_ebooks` estate grant**, not by rung — one grant covers
 viewing and reading; no public scraping (owner, 2026-08-17).
@@ -109,6 +125,8 @@ Full identity-bearing snapshot: `audiobook_catalog/docs/access/permission-snapsh
 - **One matrix per site, capabilities not roles on routes** — adding a rung
   never means auditing routes.
 - **Enforce posture**: library + padhard ENFORCE (since 08-13/08-16);
-  audiobook surface SHADOW, flip armed behind the GitHub-outage queue
+  audiobook worker `ESTATE_CHECK` = **enforce** (measured live 2026-12-26 via
+  `/api/health`; the wave-A write routes still sit behind the site's
+  `AUTH_ROUTES_*` flags, all false). History: was SHADOW, flip armed behind the GitHub-outage queue
   (force-then-fix, owner 2026-08-17, acceptance = owners/mods/club-managers
   keep standing).
