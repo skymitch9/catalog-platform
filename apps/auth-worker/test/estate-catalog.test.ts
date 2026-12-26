@@ -199,13 +199,22 @@ const MIGRATION_0023 = readFileSync(
   'utf8',
 );
 
-/** The labels 0023 renames, read out of its UPDATE lines: id → label. */
+/** 0025 (2026-12-26): library2 → "Diva" (owner: "change Samantha to Diva"). */
+const MIGRATION_0025 = readFileSync(
+  fileURLToPath(new URL('../migrations/0025_library2_label_diva.sql', import.meta.url)),
+  'utf8',
+);
+
+/** The labels the rename migrations set, read out of their UPDATE lines in
+ *  order (0023, then 0025 — a later file wins): id → label. */
 function labelsRenamedBy0023(): Map<string, string> {
-  const at = MIGRATION_0023.indexOf('UPDATE estate_catalog');
-  assert.ok(at > 0, '0023 must carry the label UPDATEs');
   const out = new Map<string, string>();
-  for (const m of MIGRATION_0023.slice(at).matchAll(/SET label = '((?:[^']|'')*)'\s+WHERE id = '([^']+)'/g)) {
-    out.set(m[2]!, m[1]!.replace(/''/g, "'"));
+  for (const [name, sql] of [['0023', MIGRATION_0023], ['0025', MIGRATION_0025]] as const) {
+    const at = sql.indexOf('UPDATE estate_catalog');
+    assert.ok(at > 0, `${name} must carry the label UPDATEs`);
+    for (const m of sql.slice(at).matchAll(/SET label = '((?:[^']|'')*)'\s+WHERE id = '([^']+)'/g)) {
+      out.set(m[2]!, m[1]!.replace(/''/g, "'"));
+    }
   }
   return out;
 }
@@ -250,7 +259,7 @@ test('🔴 every label 0023 renames is what SEED_CATALOGS says, and 0023 renames
   }
   // The two decisions, by name, so a third rename is a deliberate edit here too.
   assert.equal(renamed.get('library'), '!Sky', 'owner order 2026-09-18');
-  assert.equal(renamed.get('library2'), 'Samantha', 'owner order 2026-09-27');
+  assert.equal(renamed.get('library2'), 'Diva', 'owner order 2026-12-26 (was Samantha, 2026-09-27)');
   // ⚠️ owner_name is a different fact from label and 0023 must not touch it.
   assert.ok(!/owner_name/.test(MIGRATION_0023.slice(MIGRATION_0023.indexOf('UPDATE estate_catalog'))));
 });

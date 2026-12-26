@@ -187,7 +187,7 @@ export const SEED_CATALOGS: readonly Omit<EstateCatalogRow, 'created_at' | 'requ
   { id: 'library', push_source: 'library', kind: 'books', label: '!Sky', owner_name: 'Skylar', holding: 'physical', shared: 0, host: 'library.heygabi.ai', api_host: 'library.heygabi.ai', service: 'library-catalog', sort_order: 20 },
   { id: 'games', push_source: 'game', kind: 'games', label: "Skylar's board games", owner_name: 'Skylar', holding: 'physical', shared: 0, host: 'boardgames.heygabi.ai', api_host: 'boardgames.heygabi.ai', service: 'board-game-catalog', sort_order: 30 },
   // Owner order 2026-09-27: "update Samantha's Library to just Samantha."
-  { id: 'library2', push_source: 'library2', kind: 'books', label: 'Samantha', owner_name: 'Samantha', holding: 'physical', shared: 0, host: 'padhard.heygabi.ai', api_host: 'padhard.heygabi.ai', service: 'library-catalog-friend', sort_order: 40 },
+  { id: 'library2', push_source: 'library2', kind: 'books', label: 'Diva', owner_name: 'Samantha', holding: 'physical', shared: 0, host: 'padhard.heygabi.ai', api_host: 'padhard.heygabi.ai', service: 'library-catalog-friend', sort_order: 40 },
   // ⚠️ NULL/NULL, and it is the answer rather than a gap. `ebooks.heygabi.ai`
   // IS fronted by a Worker (`apps/ebooks-door`) but that Worker publishes no
   // /api/health and no version; its shelf is served by the audiobook Worker
