@@ -34,8 +34,9 @@ test('the §6 matrix, whole rows: what each rung holds', () => {
   // 'member' → 'admin', replacing the per-person `dl_ebooks` grant entirely —
   // a download is now a promotion. Restoring 'download' to these two rows
   // silently re-widens the shelf's most copyable asset.
-  assert.deepEqual(capabilitiesFor('member'), ['read', 'rate']);
-  assert.deepEqual(capabilitiesFor('contributor'), ['read', 'rate', 'upload']);
+  // openShelf (member floor) 2026-12-25: owner "guest shouldnt be able to see view on shelf".
+  assert.deepEqual(capabilitiesFor('member'), ['read', 'rate', 'openShelf']);
+  assert.deepEqual(capabilitiesFor('contributor'), ['read', 'rate', 'upload', 'openShelf']);
   assert.deepEqual(capabilitiesFor('moderator'), [
     'read',
     'rate',
@@ -49,6 +50,7 @@ test('the §6 matrix, whole rows: what each rung holds', () => {
     'manageUsers',
     // Owner 2026-12-25: Drive links are moderator+ only; readers get the shelf.
     'openDrive',
+    'openShelf',
   ]);
   // admin and owner hold everything — including the §6 row that admin does
   // NOT get anything beyond owner's set except grant-admin, which is not a
@@ -91,6 +93,13 @@ test('openDrive floors at moderator — readers below it get the shelf, not Driv
   }
   assert.equal(can('moderator', 'openDrive'), true);
   assert.ok(!CLUB_MANAGER_CAPABILITIES.includes('openDrive'));
+});
+
+test('openShelf floors at member — a guest is never shown the Shelf button', () => {
+  // Owner 2026-12-25: "guest shouldnt be able to see view on shelf".
+  assert.equal(CAPABILITY_FLOORS.openShelf, 'member');
+  assert.equal(can('guest', 'openShelf'), false);
+  assert.equal(can('member', 'openShelf'), true);
 });
 
 test('the DOWNLOAD floor is admin — the ebook grant is a promotion, not a checkbox', () => {
