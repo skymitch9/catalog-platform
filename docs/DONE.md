@@ -9,6 +9,13 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-26 ~11:30 Phoenix — two Drive-divestment rows closed by today's work
+
+The dev-review deploy happened and went live (owner *"Yes, go live"*, 04:48Z); contributors can no longer change sharing: stage 2 made them GABI readers and `!Uploads` has `writersCanShare=false` (entries below). The rows, verbatim:
+
+- ☐ Deploy: audiobook site → `/dev/` (push main) + audiobook-worker (CI) for owner review; library ×3 only after he has looked.
+- ☐ **Drive: contributors view but can't change sharing** (owner ask 2026-12-25). Measured: 5 top-level author folders in GABI are OWNED by other accounts (4 by one contributor, 1 by a current reader) — owners of an item can always share or delete it whatever the folder setting; no files are owned by others. Options: (A) turn off "Editors can change permissions and share" on GABI (Google: the folder's setting governs items inside; propagation to sub-items NOT settled by Google's docs — verify after); editors can still delete, and Skunk's `rclone sync` mirrors deletions. (B) contributors → Viewer on GABI + an upload INBOX folder they edit, promoted by the pipeline (role-ladder.md's recorded inbox hazard). (C) Shared drives — Workspace only, not available on @gmail. Either way `drive_role_parity.py`'s contributor→writer mapping must change or it re-grants.
+
 ## ✅ 2026-12-26 ~10:45 Phoenix — `!Uploads` sharing locked; summaries ceiling raised to finish the backlog
 
 - Owner: *"Stop it from being shared"* → Drive `writersCanShare=false` on the `!Uploads` folder (read back: False). Contributors can still upload; only the owner can share it. GABI left at `writersCanShare=true` on purpose: its only writers are the owner's two accounts.
