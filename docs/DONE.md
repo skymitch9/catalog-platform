@@ -9,6 +9,11 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-26 ~10:45 Phoenix — `!Uploads` sharing locked; summaries ceiling raised to finish the backlog
+
+- Owner: *"Stop it from being shared"* → Drive `writersCanShare=false` on the `!Uploads` folder (read back: False). Contributors can still upload; only the owner can share it. GABI left at `writersCanShare=true` on purpose: its only writers are the owner's two accounts.
+- Owner: *"Yes raise cap"* → the summaries job had stopped at its monthly ceiling with 126 books left; `GABI_SUMMARIES_MAX_USD` 18 → 21 (commit + deploy estate-discord `ba18629f`). The first tick after the deploy still reported the ceiling (most likely the old instance); the next tick (17:44:54Z) said "Running." with 4 in flight. Not verified yet: the backlog finishing inside the new ceiling.
+
 ## ✅ 2026-12-26 ~08:25 Phoenix — We All Fall Down: refused by both models, category `bio`, set aside for good
 
 Owner: *"Retry it with logging"*. The logged retry ran: Haiku 5.5 refused (14:20:50Z) and Sonnet 5.6 refused (14:22:50Z), **both with `stop_details.category: "bio"`** (the biology safeguard). The `explanation` was the API's generic integrator notice, nothing book-specific. The skip record now carries `refusals`, so the job will not retry it again; it stays set aside (`books_set_aside: 1`). Why a psychological thriller trips `bio` is not known (the transcript was not read; a guess would be poison/disease plot detail). GABI can still search the book's text. The TODO row this closes, verbatim:
