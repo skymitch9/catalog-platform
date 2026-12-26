@@ -47,6 +47,8 @@ test('the §6 matrix, whole rows: what each rung holds', () => {
     'administerClub',
     'claimClub',
     'manageUsers',
+    // Owner 2026-12-25: Drive links are moderator+ only; readers get the shelf.
+    'openDrive',
   ]);
   // admin and owner hold everything — including the §6 row that admin does
   // NOT get anything beyond owner's set except grant-admin, which is not a
@@ -79,6 +81,16 @@ test('the club floors: operate/administer/claim are moderator+, manage and remov
   assert.equal(can('moderator', 'claimClub'), true);
   assert.equal(can('moderator', 'removeAnyReview'), false);
   assert.equal(can('admin', 'removeAnyReview'), true);
+});
+
+test('openDrive floors at moderator — readers below it get the shelf, not Drive', () => {
+  // Owner 2026-12-25: "hide the drive links to anyone below maybe moderator level so they only see shelf".
+  assert.equal(CAPABILITY_FLOORS.openDrive, 'moderator');
+  for (const role of ['guest', 'member', 'contributor'] as const) {
+    assert.equal(can(role, 'openDrive'), false, `${role} must not see Drive links`);
+  }
+  assert.equal(can('moderator', 'openDrive'), true);
+  assert.ok(!CLUB_MANAGER_CAPABILITIES.includes('openDrive'));
 });
 
 test('the DOWNLOAD floor is admin — the ebook grant is a promotion, not a checkbox', () => {

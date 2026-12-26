@@ -62,6 +62,7 @@ export const CAPABILITIES = [
   'claimClub',
   'removeAnyReview',
   'manageUsers',
+  'openDrive',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -131,6 +132,13 @@ export const CAPABILITY_FLOORS: Record<Capability, LadderRole> = {
   claimClub: 'moderator',
   removeAnyReview: 'admin',
   manageUsers: 'moderator',
+  // Owner 2026-12-25: "hide the drive links to anyone below maybe moderator
+  // level so they only see shelf" (why: "I don't want Google to think us using
+  // this as a plex like setup is akin to a pirate site"). Gates ONLY the book
+  // modal's Drive buttons and the header Drive link on audiobooks.heygabi.ai.
+  // ⚠️ A curtain, not a lock: the Drive folders are private and shared by name;
+  // the share list is the lock (owner's stage 2). "maybe moderator" → this line.
+  openDrive: 'moderator',
 };
 
 /**
