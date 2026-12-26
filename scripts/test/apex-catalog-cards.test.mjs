@@ -385,14 +385,14 @@ describe('the markup itself', () => {
   });
 
   it('every catalogue cell declares the catalog(s) it stands for', () => {
-    for (const ids of ['"audiobook"', '"ebooks"', '"games"', '"library library2"']) {
+    for (const ids of ['"audiobook"', '"ebooks"', '"games games2"', '"library library2 library3"']) {
       assert.ok(shipped.includes(`data-catalog-card=${ids}`), `no cell declares data-catalog-card=${ids}`);
     }
   });
 
   it('the fallback words state an ownership, never a shelf that holds ebooks', () => {
-    assert.ok(shipped.includes('Skylar’s · physical copies'), 'the games cell must designate its owner');
-    assert.ok(shipped.includes('Skylar’s and Samantha’s · physical copies'));
+    assert.ok(shipped.includes('Skylar’s and Jamie’s · physical copies'), 'the games cell must designate its owners');
+    assert.ok(shipped.includes('Skylar’s, Samantha’s and Jamie’s · physical copies'));
     assert.ok(!shipped.includes('Paper-and-ebook shelves'), 'ebooks are the shared pool with their own card — F5');
   });
 
