@@ -22,6 +22,21 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
+## ☐ OWNER ASK 2026-12-25 — stop sending people to Drive for books (verbatim: *"I want to divest having people go to drive to download books / Can they download files from shelf? / I don't want to remove it since it does backups and people can upload books there but I don't want too many people accessing my content so we don't spook google"*)
+
+Drive STAYS (backups + uploads). Only the *reader* path moves off it. Found 2026-12-25, read from code, nothing changed yet:
+
+| Where people are sent to Drive today | File |
+|---|---|
+| audiobooks site book modal: "Search author in Drive", "Search book in Drive"; header `{{DRIVE_LINK_BLOCK}}` | `bookbuddy/audiobook_catalog/app/web/templates/index.html` (+ `app.js`) |
+| library catalog book page folder/search links (all three instances) | `bookbuddy/library_catalog/apps/web/src/lib/drive.ts` and its callers |
+
+Download paths that never touch Google:
+- **ebooks.heygabi.ai Download button** — `GET /api/download/:anchor` (`apps/audiobook-worker/src/ebook-download.ts`), served from R2 `ebooks-gated`; needs Ebooks visible + `admin` role. Ebooks only.
+- **shelf.heygabi.ai (Audiobookshelf on Skunk)** — ABS has a per-user **Can download** switch; set OFF at setup (`audiobook_catalog/docs/archive/shelf-2026-08/SHELF_SERVER.build-history.md:323`). ABS reads its own copy on Skunk (one rclone pull from Drive every 12 h), so shelf downloads add zero Drive traffic. ⚠️ Its current setting per user is NOT measured; flipping it is an ABS-admin action on Skunk (owner/Justin, not Claude).
+
+Open: (1) owner's go on removing the Drive buttons from both sites; (2) ABS Can download per person; (3) later, trimming Drive view-only shares to uploaders + backup accounts (access-reducing, list the people first).
+
 ## ☐ OWNER ASK 2026-12-24 — GABI helps with ANY series (relayed by the pilot session, verbatim: *"good, I want to be able to ask about any series and it be able to help me with info given"*)
 
 - Pilot's reading (not his words): name any series, and she says what it is about, which books are in it and in what order, which ones we own, which she has read, and recaps before the next book. Where something is missing, she names exactly which books or facts.
