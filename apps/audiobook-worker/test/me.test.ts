@@ -105,6 +105,28 @@ test('meAnswer: the §3 formula — ladder role from the stored doc', () => {
   assert.deepEqual(a.estate, { mode: 'shadow', status: 'approved', stale: false });
 });
 
+test('meAnswer: view_as mimics a LOWER rung only (dev role mimic, owner 2026-12-25)', () => {
+  const base = {
+    email: 'owner@example.com', ownerEmails: ['owner@example.com'], storedRole: null,
+    mode: 'shadow' as const, estateStatus: 'approved' as const, estateStale: false,
+  };
+  const asMember = meAnswer({ ...base, viewAs: 'member' });
+  assert.equal(asMember.role, 'member');
+  assert.ok(!asMember.capabilities.includes('openDrive'));
+  assert.deepEqual(asMember.viewingAs, { realRole: 'owner' });
+  const asMod = meAnswer({ ...base, viewAs: 'moderator' });
+  assert.ok(asMod.capabilities.includes('openDrive'));
+  // Never UP: a member asking to view as admin gets their real answer.
+  const member = { ...base, email: 'm@example.com', ownerEmails: [], storedRole: 'member' };
+  const up = meAnswer({ ...member, viewAs: 'admin' });
+  assert.equal(up.role, 'member');
+  assert.equal(up.viewingAs, undefined);
+  // Junk and equal rungs are ignored.
+  assert.equal(meAnswer({ ...member, viewAs: 'pending' }).viewingAs, undefined);
+  assert.equal(meAnswer({ ...member, viewAs: 'member' }).viewingAs, undefined);
+  assert.equal(meAnswer({ ...member, viewAs: null }).viewingAs, undefined);
+});
+
 test('meAnswer: revoked demotes to guest in ENFORCE mode only (shadow changes no behaviour)', () => {
   const base = {
     email: 'adm@example.com', ownerEmails: [], storedRole: 'admin' as string | null,

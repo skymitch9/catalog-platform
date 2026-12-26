@@ -9,7 +9,7 @@
  * decision path testable without a service account or a live directory.
  */
 
-import { effectiveLadderRole, type LadderRole } from '../../auth-worker/src/role-ladder.js';
+import { effectiveLadderRole, isLadderRole, roleAtLeast, type LadderRole } from '../../auth-worker/src/role-ladder.js';
 import type { EstateStatus } from '@platform/estate-auth';
 import { capabilitiesFor, type Capability } from './capabilities.js';
 import type { EstateCheckMode } from './env.js';
@@ -27,6 +27,13 @@ export interface MeAnswer {
     /** True when the status came from a cache older than the TTL. */
     stale: boolean;
   };
+  /**
+   * Present only when the caller asked to VIEW AS a lower rung (`?view_as=`,
+   * the dev lane's role mimic, owner 2026-12-25: "make one so I can see what it
+   * looks like"). `role`/`capabilities` above are then the mimicked rung's;
+   * this names the real one. ⚠️ Presentation only — no gate reads /api/me.
+   */
+  viewingAs?: { realRole: LadderRole };
 }
 
 /**
@@ -53,6 +60,14 @@ export function meAnswer(input: {
   mode: EstateCheckMode;
   estateStatus: EstateStatus | null;
   estateStale: boolean;
+  /**
+   * The dev lane's role mimic: a rung to answer AS. Honoured only when it is a
+   * real ladder rung strictly BELOW the caller's effective role — downgrade
+   * only, so it can never show a control the caller could not already use.
+   * Anything else (unknown, equal, higher) is ignored and the real answer
+   * returned, exactly as if it were absent.
+   */
+  viewAs?: string | null;
 }): MeAnswer {
   const ladder = effectiveLadderRole({
     email: input.email,
@@ -63,11 +78,23 @@ export function meAnswer(input: {
     input.mode === 'enforce' && input.estateStatus === 'revoked' && ladder !== 'owner'
       ? 'guest'
       : ladder;
+  const estate = { mode: input.mode, status: input.estateStatus, stale: input.estateStale };
+  const viewAs = input.viewAs;
+  if (isLadderRole(viewAs) && viewAs !== role && roleAtLeast(role, viewAs)) {
+    return {
+      signedIn: true,
+      email: input.email,
+      role: viewAs,
+      capabilities: capabilitiesFor(viewAs),
+      estate,
+      viewingAs: { realRole: role },
+    };
+  }
   return {
     signedIn: true,
     email: input.email,
     role,
     capabilities: capabilitiesFor(role),
-    estate: { mode: input.mode, status: input.estateStatus, stale: input.estateStale },
+    estate,
   };
 }

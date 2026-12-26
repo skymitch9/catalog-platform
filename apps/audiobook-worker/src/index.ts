@@ -281,6 +281,8 @@ app.get('/api/me', async (c) => {
       mode,
       estateStatus: estate.status,
       estateStale: estate.stale,
+      // Dev lane role mimic — downgrade only, presentation only (me.ts).
+      viewAs: c.req.query('view_as') ?? null,
     }),
   );
 });
