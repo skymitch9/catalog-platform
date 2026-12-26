@@ -199,11 +199,12 @@ describe('the levers fail toward not spending', () => {
   });
 
   // ⚠️ Shipped off, then turned ON by the owner 2026-12-25 ("Just run it", estate chat):
-  // the whole backlog, under the $18 monthly ceiling. Changing either line again is his call.
+  // the whole backlog, under a monthly ceiling: $18, raised to $21 on 2026-12-26 ("Yes raise cap").
+  // Changing either line again is his call.
   it('⚠️ wrangler.toml states the owner-chosen posture, the ceiling and the sample, and no secret', () => {
     const toml = readFileSync(resolve(HERE, '../wrangler.toml'), 'utf8');
     assert.match(toml, /^GABI_SUMMARIES = "on"\r?$/m);
-    assert.match(toml, /^GABI_SUMMARIES_MAX_USD = "18"\r?$/m);
+    assert.match(toml, /^GABI_SUMMARIES_MAX_USD = "21"\r?$/m);
     assert.match(toml, /^GABI_SUMMARIES_SAMPLE = "all"\r?$/m);
     assert.doesNotMatch(toml, /^ESTATE_APP_TOKEN_SUMMARIES\s*=/m);
   });
