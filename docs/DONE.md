@@ -9,6 +9,10 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-26 ~13:11 Phoenix — book summaries backlog finished
+
+`/api/health` at 20:11Z: *"Up to date. It checks for new books every half hour."* — 1,511 books summarised, 0 in flight, 1 set aside (We All Fall Down, `bio` from both models), under the raised $21 monthly ceiling. ⚠️ `books_pending` still reads 4: We All Fall Down plus 3 books the job is holding back without counting them as set aside (a skip reason such as an empty or unreadable pack, or a week-long retry). Not identified: neither health nor the owner route lists skip reasons, so naming them needs a small read-only addition (skip reasons on `/admin/gabi/summaries`). New books keep being summarised as they are packed.
+
 ## ✅ 2026-12-26 ~12:00 Phoenix — admin role text matches Drive; Jamie's shelves join the household cards; padhard shows as "Diva"
 
 - Owner *"Fix it"* (the stale role text): `apps/auth-worker/src/role-ladder.ts` summaries — member: Shelf, no Drive; contributor: GABI view + `!Uploads` upload, no sharing; moderator: Drive links + GABI edit (`cc91eb5`; mirrored in `docs/info/role-ladder.md`). Verified live on heygabi.ai/admin: new phrases present, old ones absent.
