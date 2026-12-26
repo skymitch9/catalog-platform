@@ -388,3 +388,15 @@ test('a pack whose id fails isBookId is listed as unreadable, never offered as p
   assert.deepEqual(r.body?.unreadable_ids, ['Bad_Book Id']);
   assert.equal(r.body?.summarised, 0);
 });
+
+test('a long real title id (133 chars) is a valid book id; the charset still guards the key', async () => {
+  // 2026-12-26: "We All Fall Down: An addictive psychological thriller ..." was refused at the old 120 cap.
+  const { isBookId } = await import('../src/book-packs.js');
+  const long = 'we-all-fall-down-an-addictive-psychological-thriller-with-a-dark-twist-addictive-psychological-thrillers-with-a-dark-twist-collection';
+  assert.equal(long.length, 133);
+  assert.equal(isBookId(long), true);
+  assert.equal(isBookId('a'.repeat(200)), true);
+  assert.equal(isBookId('a'.repeat(201)), false);
+  assert.equal(isBookId('../text/x'), false);
+  assert.equal(isBookId('Upper-Case'), false);
+});

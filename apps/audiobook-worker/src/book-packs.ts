@@ -103,8 +103,14 @@ export type PackResult =
 
 /** ⚠️ Key construction is the ONE place a client string meets the bucket, so it
  *  is validated to a conservative shape rather than escaped. Book ids are
- *  slugs produced by `bookIdFromTitle()`; anything else is not a book id. */
-const BOOK_ID_RE = /^[a-z0-9][a-z0-9-]{0,119}$/;
+ *  slugs produced by `bookIdFromTitle()`; anything else is not a book id.
+ *  ⚠️ The LENGTH cap was 120 until 2026-12-26, but `bookIdFromTitle()` (all
+ *  four copies) never truncates, so two real books with long subtitles got
+ *  133- and 122-character ids and every book route refused them (GABI could
+ *  not read them; the summary job retried them hourly). Owner: "what book is
+ *  stuck and why, i want it fixed". 200 leaves headroom; the charset is the
+ *  safety, and changing the id rule instead would be a key migration. */
+const BOOK_ID_RE = /^[a-z0-9][a-z0-9-]{0,199}$/;
 
 export function isBookId(v: unknown): v is string {
   return typeof v === 'string' && BOOK_ID_RE.test(v);
