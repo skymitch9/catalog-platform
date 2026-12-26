@@ -122,7 +122,12 @@ export function parseResultLine(line: string): BatchResult | null {
     custom_id?: unknown;
     result?: {
       type?: unknown;
-      message?: { content?: { type?: string; text?: string }[]; stop_reason?: unknown; usage?: BatchUsage };
+      message?: {
+        content?: { type?: string; text?: string }[];
+        stop_reason?: unknown;
+        stop_details?: { category?: unknown; explanation?: unknown } | null;
+        usage?: BatchUsage;
+      };
     };
   };
   try {
@@ -136,6 +141,14 @@ export function parseResultLine(line: string): BatchResult | null {
     custom_id: row.custom_id,
     type: typeof row.result?.type === 'string' ? row.result.type : 'unknown',
     stop_reason: typeof m?.stop_reason === 'string' ? m.stop_reason : null,
+    // Why a refusal was a refusal. Both null is a final answer: no named category.
+    refusal:
+      m?.stop_reason === 'refusal'
+        ? {
+            category: typeof m.stop_details?.category === 'string' ? m.stop_details.category : null,
+            explanation: typeof m.stop_details?.explanation === 'string' ? m.stop_details.explanation : null,
+          }
+        : null,
     text: (m?.content ?? [])
       .filter((b) => b.type === 'text' && typeof b.text === 'string')
       .map((b) => b.text)

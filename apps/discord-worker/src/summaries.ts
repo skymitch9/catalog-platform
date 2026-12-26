@@ -42,6 +42,29 @@ export const SUMMARY_MODEL = 'claude-haiku-5-5';
 export const SUMMARY_FALLBACK_MODEL = 'claude-sonnet-5-6';
 /** The reason a declined book carried before the fallback existed. */
 export const DECLINED_REASON = 'the model declined to summarise it';
+/** Declined by both models. Owner 2026-12-26 "Retry it with logging": a book set
+ *  aside for this before refusals were recorded gets one more go, so we learn why. */
+export const BOTH_DECLINED_REASON = 'both models declined to summarise it';
+
+/** What the API said about one refusal (`stop_details`). */
+export interface Refusal {
+  model: string;
+  category: string | null;
+  explanation: string | null;
+}
+
+/** One line for the health page: the categories only, never the book. */
+export function describeRefusals(rs: Refusal[] | undefined): string {
+  if (!rs || rs.length === 0) return '';
+  return ` (${rs.map((r) => `${r.model}: ${r.category ?? 'no category'}${r.explanation ? ` — ${r.explanation.slice(0, 160)}` : ''}`).join('; ')})`;
+}
+
+/** Set aside for a decline, and worth one more go: before the fallback existed,
+ *  or declined by both before the job kept the reason. */
+function retryableDecline(s: Skip | undefined): boolean {
+  if (s?.why !== 'failed') return false;
+  return s.reason === DECLINED_REASON || (s.reason === BOTH_DECLINED_REASON && !s.refusals);
+}
 
 export interface SummariesVars {
   GABI_SUMMARIES?: string;
@@ -378,6 +401,8 @@ export interface BatchResult {
   custom_id: string;
   type: string;
   stop_reason: string | null;
+  /** Set when `stop_reason` is 'refusal'. */
+  refusal?: { category: string | null; explanation: string | null } | null;
   text: string;
   usage: BatchUsage;
 }
@@ -475,6 +500,8 @@ interface Flight {
   batch: { id: string | null; at: number; items: Record<string, number | 'whole'> } | null;
   /** Absent = SUMMARY_MODEL. Set to the fallback after a decline. */
   model?: string;
+  /** Every refusal this book met, in order. */
+  refusals?: Refusal[];
 }
 
 const modelOf = (f: Flight): string => f.model ?? SUMMARY_MODEL;
@@ -486,6 +513,8 @@ interface Skip {
   reason: string;
   at: number;
   retry_at: number | null;
+  /** Why the models declined it, when they did. */
+  refusals?: Refusal[];
 }
 
 // ---------------------------------------------------------------------------
@@ -640,7 +669,16 @@ class Job {
         else f.summaries[slot] = text;
       } else {
         missed = true;
-        if (r?.stop_reason === 'refusal') refused = true;
+        if (r?.stop_reason === 'refusal' && !refused) {
+          refused = true;
+          const why: Refusal = {
+            model: modelOf(f),
+            category: r.refusal?.category ?? null,
+            explanation: r.refusal?.explanation ?? null,
+          };
+          f.refusals = [...(f.refusals ?? []), why];
+          this.d.log({ evt: 'gabi_summary_refused', book_id: f.book_id, custom_id: customId, ...why });
+        }
       }
     }
     f.batch = null;
@@ -659,10 +697,10 @@ class Job {
         f.model = SUMMARY_FALLBACK_MODEL;
         f.tries = 0;
         await this.saveFlight(f);
-        this.fail(`A book was declined; retrying it on ${SUMMARY_FALLBACK_MODEL}.`, f.book_id);
+        this.fail(`A book was declined${describeRefusals(f.refusals)}; retrying it on ${SUMMARY_FALLBACK_MODEL}.`, f.book_id);
         return true;
       }
-      await this.giveUp(f, 'both models declined to summarise it', false);
+      await this.giveUp(f, BOTH_DECLINED_REASON, false);
       return false;
     }
     return true;
@@ -782,8 +820,13 @@ class Job {
   private async giveUp(f: Flight, reason: string, retry: boolean): Promise<void> {
     this.meta.books_failed += 1;
     this.meta.settled_usd += f.spent_usd;
-    this.fail(`A book was set aside: ${reason}.`, f.book_id);
-    await this.settle(f, { why: 'failed', reason, retry_at: retry ? this.d.now() + RETRY_FAILED_MS : null });
+    this.fail(`A book was set aside: ${reason}${describeRefusals(f.refusals)}.`, f.book_id);
+    await this.settle(f, {
+      why: 'failed',
+      reason,
+      retry_at: retry ? this.d.now() + RETRY_FAILED_MS : null,
+      ...(f.refusals ? { refusals: f.refusals } : {}),
+    });
   }
 
   /** The pack moved on. Nothing is stored, and the new text is a new book. */
@@ -808,15 +851,12 @@ class Job {
       if (this.flights.has(p.book_id)) return false;
       const s = skips.get(P_SKIP + p.book_id);
       if (!s || s.pack_etag !== p.pack_etag) return true;
-      // Declined by Haiku before the fallback existed: one more go, on the fallback.
-      if (s.why === 'failed' && s.reason === DECLINED_REASON) return true;
+      // Declined before the job could retry or record why: one more go.
+      if (retryableDecline(s)) return true;
       return s.retry_at !== null && s.retry_at <= now;
     });
     // Books declined before the fallback existed go first: they waited longest.
-    const declined = (id: string) => {
-      const s = skips.get(P_SKIP + id);
-      return s?.why === 'failed' && s.reason === DECLINED_REASON;
-    };
+    const declined = (id: string) => retryableDecline(skips.get(P_SKIP + id));
     startable.sort((a, b) => Number(declined(b.book_id)) - Number(declined(a.book_id)));
     this.meta.backlog = {
       at: now,
@@ -870,8 +910,10 @@ class Job {
     const plan = planSections(source.chapters);
     if (plan.length === 0) return skip('failed', 'its pack holds no text');
     // A book Haiku declined before the fallback existed starts on the fallback.
+    // One both models declined starts on Haiku again, so each refusal is recorded.
     const before = await this.d.store.get<Skip>(P_SKIP + p.book_id);
     const declinedBefore = before?.why === 'failed' && before.reason === DECLINED_REASON;
+    const retriedDecline = retryableDecline(before);
     const model = declinedBefore ? SUMMARY_FALLBACK_MODEL : SUMMARY_MODEL;
 
     const f: Flight = {
@@ -897,7 +939,7 @@ class Job {
     const reserve = worstSections(plan.map((s) => s.bytes), model) + worstCombine(plan.length, model);
     if (!this.roomFor(f.book_id, reserve)) return;
     // It was counted as set aside; it is being tried again, so it no longer is.
-    if (declinedBefore) this.meta.books_failed = Math.max(0, this.meta.books_failed - 1);
+    if (retriedDecline) this.meta.books_failed = Math.max(0, this.meta.books_failed - 1);
     this.meta.books_started += 1;
     await this.submitSections(f, source);
   }

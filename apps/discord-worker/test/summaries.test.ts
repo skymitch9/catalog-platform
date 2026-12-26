@@ -28,7 +28,9 @@ import {
   summaryTick,
   usageUsd,
   DECLINED_REASON,
+  BOTH_DECLINED_REASON,
   SUMMARY_FALLBACK_MODEL,
+  SUMMARY_MODEL,
   type BatchApi,
   type BatchRequest,
   type BatchResult,
@@ -495,6 +497,37 @@ describe('answers that are not summaries', () => {
     assert.equal(w.sentFor('alpha')[0]!.params.model, SUMMARY_FALLBACK_MODEL);
   });
 
+  it('🔴 owner 2026-12-26 "Retry it with logging": each refusal\'s category is kept, logged and shown', async () => {
+    const w = world(['alpha']);
+    w.api.outcome = (id) => {
+      const r = w.sentFor('alpha').find((x) => x.custom_id === id);
+      const cat = r?.params.model === SUMMARY_FALLBACK_MODEL ? 'general_harms' : null;
+      return { stop_reason: 'refusal', text: '', refusal: { category: cat, explanation: cat ? 'Flagged as harmful.' : null } };
+    };
+    await w.tick(10);
+    const skip = w.data.get('gsum:skip:alpha') as { reason: string; refusals: { model: string; category: string | null }[] };
+    assert.equal(skip.reason, BOTH_DECLINED_REASON);
+    assert.deepEqual(skip.refusals.map((r) => [r.model, r.category]), [[SUMMARY_MODEL, null], [SUMMARY_FALLBACK_MODEL, 'general_harms']]);
+    assert.equal(w.logs.filter((l) => l.evt === 'gabi_summary_refused').length, 2);
+    const err = (await w.status()).last_error ?? '';
+    assert.match(err, /no category.*general_harms — Flagged as harmful\./);
+    assert.doesNotMatch(err, /alpha/);
+  });
+
+  it('a book both models declined before reasons were kept gets ONE more go, from Haiku; then it stays aside', async () => {
+    const w = world(['alpha']);
+    w.data.set('gsum:skip:alpha', { pack_etag: 'etag-alpha', why: 'failed', reason: BOTH_DECLINED_REASON, at: 0, retry_at: null });
+    w.data.set('gsum:meta', { books_failed: 1 });
+    w.api.outcome = () => ({ stop_reason: 'refusal', text: '', refusal: { category: 'general_harms', explanation: null } });
+    await w.tick(10);
+    const models = w.sentFor('alpha').map((r) => r.params.model);
+    assert.deepEqual(models, [SUMMARY_MODEL, SUMMARY_FALLBACK_MODEL]);
+    assert.equal((await w.status()).books_set_aside, 1, 'counted once, not twice');
+    w.t.now += 30 * 24 * 3600_000;
+    await w.tick(10);
+    assert.equal(w.sentFor('alpha').length, 2, 'recorded now, so not tried again');
+  });
+
   it('the fallback is priced at its own rate, with no long-prompt tier', () => {
     assert.equal(usageUsd({ input_tokens: 200_000, output_tokens: 1_000 }, SUMMARY_FALLBACK_MODEL), (200_000 * 1.0 + 1_000 * 5.0) / 1_000_000);
   });
@@ -875,8 +908,15 @@ describe('the wire', () => {
     const row = parseResultLine(
       '{"custom_id":"x","result":{"type":"succeeded","message":{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Hi"}],"stop_reason":"end_turn","usage":{"input_tokens":11,"output_tokens":36}}}}',
     );
-    assert.deepEqual(row, { custom_id: 'x', type: 'succeeded', stop_reason: 'end_turn', text: 'Hi', usage: { input_tokens: 11, output_tokens: 36 } });
+    assert.deepEqual(row, { custom_id: 'x', type: 'succeeded', stop_reason: 'end_turn', refusal: null, text: 'Hi', usage: { input_tokens: 11, output_tokens: 36 } });
     assert.equal(parseResultLine('{"custom_id":"y","result":{"type":"expired"}}')?.type, 'expired');
+    // A refusal's stop_details: both null is a final answer, not a gap.
+    const refused = parseResultLine(
+      '{"custom_id":"z","result":{"type":"succeeded","message":{"content":[],"stop_reason":"refusal","stop_details":{"type":"refusal","category":"general_harms","explanation":"Flagged."},"usage":{}}}}',
+    );
+    assert.deepEqual(refused?.refusal, { category: 'general_harms', explanation: 'Flagged.' });
+    const bare = parseResultLine('{"custom_id":"z","result":{"type":"succeeded","message":{"content":[],"stop_reason":"refusal","stop_details":{"category":null,"explanation":null}}}}');
+    assert.deepEqual(bare?.refusal, { category: null, explanation: null });
   });
 
   it('⚠️ a batch list that cannot be read to the window’s edge is a failure, never "none"', async () => {
