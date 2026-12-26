@@ -475,7 +475,7 @@ GABI_SUMMARIES = "on"
 # what was spent this month plus the worst case of everything still out, whenever
 # it was sent. Unreadable means 0, never no limit. ⚠️ A run that stops here carries
 # on by itself on the 1st; to stop it for good, set GABI_SUMMARIES = "off".
-GABI_SUMMARIES_MAX_USD = "18"
+GABI_SUMMARIES_MAX_USD = "21"
 # How many books may ever be started. The job stops there and GET /admin/gabi/summaries (owner only) shows the
 # projected cost of all of them. "all" is the only value that runs the rest.
 GABI_SUMMARIES_SAMPLE = "all"
