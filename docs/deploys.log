@@ -183,3 +183,4 @@
 2026-12-26T03:31:14Z	audiobook-worker	523d053	claude-session via CI run 51890565670 (owner: "guest shouldnt be able to see view on shelf")	8b56c842-cc23-41d8-9701-cfcd9db5de79	openShelf capability (member floor); additive, read only by the dev site so far
 2026-12-26T03:50:37Z	audiobook-worker	9f65a77	claude-session via CI run 51892639480 (owner: "Same as Shelf login")	81fc3dae-084c-446c-ae77-030bb949097e	revert openShelf; Shelf button now mirrors decideShelf client-side
 2026-12-26T04:56:15Z	estate-auth	e64b681	claude-session via CI run 51899486613 (owner: "Keep guests off")	16cdcb49-959c-4243-a62d-e6b664b93126	Shelf login: SHELF_ROLE_FLOOR member (approved + audiobook grant + site role >= member); no one loses access (all 11 approved hold member+)
+2026-12-26T05:13:21Z	audiobook-worker	50464fd	claude-session via CI run 51901228973 (owner: "Yes, fix it")	cb677d55-0b40-4e48-a7e5-ace24c142759	summary backlog skips pack ids failing isBookId (unreadable_ids)
