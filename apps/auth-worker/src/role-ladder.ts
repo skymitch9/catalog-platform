@@ -240,7 +240,7 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     rulesEnforced: false,
     grantedBy: 'moderator or above',
     summary:
-      '+ download books; view access on the GABI Drive folder; download from the shelf server via book URL. No add/delete. ' +
+      '+ listen and download on the shelf server (the Shelf login and "View on Shelf"). No Google Drive access. No add/delete. ' +
       "⚠️ NOT the same thing as being an \"estate member\" (approved in the estate directory) — an approved estate member " +
       "can still hold no audiobook role at all (guest). This is the role, not the membership layer. " +
       'NOT YET rules-enforced — see the limitation note on this module.',
@@ -252,7 +252,8 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     rulesEnforced: false,
     grantedBy: 'moderator or above',
     summary:
-      '+ upload files to Drive (and, later, the server). NOT YET rules-enforced — see the limitation note on this module.',
+      '+ Google Drive: view the GABI library and upload books to its !Uploads folder; cannot share either (2026-12-26). ' +
+      'NOT YET rules-enforced — see the limitation note on this module.',
   },
   {
     role: 'moderator',
@@ -260,7 +261,7 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     apiGrantable: true,
     rulesEnforced: true,
     grantedBy: 'admin or above',
-    summary: "+ today's moderator powers: club ops, ratings/comment removal.",
+    summary: "+ Drive links on the sites and edit access to the GABI Drive folder; today's moderator powers: club ops, ratings/comment removal.",
   },
   {
     role: 'admin',

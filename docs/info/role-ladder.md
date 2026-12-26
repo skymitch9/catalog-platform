@@ -76,9 +76,9 @@ that is the one place a reader is most likely to land first.
 | Role | May do | Granted by | Stored? | Rules-enforced today? |
 |---|---|---|---|---|
 | `guest` | See the site. Nothing else. | nobody — automatic | never (no row = guest) | n/a |
-| `member` | + download books; Drive view access; shelf-server download by URL. No add/delete. | moderator+ | yes | **not yet** — see limitation below |
-| `contributor` | + upload files to Drive (later, the server) | moderator+ | yes | **not yet** — see limitation below |
-| `moderator` | + today's moderator powers: club ops, ratings/comment removal | admin+ | yes | yes |
+| `member` | + listen and download on the shelf server. No Google Drive access. No add/delete. | moderator+ | yes | **not yet** — see limitation below |
+| `contributor` | + Drive: view the GABI library, upload to `!Uploads`; cannot share (2026-12-26) | moderator+ | yes | **not yet** — see limitation below |
+| `moderator` | + Drive links and edit access to the GABI folder; today's moderator powers: club ops, ratings/comment removal | admin+ | yes | yes |
 | `admin` | + today's admin powers, incl. site-wide review removal. May NOT create other admins | owner only | yes | yes |
 | `owner` | Everything, on every site | nobody — DB-only, direct D1/Firestore access, no UI/API path ever | yes (never via this API) | yes |
 
