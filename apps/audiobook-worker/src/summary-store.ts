@@ -14,7 +14,7 @@
  *  - a pack with no `text_sha256` cannot be proved to match, so it is refused.
  */
 
-import { gunzipJson, PACK_INDEX_KEY, PACK_PREFIX } from './book-packs.js';
+import { gunzipJson, isBookId, PACK_INDEX_KEY, PACK_PREFIX } from './book-packs.js';
 import {
   chapterOf,
   deOverlap,
@@ -326,6 +326,13 @@ export interface SummaryBacklog {
    *  the pack's gzip size times the measured ratio where it does not. */
   total_text_bytes: number;
   text_bytes_estimated_for: number;
+  /**
+   * Pack keys whose id fails `isBookId`, so `summary-source` would refuse them
+   * (400 bad_book_id) on every tick, forever, without the job ever setting
+   * them aside (seen 2026-12-26). Listed here and never offered as pending; a
+   * person renames or removes the pack.
+   */
+  unreadable_ids: string[];
 }
 
 async function listAll(
@@ -385,7 +392,12 @@ export async function summaryBacklog(bucket: R2Bucket): Promise<SummaryBacklog> 
   let knownGz = 0;
   let unknownGz = 0;
   let unknown = 0;
+  const unreadable: string[] = [];
   for (const p of packs) {
+    if (!isBookId(p.id)) {
+      unreadable.push(p.id);
+      continue;
+    }
     const tb = indexed[p.id]?.text_bytes;
     if (typeof tb === 'number' && tb > 0) {
       knownText += tb;
@@ -409,9 +421,10 @@ export async function summaryBacklog(bucket: R2Bucket): Promise<SummaryBacklog> 
   pending.sort((a, b) => a.book_id.localeCompare(b.book_id));
   return {
     packs: packs.length,
-    summarised: packs.length - pending.length,
+    summarised: packs.length - pending.length - unreadable.length,
     pending,
     total_text_bytes: Math.round(knownText + unknownGz * ratio),
     text_bytes_estimated_for: unknown,
+    unreadable_ids: unreadable.sort(),
   };
 }

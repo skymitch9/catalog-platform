@@ -376,3 +376,15 @@ test('the backlog lists what lacks a summary, and a rewritten pack comes back as
   const stale = await call('/api/books/summary-pending', env, JOB);
   assert.equal(stale.body?.pending[0].reason, 'stale');
 });
+
+test('a pack whose id fails isBookId is listed as unreadable, never offered as pending', async () => {
+  // 2026-12-26: one such pack made summary-source answer 400 bad_book_id every tick, forever.
+  const m = memoryBucket({
+    'text/a-test-book.json.gz': PACK,
+    'text/Bad_Book Id.json.gz': { ...PACK, book_id: 'Bad_Book Id' },
+  });
+  const r = await call('/api/books/summary-pending', envWith(m.bucket), JOB);
+  assert.deepEqual(r.body?.pending.map((p: Json) => p.book_id), ['a-test-book']);
+  assert.deepEqual(r.body?.unreadable_ids, ['Bad_Book Id']);
+  assert.equal(r.body?.summarised, 0);
+});

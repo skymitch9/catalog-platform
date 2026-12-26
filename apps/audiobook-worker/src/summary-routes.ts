@@ -94,6 +94,7 @@ summaryRoutes.get('/api/books/summary-pending', summariesGate(), async (c) => {
       summarised: b.summarised,
       total_text_bytes: b.total_text_bytes,
       text_bytes_estimated_for: b.text_bytes_estimated_for,
+      unreadable_ids: b.unreadable_ids,
       pending: b.pending.map((p) => ({
         book_id: p.book_id,
         size_bytes: p.size_bytes,
