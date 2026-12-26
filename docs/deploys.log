@@ -188,3 +188,4 @@
 2026-12-26T06:46:00Z	estate-discord	1e22b77	claude-session (owner: "what book is stuck and why, i want it fixed")	ca1eeeff-5a03-4e27-b976-e9a657ba32d6	summaries: a declined book retries once on claude-sonnet-5-6; books declined before get one go; clean tree
 2026-12-26T06:56:00Z	estate-discord	b07abce	claude-session (owner: "i want it fixed")	946e64cc-2c5f-4b13-818e-b958d99f61b6	summaries: previously declined books first in the queue; clean tree
 2026-12-26T14:12:00Z	estate-discord	142a4cb	claude-session (owner: "Retry it with logging")	493df87b-a070-48a3-8e78-0ed43228de54	summaries: refusal category/explanation recorded and logged; books both models declined before get one retry from Haiku; clean tree
+2026-12-26T17:37:00Z	estate-discord	6a92c01	claude-session (owner: "Yes raise cap")	ba18629f-b4f2-4aae-9c3e-f39b3395adf6	summaries: monthly ceiling raised to finish the backlog; clean tree
