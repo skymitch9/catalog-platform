@@ -18,6 +18,8 @@ import {
   ACCESS_CERTS_URL,
   EVAL_EVENT_WORKER,
   _resetCertsCache,
+  _setShelfRoleResolver,
+  SHELF_ROLE_FLOOR,
   accessEvalRoutes,
   decideShelf,
 } from '../src/access-eval.js';
@@ -103,8 +105,17 @@ function app() {
 
 const realFetch = globalThis.fetch;
 let certFetches = 0;
+let roleAnswer: string | Error = 'member';
+let roleAsked: string[] = [];
 beforeEach(() => {
   _resetCertsCache();
+  roleAnswer = 'member';
+  roleAsked = [];
+  _setShelfRoleResolver(async (_c, email) => {
+    roleAsked.push(email);
+    if (roleAnswer instanceof Error) throw roleAnswer;
+    return roleAnswer as never;
+  });
   certFetches = 0;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -115,7 +126,7 @@ beforeEach(() => {
     throw new Error(`unexpected fetch ${url}`);
   }) as typeof fetch;
 });
-afterEach(() => { globalThis.fetch = realFetch; });
+afterEach(() => { globalThis.fetch = realFetch; _setShelfRoleResolver(null); });
 
 async function evaluate(body: unknown, users: Record<string, EstateUserRow> = {}, envOver: Partial<Env> = {}, dbOpts = {}) {
   const stub = stubDb(users, dbOpts);
@@ -245,6 +256,29 @@ test('team certs are cached across requests', async () => {
 });
 
 // ── the pure decision ──────────────────────────────────────────────────────
+
+test('🔴 role floor (owner 2026-12-25 "Keep guests off"): an approved GUEST is denied', async () => {
+  assert.equal(SHELF_ROLE_FLOOR, 'member');
+  roleAnswer = 'guest';
+  const { json } = await evaluate({ token: await accessToken({ nonce: 'g' }) }, { 'member@example.test': row() });
+  const { payload } = await verifyAnswer(String(json.token));
+  assert.equal(payload.success, false);
+  assert.deepEqual(roleAsked, ['member@example.test']);
+});
+
+test('🔴 role floor: a role that cannot be READ denies — never an allow', async () => {
+  roleAnswer = new Error('role store answered 502');
+  const { json } = await evaluate({ token: await accessToken({ nonce: 'e' }) }, { 'member@example.test': row() });
+  const { payload } = await verifyAnswer(String(json.token));
+  assert.equal(payload.success, false);
+});
+
+test('role floor: not consulted when the directory already denies', async () => {
+  const { json } = await evaluate({ token: await accessToken({ nonce: 'p' }) }, { 'member@example.test': row({ status: 'pending' }) });
+  const { payload } = await verifyAnswer(String(json.token));
+  assert.equal(payload.success, false);
+  assert.deepEqual(roleAsked, []);
+});
 
 test('⚠️ decideShelf: a PENDING member is denied even though effectiveVisibility gives them {audiobook}', () => {
   assert.deepEqual(decideShelf(row({ status: 'pending' })), { success: false, reason: 'pending' });

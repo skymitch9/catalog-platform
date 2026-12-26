@@ -67,7 +67,10 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { AppBindings } from './env.js';
 import { getUserByEmail, normalizeEmail } from './estate-db.js';
-import { b64url, b64urlOfJson } from './firebase-sa.js';
+import { parseOwnerEmails } from './env.js';
+import { b64url, b64urlOfJson, mintAccessToken, parseServiceAccount } from './firebase-sa.js';
+import { roleAtLeast, type LadderRole } from './role-ladder.js';
+import { resolveActorRole } from './site-roles.js';
 import { effectiveVisibility } from './visibility.js';
 import { recordOwnEvent } from './worker-events.js';
 
@@ -87,7 +90,35 @@ const CLOCK_SKEW_SECONDS = 30;
 /** How long the team's certs are trusted before re-fetching (and on an unknown kid). */
 const CERTS_TTL_MS = 5 * 60 * 1000;
 
-export type EvalReason = 'approved' | 'not-approved' | 'revoked' | 'pending' | 'unknown' | 'bad-token' | 'error';
+export type EvalReason = 'approved' | 'not-approved' | 'revoked' | 'pending' | 'unknown' | 'no-role' | 'bad-token' | 'error';
+
+/**
+ * ⚠️ THE ROLE FLOOR (owner 2026-12-25: "Keep guests off"). Approved + the
+ * audiobook grant is no longer enough: the person's audiobook-site ladder role
+ * (site_roles, OWNER_EMAILS → owner) must be at least this. A role that cannot
+ * be READ is a deny ('error'), never an allow — the owner's static break-glass
+ * Access policy keeps him in. The site's "View on Shelf" button mirrors this
+ * (audiobook_catalog site/identity.js shelfDoorAllows + the role check).
+ */
+export const SHELF_ROLE_FLOOR: LadderRole = 'member';
+
+/** Resolves an email's ladder role; THROWS when it cannot be read. */
+export type ShelfRoleResolver = (c: Context<AppBindings>, email: string) => Promise<LadderRole>;
+
+async function defaultShelfRole(c: Context<AppBindings>, email: string): Promise<LadderRole> {
+  const sa = parseServiceAccount(c.env.FIREBASE_SERVICE_ACCOUNT);
+  if (!sa) throw new Error('FIREBASE_SERVICE_ACCOUNT unset');
+  const token = await mintAccessToken(sa);
+  const r = await resolveActorRole(sa, token, parseOwnerEmails(c.env.OWNER_EMAILS), email);
+  if (!r.ok) throw new Error(`role store answered ${r.status}`);
+  return r.role;
+}
+
+let shelfRoleResolver: ShelfRoleResolver = defaultShelfRole;
+/** Tests only: swap the role lookup (null restores the real one). */
+export function _setShelfRoleResolver(fn: ShelfRoleResolver | null): void {
+  shelfRoleResolver = fn ?? defaultShelfRole;
+}
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } as const;
 
@@ -316,6 +347,19 @@ accessEvalRoutes.post('/access/shelf/evaluate', async (c) => {
     } catch (err) {
       decision = { success: false, reason: 'error' };
       why = `directory read failed: ${(err as Error).message || 'unknown'}`.slice(0, 300);
+    }
+    // The role floor, only for someone the directory already admits.
+    if (decision.success) {
+      try {
+        const role = await shelfRoleResolver(c, email);
+        if (!roleAtLeast(role, SHELF_ROLE_FLOOR)) {
+          decision = { success: false, reason: 'no-role' };
+          why = `ladder role ${role} is below ${SHELF_ROLE_FLOOR}`;
+        }
+      } catch (err) {
+        decision = { success: false, reason: 'error' };
+        why = `role read failed: ${(err as Error).message || 'unknown'}`.slice(0, 300);
+      }
     }
   }
 

@@ -16,8 +16,12 @@
 The audiobook shelf's Cloudflare Access policy asks the estate directory at
 every login instead of holding a copied email list (**External Evaluation**).
 Rule: **allowed iff the email has an `estate_user` row with
-`status='approved'` AND the audiobook grant (`vis_audiobook=1`).** Everything
-else is denied — pending, revoked, unknown, a bad token, a D1 error.
+`status='approved'` AND the audiobook grant (`vis_audiobook=1`) AND an
+audiobook-site ladder role of at least `member`** (`SHELF_ROLE_FLOOR`, added
+2026-12-25, owner: *"Keep guests off"*; role from `site_roles` via the
+service account, `OWNER_EMAILS` → owner). Everything else is denied —
+pending, revoked, unknown, no role (`no-role`), a bad token, a D1 or role-store
+error. The site's "View on Shelf" button mirrors this rule.
 
 So to let someone onto the shelf: approve them on <https://heygabi.ai/admin>
 with the audiobook grant on. To remove them: revoke, or turn the grant off.

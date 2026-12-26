@@ -214,7 +214,7 @@ async function readStoredRole(
  * there and so holds no role there either: 'guest', which the grant floor
  * (role-ladder.ts's GRANT_FLOOR) then correctly refuses any grant power to.
  */
-async function resolveActorRole(
+export async function resolveActorRole(
   sa: ServiceAccount,
   token: string,
   ownerEmails: readonly string[],
