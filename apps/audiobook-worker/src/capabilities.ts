@@ -63,7 +63,6 @@ export const CAPABILITIES = [
   'removeAnyReview',
   'manageUsers',
   'openDrive',
-  'openShelf',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -140,10 +139,6 @@ export const CAPABILITY_FLOORS: Record<Capability, LadderRole> = {
   // ⚠️ A curtain, not a lock: the Drive folders are private and shared by name;
   // the share list is the lock (owner's stage 2). "maybe moderator" → this line.
   openDrive: 'moderator',
-  // Owner 2026-12-25: "guest shouldnt be able to see view on shelf". Gates ONLY
-  // the book modal's "View on Shelf" button on audiobooks.heygabi.ai. The real
-  // door is Cloudflare Access on shelf.heygabi.ai (approved + audiobook grant).
-  openShelf: 'member',
 };
 
 /**
