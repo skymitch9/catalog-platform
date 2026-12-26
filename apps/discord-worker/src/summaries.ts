@@ -29,6 +29,19 @@
 
 /** ⚠️ Pinned, and never `GABI_CHAT_MODEL`: that one costs about ten times this. */
 export const SUMMARY_MODEL = 'claude-haiku-5-5';
+/**
+ * Where a book goes when Haiku DECLINES it (stop_reason 'refusal'). Owner
+ * 2026-12-26: "what book is stuck and why, i want it fixed" — We All Fall Down,
+ * a psychological thriller, was declined and set aside for good. The docs say
+ * the same model usually declines again and to retry on another model; Haiku
+ * 5.5 has no server-side fallback or fallback credit, so this is our own retry.
+ * Priced below from the docs (2026-12-26): $2 / $10 per MTok, batch half that,
+ * no long-prompt tier. Adaptive thinking is always on for it, so its requests
+ * send no `thinking` field, ask for low effort, and allow more output.
+ */
+export const SUMMARY_FALLBACK_MODEL = 'claude-sonnet-5-6';
+/** The reason a declined book carried before the fallback existed. */
+export const DECLINED_REASON = 'the model declined to summarise it';
 
 export interface SummariesVars {
   GABI_SUMMARIES?: string;
@@ -88,6 +101,7 @@ const RETRY_FAILED_MS = 7 * 24 * 60 * 60 * 1000;
 
 const TIER_TOKENS = 100_000;
 const PRICE = { low: { in: 0.05, out: 0.25 }, high: { in: 0.25, out: 1.25 } } as const;
+const FALLBACK_PRICE = { in: 1.0, out: 5.0 } as const;
 
 export interface BatchUsage {
   input_tokens?: number;
@@ -104,9 +118,9 @@ export function promptTokens(u: BatchUsage): number {
 
 /** One request's cost. Cached tokens are priced as ordinary input: this job
  *  never asks for caching, and rounding up is the safe direction. */
-export function usageUsd(u: BatchUsage): number {
+export function usageUsd(u: BatchUsage, model: string = SUMMARY_MODEL): number {
   const input = promptTokens(u);
-  const p = input > TIER_TOKENS ? PRICE.high : PRICE.low;
+  const p = model === SUMMARY_FALLBACK_MODEL ? FALLBACK_PRICE : input > TIER_TOKENS ? PRICE.high : PRICE.low;
   return (input * p.in + count(u.output_tokens) * p.out) / 1_000_000;
 }
 
@@ -115,16 +129,22 @@ export function usageUsd(u: BatchUsage): number {
 const WORST_BYTES_PER_TOKEN = 2.6;
 export const SECTION_MAX_TOKENS = 3000;
 export const COMBINE_MAX_TOKENS = 4000;
+/** The fallback thinks before it writes, and thinking counts as output. */
+export const FALLBACK_SECTION_MAX_TOKENS = 8000;
+export const FALLBACK_COMBINE_MAX_TOKENS = 10000;
 
-const worstRequest = (inputBytes: number, maxOut: number): number =>
-  usageUsd({ input_tokens: Math.ceil(inputBytes / WORST_BYTES_PER_TOKEN) + 600, output_tokens: maxOut });
+const sectionMax = (model: string) => (model === SUMMARY_FALLBACK_MODEL ? FALLBACK_SECTION_MAX_TOKENS : SECTION_MAX_TOKENS);
+const combineMax = (model: string) => (model === SUMMARY_FALLBACK_MODEL ? FALLBACK_COMBINE_MAX_TOKENS : COMBINE_MAX_TOKENS);
 
-const worstSections = (bytes: readonly number[]): number =>
-  bytes.reduce((sum, b) => sum + worstRequest(b, SECTION_MAX_TOKENS), 0);
+const worstRequest = (inputBytes: number, maxOut: number, model: string = SUMMARY_MODEL): number =>
+  usageUsd({ input_tokens: Math.ceil(inputBytes / WORST_BYTES_PER_TOKEN) + 600, output_tokens: maxOut }, model);
+
+const worstSections = (bytes: readonly number[], model: string = SUMMARY_MODEL): number =>
+  bytes.reduce((sum, b) => sum + worstRequest(b, sectionMax(model), model), 0);
 
 /** The combine pass reads the section summaries, whose size is capped. */
-const worstCombine = (sections: number): number =>
-  usageUsd({ input_tokens: sections * (SECTION_MAX_TOKENS + 60) + 600, output_tokens: COMBINE_MAX_TOKENS });
+const worstCombine = (sections: number, model: string = SUMMARY_MODEL): number =>
+  usageUsd({ input_tokens: sections * (SECTION_MAX_TOKENS + 60) + 600, output_tokens: combineMax(model) }, model);
 
 // ---------------------------------------------------------------------------
 // The source, and cutting it into sections
@@ -259,16 +279,27 @@ const SYSTEM =
   'Write plain paragraphs in the past tense, with no heading, no list, no opening remark about the task ' +
   'and no opinion of the book. Reply with the summary only.';
 
-const params = (maxTokens: number, content: string): Record<string, unknown> => ({
-  model: SUMMARY_MODEL,
-  max_tokens: maxTokens,
-  // Thinking bills as output and would make the cost hard to bound. A summary of
-  // text that is right there does not need it.
-  thinking: { type: 'disabled' },
-  output_config: { effort: 'medium' },
-  system: SYSTEM,
-  messages: [{ role: 'user', content }],
-});
+const params = (maxTokens: number, content: string, model: string = SUMMARY_MODEL): Record<string, unknown> =>
+  model === SUMMARY_FALLBACK_MODEL
+    ? {
+        // Adaptive thinking is always on for the fallback: no `thinking` field,
+        // low effort, and max_tokens still bounds the cost (thinking included).
+        model,
+        max_tokens: maxTokens,
+        output_config: { effort: 'low' },
+        system: SYSTEM,
+        messages: [{ role: 'user', content }],
+      }
+    : {
+        model: SUMMARY_MODEL,
+        max_tokens: maxTokens,
+        // Thinking bills as output and would make the cost hard to bound. A summary of
+        // text that is right there does not need it.
+        thinking: { type: 'disabled' },
+        output_config: { effort: 'medium' },
+        system: SYSTEM,
+        messages: [{ role: 'user', content }],
+      };
 
 const span = (s: SectionPlan): string => {
   const a = s.first_chapter_title || `chapter ${s.first_chapter}`;
@@ -276,28 +307,41 @@ const span = (s: SectionPlan): string => {
   return a === b ? `"${a}"` : `"${a}" to "${b}"`;
 };
 
-export function sectionParams(title: string, plan: readonly SectionPlan[], i: number, text: string) {
+export function sectionParams(
+  title: string,
+  plan: readonly SectionPlan[],
+  i: number,
+  text: string,
+  model: string = SUMMARY_MODEL,
+) {
   const s = plan[i] as SectionPlan;
   return params(
-    SECTION_MAX_TOKENS,
+    sectionMax(model),
     `Book: ${title}\nPart ${i + 1} of ${plan.length}: ${span(s)}\n\n<book_text>\n${text}\n</book_text>\n\n` +
       'Summarise this part in 400 to 800 words (fewer if the part is very short). Say who is in it, what ' +
       'happens in order, what changes for the main characters, and exactly how the part ends: where ' +
       'everyone is and what is unresolved. If the part is front matter, credits or notes with no story, ' +
       'say so in one sentence.',
+    model,
   );
 }
 
-export function combineParams(title: string, plan: readonly SectionPlan[], summaries: readonly string[]) {
+export function combineParams(
+  title: string,
+  plan: readonly SectionPlan[],
+  summaries: readonly string[],
+  model: string = SUMMARY_MODEL,
+) {
   const parts = plan.map((s, i) => `[Part ${i + 1}: ${span(s)}]\n${summaries[i]}`).join('\n\n');
   return params(
-    COMBINE_MAX_TOKENS,
+    combineMax(model),
     `Book: ${title}\n\nThese are summaries of the book's ${plan.length} part(s), in order.\n\n` +
       `<book_text>\n${parts}\n</book_text>\n\n` +
       'Combine them into one summary of the whole book, 800 to 1200 words (fewer if the parts are short). ' +
       'Say who the main characters are, what happens in order, how the main threads resolve, and exactly ' +
       'how the book ends: where everyone is and what is left open for a sequel. Add nothing that is not in ' +
       'the parts.',
+    model,
   );
 }
 
@@ -429,7 +473,11 @@ interface Flight {
   reserve_usd: number;
   /** ⚠️ `id: null` is a submit whose answer we do not have. */
   batch: { id: string | null; at: number; items: Record<string, number | 'whole'> } | null;
+  /** Absent = SUMMARY_MODEL. Set to the fallback after a decline. */
+  model?: string;
 }
+
+const modelOf = (f: Flight): string => f.model ?? SUMMARY_MODEL;
 
 /** A book the job leaves alone while its pack is unchanged. */
 interface Skip {
@@ -580,7 +628,7 @@ class Job {
     let missed = false;
     const byId = new Map(results.map((r) => [r.custom_id, r]));
     for (const r of results) {
-      usd += usageUsd(r.usage);
+      usd += usageUsd(r.usage, modelOf(f));
       this.meta.largest_prompt_tokens = Math.max(this.meta.largest_prompt_tokens, promptTokens(r.usage));
     }
     for (const [customId, slot] of Object.entries(batch.items)) {
@@ -606,7 +654,15 @@ class Job {
     };
     await this.saveFlight(f);
     if (refused) {
-      await this.giveUp(f, 'the model declined to summarise it', false);
+      if (modelOf(f) !== SUMMARY_FALLBACK_MODEL) {
+        // The rest of the book's parts stand; only what is missing is asked again.
+        f.model = SUMMARY_FALLBACK_MODEL;
+        f.tries = 0;
+        await this.saveFlight(f);
+        this.fail(`A book was declined; retrying it on ${SUMMARY_FALLBACK_MODEL}.`, f.book_id);
+        return true;
+      }
+      await this.giveUp(f, 'both models declined to summarise it', false);
       return false;
     }
     return true;
@@ -632,17 +688,17 @@ class Job {
       const id = `${f.prefix}_r${f.round}_s${i}`;
       items[id] = i;
       const text = sectionText((source as BookSource).chapters, s);
-      requests.push({ custom_id: id, params: sectionParams(f.title, f.plan, i, text) });
+      requests.push({ custom_id: id, params: sectionParams(f.title, f.plan, i, text, modelOf(f)) });
     });
     const sizes = f.plan.filter((_, i) => f.summaries[i] === null).map((s) => s.bytes);
-    await this.submit(f, requests, items, worstSections(sizes) + worstCombine(f.plan.length));
+    await this.submit(f, requests, items, worstSections(sizes, modelOf(f)) + worstCombine(f.plan.length, modelOf(f)));
   }
 
   private async submitCombine(f: Flight): Promise<void> {
     f.round += 1;
     const id = `${f.prefix}_r${f.round}_all`;
-    const requests = [{ custom_id: id, params: combineParams(f.title, f.plan, f.summaries as string[]) }];
-    await this.submit(f, requests, { [id]: 'whole' }, worstCombine(f.plan.length));
+    const requests = [{ custom_id: id, params: combineParams(f.title, f.plan, f.summaries as string[], modelOf(f)) }];
+    await this.submit(f, requests, { [id]: 'whole' }, worstCombine(f.plan.length, modelOf(f)));
   }
 
   private roomFor(bookId: string, reserve: number): boolean {
@@ -687,7 +743,7 @@ class Job {
     const put = await this.d.library.store(f.book_id, {
       ingester_version: f.ingester_version,
       text_sha256: f.text_sha256,
-      model: SUMMARY_MODEL,
+      model: modelOf(f),
       whole_book: f.whole_book,
       sections: f.plan.map((s, i) => ({ first_ord: s.first_ord, last_ord: s.last_ord, summary: f.summaries[i] })),
     });
@@ -752,6 +808,8 @@ class Job {
       if (this.flights.has(p.book_id)) return false;
       const s = skips.get(P_SKIP + p.book_id);
       if (!s || s.pack_etag !== p.pack_etag) return true;
+      // Declined by Haiku before the fallback existed: one more go, on the fallback.
+      if (s.why === 'failed' && s.reason === DECLINED_REASON) return true;
       return s.retry_at !== null && s.retry_at <= now;
     });
     this.meta.backlog = {
@@ -805,6 +863,10 @@ class Job {
     if (!source.text_sha256) return skip('failed', 'its pack carries no text_sha256');
     const plan = planSections(source.chapters);
     if (plan.length === 0) return skip('failed', 'its pack holds no text');
+    // A book Haiku declined before the fallback existed starts on the fallback.
+    const before = await this.d.store.get<Skip>(P_SKIP + p.book_id);
+    const declinedBefore = before?.why === 'failed' && before.reason === DECLINED_REASON;
+    const model = declinedBefore ? SUMMARY_FALLBACK_MODEL : SUMMARY_MODEL;
 
     const f: Flight = {
       book_id: p.book_id,
@@ -822,11 +884,14 @@ class Job {
       spent_usd: 0,
       reserve_usd: 0,
       batch: null,
+      ...(declinedBefore ? { model } : {}),
     };
     // Checked here as well, so a book there is no money for is never counted as
     // started and leaves no record behind.
-    const reserve = worstSections(plan.map((s) => s.bytes)) + worstCombine(plan.length);
+    const reserve = worstSections(plan.map((s) => s.bytes), model) + worstCombine(plan.length, model);
     if (!this.roomFor(f.book_id, reserve)) return;
+    // It was counted as set aside; it is being tried again, so it no longer is.
+    if (declinedBefore) this.meta.books_failed = Math.max(0, this.meta.books_failed - 1);
     this.meta.books_started += 1;
     await this.submitSections(f, source);
   }

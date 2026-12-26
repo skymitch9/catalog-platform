@@ -27,6 +27,8 @@ import {
   summaryStatus,
   summaryTick,
   usageUsd,
+  DECLINED_REASON,
+  SUMMARY_FALLBACK_MODEL,
   type BatchApi,
   type BatchRequest,
   type BatchResult,
@@ -449,15 +451,45 @@ describe('answers that are not summaries', () => {
     assert.equal(w.stored.size, 1);
   });
 
-  it('a refusal ends that book, and not the others', async () => {
+  it('a refusal retries that book once on the fallback; refused there too, it is set aside, and not the others', async () => {
     const w = world(['alpha', 'beta']);
-    const bad = new Set<string>();
-    w.api.outcome = (id) => (bad.has(id) ? { stop_reason: 'refusal', text: 'I can’t' } : {});
-    await w.tick(1);
-    for (const r of w.sentFor('alpha')) bad.add(r.custom_id);
-    await w.tick(6);
+    w.api.outcome = (id) => (w.sentFor('alpha').some((r) => r.custom_id === id) ? { stop_reason: 'refusal', text: 'I can’t' } : {});
+    await w.tick(10);
     assert.deepEqual([...w.stored.keys()], ['beta']);
-    assert.equal(w.sentFor('alpha').length, 1);
+    const alpha = w.sentFor('alpha');
+    assert.equal(alpha.length, 2, 'Haiku once, the fallback once');
+    assert.equal(alpha[1]!.params.model, SUMMARY_FALLBACK_MODEL);
+    assert.equal((await w.status()).books_set_aside, 1);
+    assert.match((await w.status()).last_error ?? '', /both models declined/);
+  });
+
+  it('🔴 owner 2026-12-26 "i want it fixed": Haiku declines, the fallback writes it, and it is stored', async () => {
+    const w = world(['alpha']);
+    w.api.outcome = (id) => {
+      const r = w.sentFor('alpha').find((x) => x.custom_id === id);
+      return r && r.params.model !== SUMMARY_FALLBACK_MODEL ? { stop_reason: 'refusal' } : {};
+    };
+    await w.tick(10);
+    assert.equal(w.stored.size, 1);
+    const fallback = w.sentFor('alpha').filter((r) => r.params.model === SUMMARY_FALLBACK_MODEL);
+    assert.ok(fallback.length >= 1);
+    // Adaptive thinking is always on for the fallback: no `thinking` field, low effort.
+    assert.equal('thinking' in fallback[0]!.params, false);
+    assert.deepEqual(fallback[0]!.params.output_config, { effort: 'low' });
+    assert.equal((w.stored.get('alpha') as { model: string }).model, SUMMARY_FALLBACK_MODEL);
+    assert.equal((await w.status()).books_set_aside, 0);
+  });
+
+  it('a book declined BEFORE the fallback existed gets one more go, on the fallback', async () => {
+    const w = world(['alpha']);
+    w.data.set('gsum:skip:alpha', { pack_etag: 'etag-alpha', why: 'failed', reason: DECLINED_REASON, at: 0, retry_at: null });
+    await w.tick(10);
+    assert.equal(w.stored.size, 1);
+    assert.equal(w.sentFor('alpha')[0]!.params.model, SUMMARY_FALLBACK_MODEL);
+  });
+
+  it('the fallback is priced at its own rate, with no long-prompt tier', () => {
+    assert.equal(usageUsd({ input_tokens: 200_000, output_tokens: 1_000 }, SUMMARY_FALLBACK_MODEL), (200_000 * 1.0 + 1_000 * 5.0) / 1_000_000);
   });
 
   it('⚠️ a refused key or spend limit stops the tick and is not held against the books', async () => {
@@ -664,7 +696,7 @@ describe('health', () => {
     await w.tick(3);
     const out = JSON.stringify(await w.status());
     assert.doesNotMatch(out, /alpha|beta|SECRET|gs1_|summarise this/i);
-    assert.match(out, /declined to summarise/);
+    assert.match(out, /declined/);
   });
 
   /** The object, answering with everything it knows. */
