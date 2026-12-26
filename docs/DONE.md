@@ -9,6 +9,16 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-26 ~12:00 Phoenix — admin role text matches Drive; Jamie's shelves join the household cards; padhard shows as "Diva"
+
+- Owner *"Fix it"* (the stale role text): `apps/auth-worker/src/role-ladder.ts` summaries — member: Shelf, no Drive; contributor: GABI view + `!Uploads` upload, no sharing; moderator: Drive links + GABI edit (`cc91eb5`; mirrored in `docs/info/role-ladder.md`). Verified live on heygabi.ai/admin: new phrases present, old ones absent.
+- Owner *"why does Jamie have 2 cards, add her cards to the existing cards like Samantha and Sky. Also change Samantha to Diva"*: Jamie's `library3` (Bamie) and `games2` (Jamie) were unclaimed by any front-door cell, so `apex-catalog-cards.js` appended a card for each. Now Books declares `library library2 library3` and Games declares `games games2` with the Books one-link-per-shelf shape (`14fff75`). The label rename is migration `0025_library2_label_diva.sql` + `SEED_CATALOGS` (`62645a4`); `owner_name` stays Samantha, so the designation line still reads "Skylar’s, Samantha’s and Jamie’s · physical copies". Verified live on heygabi.ai: Books links "!Sky, Diva, Bamie", Games links "Skylar's board games, Jamie" (after the index's 5-minute cache turned over).
+- ⚠️ The first auth-worker dispatch (run 51990484622) FAILED CI's whole-suite gate and deployed nothing: the hand-deployed summaries ceiling raise (18 → 21) had not updated the discord-worker test that pins `wrangler.toml`. Fixed (`cf60f66`); full suite green locally (every workspace) and in CI. Deploys: auth-worker with D1 migration run 51991172209, heygabi-home run 51991474204, both success.
+
+The TODO row this closes, verbatim:
+
+- ☐ **Admin page role text is stale after stage 2** (found 2026-12-26): heygabi.ai/admin describes `member` as having "view access on the GABI Drive folder" and `contributor` as "upload files to Drive". Drive now follows the ladder (member: none; contributor: GABI view + `!Uploads` upload). Fix the role descriptions wherever the admin page reads them.
+
 ## ✅ 2026-12-26 ~11:30 Phoenix — two Drive-divestment rows closed by today's work
 
 The dev-review deploy happened and went live (owner *"Yes, go live"*, 04:48Z); contributors can no longer change sharing: stage 2 made them GABI readers and `!Uploads` has `writersCanShare=false` (entries below). The rows, verbatim:
