@@ -480,6 +480,13 @@ describe('answers that are not summaries', () => {
     assert.equal((await w.status()).books_set_aside, 0);
   });
 
+  it('a previously declined book goes to the FRONT of the queue', async () => {
+    const w = world(['alpha', 'beta', 'zeta']);
+    w.data.set('gsum:skip:zeta', { pack_etag: 'etag-zeta', why: 'failed', reason: DECLINED_REASON, at: 0, retry_at: null });
+    await w.tick(1);
+    assert.ok(w.sentFor('zeta').length >= 1, 'zeta started on the first tick despite sorting last');
+  });
+
   it('a book declined BEFORE the fallback existed gets one more go, on the fallback', async () => {
     const w = world(['alpha']);
     w.data.set('gsum:skip:alpha', { pack_etag: 'etag-alpha', why: 'failed', reason: DECLINED_REASON, at: 0, retry_at: null });

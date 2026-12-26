@@ -812,6 +812,12 @@ class Job {
       if (s.why === 'failed' && s.reason === DECLINED_REASON) return true;
       return s.retry_at !== null && s.retry_at <= now;
     });
+    // Books declined before the fallback existed go first: they waited longest.
+    const declined = (id: string) => {
+      const s = skips.get(P_SKIP + id);
+      return s?.why === 'failed' && s.reason === DECLINED_REASON;
+    };
+    startable.sort((a, b) => Number(declined(b.book_id)) - Number(declined(a.book_id)));
     this.meta.backlog = {
       at: now,
       packs: got.backlog.packs,
