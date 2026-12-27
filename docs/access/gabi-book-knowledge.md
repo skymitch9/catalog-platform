@@ -402,6 +402,7 @@ Public, so it carries counts, times and `says` (the state in one sentence), and 
 | "Stopped at this month's spending ceiling" | leave it until the 1st, or raise `GABI_SUMMARIES_MAX_USD` |
 | `last_error` with HTTP 400, 401 or 429 | the account: credit, spend limit, key or rate. Nothing is held against the books; it tries again each tick |
 | `books_set_aside` | books with no usable summary after 3 tries (tried again after 7 days), or that the model declined. The log line names them; health does not, because it is public |
+| `books_pending` above `books_set_aside` with 0 in flight | wait 30 minutes and read again. It is a snapshot refreshed at most every half hour, so it lags the books that just finished (misread as "held back" 2026-12-26) |
 
 ### The money: `GET https://discord.heygabi.ai/admin/gabi/summaries`
 

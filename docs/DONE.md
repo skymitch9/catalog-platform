@@ -9,6 +9,12 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-26 ~22:15 Phoenix — no held-back books: the 3 "unidentified" ones had finished
+
+Supersedes the "3 books the job is holding back" claim in the ~13:11 entry below, which was wrong. `/api/health` (tick 05:10Z on the 27th) now reads `books_pending` 1, `books_set_aside` 1, 0 in flight. The one left is We All Fall Down. `books_pending` is packs minus current summaries, matched per book by etag in audiobook-worker's `summaryBacklog`, so a held-back or unreadable pack would still be counted in it.
+
+Why it read 4: that count is a snapshot the job refreshes at most every 30 minutes (`BACKLOG_IDLE_MS`), while done / in flight are live, so it lagged the last books to finish. No list of skip reasons was built (owner had said *"find them"*); there is nothing for it to show.
+
 ## ✅ 2026-12-26 ~13:11 Phoenix — book summaries backlog finished
 
 `/api/health` at 20:11Z: *"Up to date. It checks for new books every half hour."* — 1,511 books summarised, 0 in flight, 1 set aside (We All Fall Down, `bio` from both models), under the raised $21 monthly ceiling. ⚠️ `books_pending` still reads 4: We All Fall Down plus 3 books the job is holding back without counting them as set aside (a skip reason such as an empty or unreadable pack, or a week-long retry). Not identified: neither health nor the owner route lists skip reasons, so naming them needs a small read-only addition (skip reasons on `/admin/gabi/summaries`). New books keep being summarised as they are packed.
