@@ -22,6 +22,16 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
+## ☐ Unhandled errors answered with the raw error message (2026-12-29, from the pilot session's signed-out check; owner: *"I don't need a contact, look at the rest"*)
+
+Five Workers ended `app.onError` with `detail: err.message`, and the index Worker's photo scanner did the same in its own catch. No live case was seen; found by reading the code. No contact page or security.txt: the owner said no.
+
+- [x] Built and tested on `fix/plain-internal-errors` in three repos: `internalErrorBody()` in `packages/estate-auth/src/refusals.ts` words the answer and mints a short reference. The real message goes to `console.error` and, for the three Workers here, the event ring's `request_id`.
+- [x] Self-check false alarms: RO1 (AB32's PUT was missing from the allowlist) and D6 (the public sentence named a setting ending in `_USD`; it now says "the ceiling is raised").
+- [ ] Merge, **this repo first**: the library and games Workers copy `packages/estate-auth` from this repo's `main` at build time.
+- [ ] Deploy auth, index, audiobook and discord from here; library, padhard and bamie; boardgames and bamie-games (and games2 if it is still live).
+- [ ] After: self-check 160/160. A live 500 has not been provoked and should not be.
+
 ## ☐ OWNER ASK 2026-12-25 — stop sending people to Drive for books (verbatim: *"I want to divest having people go to drive to download books / Can they download files from shelf? / I don't want to remove it since it does backups and people can upload books there but I don't want too many people accessing my content so we don't spook google"*)
 
 Drive STAYS (backups + uploads). Only the *reader* path moves off it. Found 2026-12-25, read from code, nothing changed yet:

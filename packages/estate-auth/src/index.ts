@@ -44,7 +44,9 @@ export { declareAuthPosture, type EstateAuthConfig } from './config.js';
 export {
   UNAUTHENTICATED,
   estateSignInRefusal,
+  internalErrorBody,
   unauthenticatedRefusal,
+  type InternalErrorBody,
   type RefusalClauses,
   type UnauthenticatedRefusal,
 } from './refusals.js';

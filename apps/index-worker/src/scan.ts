@@ -106,7 +106,8 @@ scanRoutes.post('/scan/shelf', async (c) => {
       // parse, 429 rate limited, 413 too large for the model).
       return c.json({ error: 'vision_failed', detail: err.message, retryable: err.retryable }, err.status as 400 | 401 | 403 | 413 | 422 | 429 | 502 | 503);
     }
-    console.error('scan/shelf unhandled', err);
-    return c.json({ error: 'internal', detail: err instanceof Error ? err.message : String(err) }, 500);
+    // Unplanned: the app's one error handler logs it and words it, so the raw
+    // message never reaches the visitor.
+    throw err instanceof Error ? err : new Error(String(err));
   }
 });

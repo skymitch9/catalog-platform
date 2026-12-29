@@ -29,6 +29,7 @@
 
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { internalErrorBody } from '@platform/estate-auth';
 import { reportEvent } from '@platform/estate-events';
 import type { Env } from './env.js';
 import { machineRoutes } from './machine-route.js';
@@ -161,7 +162,8 @@ function readCors() {
 app.notFound((c) => c.json({ error: 'not_found', path: c.req.path }, 404));
 
 app.onError((err, c) => {
-  console.error('unhandled', err);
+  const body = internalErrorBody();
+  console.error('unhandled', body.ref, err);
   // ⚠️ LOG *AND* REPORT — never report instead of logging. Workers Logs still
   // has everything; the ring carries the handful of lines that should be in
   // front of someone looking at a red row on /status after the fact, with no
@@ -183,9 +185,10 @@ app.onError((err, c) => {
     level: 'error',
     message: err.message || 'unhandled error',
     route: new URL(c.req.url).pathname,
+    request_id: body.ref,
     detail: (err.stack || '').slice(0, 2000),
   });
-  return c.json({ error: 'internal', detail: err.message }, 500);
+  return c.json(body, 500);
 });
 
 // Exported for the wiring tests (test/auth.test.ts), which exercise THIS app

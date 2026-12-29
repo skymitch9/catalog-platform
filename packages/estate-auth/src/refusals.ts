@@ -123,3 +123,31 @@ export function estateSignInRefusal(surface: string): UnauthenticatedRefusal {
     how: 'Sign in at https://heygabi.ai and try again. If signing in does not help, ask the estate owner to admit your account.',
   });
 }
+
+/** The body of an unhandled 500. `ref` is what ties it to the log line. */
+export interface InternalErrorBody {
+  error: 'internal';
+  detail: string;
+  ref: string;
+}
+
+/**
+ * What a visitor is told when a Worker hits an error nobody caught.
+ *
+ * ⚠️ TAKES NO ERROR, ON PURPOSE. Until 2026-12-29 five Workers answered
+ * `detail: err.message`, and an unhandled message can carry SQL or an upstream
+ * reply. With no parameter there is nothing to leak: the real message goes to
+ * `console.error` (and the event ring) beside `ref`, and only `ref` leaves.
+ *
+ * `detail` stays a string because the web clients read it as one.
+ */
+export function internalErrorBody(): InternalErrorBody {
+  const ref = crypto.randomUUID().slice(0, 8);
+  return {
+    error: 'internal',
+    detail:
+      'Something went wrong on our side. This is not about your account or your access. ' +
+      `Try again in a moment. If it keeps happening, tell the site owner and quote reference ${ref}.`,
+    ref,
+  };
+}

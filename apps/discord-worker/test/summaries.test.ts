@@ -567,6 +567,8 @@ describe('⚠️ the dollar ceiling', () => {
     assert.ok(w.sent.length > 0 && w.sent.length < 12, `sent ${w.sent.length}`);
     assert.ok(s.spent_usd_this_month + s.reserved_usd <= 0.01);
     assert.match(s.says, /this month’s spending ceiling/);
+    // The same test as the estate probe's D6: a setting named ..._USD reads as money there.
+    assert.doesNotMatch(s.says, /usd|\$\s*\d/i);
 
     // And however it plays out, the total never passes it.
     w.api.finish = true;

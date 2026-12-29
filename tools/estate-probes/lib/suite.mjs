@@ -84,6 +84,7 @@ export const NON_GET_ALLOWLIST = new Set([
   'index:I6:POST', // /api/scan/shelf — tokenless, gate refuses before money is spent
   'library:L1:POST', // /api/scan-jobs/barcode — tokenless, gate refuses first
   'ab-worker:AB12:POST', // /api/gate/shadow — 204 by design, logs only, stores nothing
+  'ab-worker:AB32:PUT', // /api/book/:id/summary — no app token, refused before the body is read
 ]);
 
 function auditMethodDiscipline() {

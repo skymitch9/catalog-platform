@@ -1100,7 +1100,7 @@ function says(
   if (meta.ceiling?.month === month) {
     return (
       'Stopped at this month’s spending ceiling. It carries on next month (UTC), or when ' +
-      'GABI_SUMMARIES_MAX_USD is raised.'
+      'the ceiling is raised.'
     );
   }
   if (sample !== 'all' && meta.books_started >= sample) {

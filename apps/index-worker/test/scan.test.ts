@@ -334,3 +334,25 @@ test('F5: the /api/scan/shelf preflight allows POST from the apex', async () => 
   assert.match(allowMethods, /POST/, `preflight must allow POST, got "${allowMethods}"`);
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://heygabi.ai');
 });
+
+test('⚠️ an error that is not a VisionError reaches the app handler, and its text stays in the log', async (t) => {
+  const logged: unknown[][] = [];
+  t.mock.method(console, 'error', (...args: unknown[]) => void logged.push(args));
+  const env = ownerEnv();
+  Object.defineProperty(env, 'ANTHROPIC_API_KEY', {
+    get() {
+      throw new Error('upstream said: secret-body');
+    },
+  });
+  const body = JSON.stringify({ data: TINY_JPEG_BASE64, mediaType: 'image/jpeg' });
+  const res = await app.request('/api/scan/shelf', { method: 'POST', body }, env as never, {
+    waitUntil() {},
+    passThroughOnException() {},
+    props: {},
+  } as never);
+  assert.equal(res.status, 500);
+  const text = await res.text();
+  assert.doesNotMatch(text, /secret-body/);
+  assert.equal(JSON.parse(text).error, 'internal');
+  assert.match(String(logged.find((a) => a[0] === 'unhandled')?.[2]), /secret-body/);
+});
