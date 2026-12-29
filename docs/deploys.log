@@ -189,3 +189,7 @@
 2026-12-26T06:56:00Z	estate-discord	b07abce	claude-session (owner: "i want it fixed")	946e64cc-2c5f-4b13-818e-b958d99f61b6	summaries: previously declined books first in the queue; clean tree
 2026-12-26T14:12:00Z	estate-discord	142a4cb	claude-session (owner: "Retry it with logging")	493df87b-a070-48a3-8e78-0ed43228de54	summaries: refusal category/explanation recorded and logged; books both models declined before get one retry from Haiku; clean tree
 2026-12-26T17:37:00Z	estate-discord	6a92c01	claude-session (owner: "Yes raise cap")	ba18629f-b4f2-4aae-9c3e-f39b3395adf6	summaries: monthly ceiling raised to finish the backlog; clean tree
+2026-12-29T16:51:19Z	estate-discord	28fe5d7	claude-session (owner: "Yes, go live")	f0c88bda-7571-4502-b86b-0a5553cd89f1	summaries status no longer names a setting (probe D6)
+2026-12-29T16:52:51Z	index-worker	28fe5d7	claude-session via CI run 52568092941 (owner: "Yes, go live")	9a6743ec-9bb5-48dd-ab1a-909f198b03ba	unhandled errors answer in words with a reference
+2026-12-29T16:54:56Z	estate-auth	28fe5d7	claude-session via CI run 52568434608 (owner: "Yes, go live")	266a9c1b-0ffc-4075-84ae-c9132cc15907	unhandled errors answer in words with a reference
+2026-12-29T16:57:00Z	audiobook-worker	28fe5d7	claude-session via CI run 52568812441 (owner: "Yes, go live")	2370850b-fd89-4d87-97bc-54bde75e68d0	unhandled errors answer in words with a reference

@@ -9,6 +9,27 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-29 ~09:57 Phoenix — unhandled errors answer in words, live on all nine Workers
+
+Owner: "Yes, merge it" for each of catalog-platform#1, library_catalog#1 and Board_Game_Catalog#1, then "Yes, go live". `games2` is not configured and does not answer, so nine is all of them.
+
+- Verified live: `/api/health` ok on all nine; estate self-check **160 passed, 0 failed** at 16:57Z (was 158/160).
+- Not verified live: the new sentence itself, because no real 500 was provoked. Tests force one through each of the five Workers' code.
+- Left as they were: the `error: 'misconfigured'` answers still send `err.message`; the throws read behind them in `packages/estate-auth` are fixed text, but not every one was traced.
+- Gotcha: `discord.heygabi.ai/api/health` kept the old wording for up to four minutes after the deploy, until the Durable Object restarted on the new code.
+
+The TODO entry this closes, verbatim:
+
+### ☐ Unhandled errors answered with the raw error message (2026-12-29, from the pilot session's signed-out check; owner: *"I don't need a contact, look at the rest"*)
+
+Five Workers ended `app.onError` with `detail: err.message`, and the index Worker's photo scanner did the same in its own catch. No live case was seen; found by reading the code. No contact page or security.txt: the owner said no.
+
+- [x] Built and tested on `fix/plain-internal-errors` in three repos: `internalErrorBody()` in `packages/estate-auth/src/refusals.ts` words the answer and mints a short reference. The real message goes to `console.error` and, for the three Workers here, the event ring's `request_id`.
+- [x] Self-check false alarms: RO1 (AB32's PUT was missing from the allowlist) and D6 (the public sentence named a setting ending in `_USD`; it now says "the ceiling is raised").
+- [ ] Merge, **this repo first**: the library and games Workers copy `packages/estate-auth` from this repo's `main` at build time.
+- [ ] Deploy auth, index, audiobook and discord from here; library, padhard and bamie; boardgames and bamie-games (and games2 if it is still live).
+- [ ] After: self-check 160/160. A live 500 has not been provoked and should not be.
+
 ## ✅ 2026-12-26 ~22:15 Phoenix — no held-back books: the 3 "unidentified" ones had finished
 
 Supersedes the "3 books the job is holding back" claim in the ~13:11 entry below, which was wrong. `/api/health` (tick 05:10Z on the 27th) now reads `books_pending` 1, `books_set_aside` 1, 0 in flight. The one left is We All Fall Down. `books_pending` is packs minus current summaries, matched per book by etag in audiobook-worker's `summaryBacklog`, so a held-back or unreadable pack would still be counted in it.
