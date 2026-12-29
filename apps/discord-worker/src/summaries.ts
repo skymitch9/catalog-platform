@@ -87,10 +87,13 @@ export const DEFAULT_SAMPLE = 5;
  *  same job summarises newly packed books for good, and a lifetime figure would
  *  end that the day the first full run used it up.
  *  Unset means the default. ⚠️ Unreadable means ZERO: `spent >= NaN` is never
- *  true, so a typo here would otherwise remove the ceiling altogether. */
-export function maxUsd(env: Pick<SummariesVars, 'GABI_SUMMARIES_MAX_USD'>): number {
+ *  true, so a typo here would otherwise remove the ceiling altogether.
+ *  Exactly `none` means no ceiling, returned as null (the owner's choice,
+ *  2026-12-29). What was spent is recorded either way. */
+export function maxUsd(env: Pick<SummariesVars, 'GABI_SUMMARIES_MAX_USD'>): number | null {
   const raw = (env.GABI_SUMMARIES_MAX_USD ?? '').trim();
   if (!raw) return DEFAULT_MAX_USD;
+  if (raw.toLowerCase() === 'none') return null;
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -740,13 +743,15 @@ class Job {
   }
 
   private roomFor(bookId: string, reserve: number): boolean {
+    const max = maxUsd(this.d.vars);
+    if (max === null) return true;
     const month = utcMonth(this.d.now());
     // ⚠️ Only the SPENDING is this month's. Work still out counts whenever it was
     // sent, because it is charged when it comes back.
     let out = (this.meta.spent_by_month[month] ?? 0) + reserve;
     for (const f of this.flights.values()) if (f.book_id !== bookId) out += f.reserve_usd;
-    if (out <= maxUsd(this.d.vars)) return true;
-    this.meta.ceiling ??= { at: this.d.now(), max: maxUsd(this.d.vars), month };
+    if (out <= max) return true;
+    this.meta.ceiling ??= { at: this.d.now(), max, month };
     return false;
   }
 
@@ -1024,7 +1029,8 @@ export interface SummaryStatus {
   spent_usd_this_month: number;
   spent_usd_total: number;
   reserved_usd: number;
-  max_usd_per_month: number;
+  /** Null when there is no ceiling. */
+  max_usd_per_month: number | null;
   projected_usd_all_books: number | null;
   shadow_worst_case_usd_all_books: number | null;
   largest_prompt_tokens: number;

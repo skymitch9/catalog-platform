@@ -199,12 +199,13 @@ describe('the levers fail toward not spending', () => {
   });
 
   // ⚠️ Shipped off, then turned ON by the owner 2026-12-25 ("Just run it", estate chat):
-  // the whole backlog, under a monthly ceiling: $18, raised to $21 on 2026-12-26 ("Yes raise cap").
+  // the whole backlog, under a monthly ceiling: $18, raised to $21 on 2026-12-26 ("Yes raise cap"),
+  // removed on 2026-12-29 ("remove this limit, we dont need it").
   // Changing either line again is his call.
   it('⚠️ wrangler.toml states the owner-chosen posture, the ceiling and the sample, and no secret', () => {
     const toml = readFileSync(resolve(HERE, '../wrangler.toml'), 'utf8');
     assert.match(toml, /^GABI_SUMMARIES = "on"\r?$/m);
-    assert.match(toml, /^GABI_SUMMARIES_MAX_USD = "21"\r?$/m);
+    assert.match(toml, /^GABI_SUMMARIES_MAX_USD = "none"\r?$/m);
     assert.match(toml, /^GABI_SUMMARIES_SAMPLE = "all"\r?$/m);
     assert.doesNotMatch(toml, /^ESTATE_APP_TOKEN_SUMMARIES\s*=/m);
   });
@@ -583,6 +584,26 @@ describe('⚠️ the dollar ceiling', () => {
     w.vars.GABI_SUMMARIES_MAX_USD = '1';
     await w.tick(20);
     assert.equal(w.stored.size, 12);
+  });
+
+  it('only the word "none" removes it, and a job stopped at a ceiling carries on', async () => {
+    assert.equal(maxUsd({ GABI_SUMMARIES_MAX_USD: 'none' }), null);
+    assert.equal(maxUsd({ GABI_SUMMARIES_MAX_USD: ' None ' }), null);
+    for (const v of ['non', 'no', 'unlimited', 'null']) assert.equal(maxUsd({ GABI_SUMMARIES_MAX_USD: v }), 0);
+
+    const ids = Array.from({ length: 12 }, (_, i) => `b${String(i).padStart(2, '0')}`);
+    const w = world(ids, { GABI_SUMMARIES_MAX_USD: '0.01' });
+    await w.tick(200);
+    assert.ok(w.stored.size < 12);
+    assert.match((await w.status()).says, /spending ceiling/);
+
+    w.vars.GABI_SUMMARIES_MAX_USD = 'none';
+    await w.tick(200);
+    const end = await w.status();
+    assert.equal(w.stored.size, 12);
+    assert.equal(end.max_usd_per_month, null);
+    assert.ok(end.spent_usd_this_month > 0.01, 'what was spent is still recorded');
+    assert.doesNotMatch(end.says, /ceiling/);
   });
 
   it('a ceiling of zero sends nothing', async () => {

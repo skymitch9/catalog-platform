@@ -391,7 +391,7 @@ export interface Env {
    * in whether stored summaries are used: that is `GABI_SUMMARY_TOOL`.
    */
   GABI_SUMMARIES?: string;
-  /** The job's ceiling in dollars per UTC calendar month. Unset is 18;
+  /** The job's ceiling in dollars per UTC calendar month. `none` is no ceiling; unset is 18;
    *  unreadable is ZERO. */
   GABI_SUMMARIES_MAX_USD?: string;
   /** How many books the job may ever start. Unset is 5; `"all"` runs the rest. */

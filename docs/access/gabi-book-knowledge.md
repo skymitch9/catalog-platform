@@ -351,7 +351,7 @@ refused, never served.
 | Var | Values | Ships as |
 |---|---|---|
 | `GABI_SUMMARIES` | `off`; `shadow` (logs what it would send, spends nothing); `on` (runs). Says nothing about whether stored summaries are USED | `off` |
-| `GABI_SUMMARIES_MAX_USD` | ceiling in dollars **per UTC calendar month**: what was charged this month, plus the worst case of everything still out, whenever it was sent. Unreadable means 0 | `18` |
+| `GABI_SUMMARIES_MAX_USD` | ceiling in dollars **per UTC calendar month**: what was charged this month, plus the worst case of everything still out, whenever it was sent. `none` = no ceiling, **the live setting since 2026-12-29** (owner: *"remove this limit, we dont need it"*). Unreadable means 0 | `18` |
 | `GABI_SUMMARIES_SAMPLE` | how many books may ever be started, or `all`. A new month does not lift it | `5` |
 | `GABI_SUMMARY_TOOL` | `on` offers GABI `book_summary` on recap turns; anything else does not. Independent of `GABI_SUMMARIES` both ways | `off` |
 
@@ -399,7 +399,7 @@ Public, so it carries counts, times and `says` (the state in one sentence), and 
 |---|---|
 | `ready: false` | one of the two secrets is missing. With the posture on, the job does nothing |
 | "The sample is finished…" | the owner's decision, above |
-| "Stopped at this month's spending ceiling" | leave it until the 1st, or raise `GABI_SUMMARIES_MAX_USD` |
+| "Stopped at this month's spending ceiling" | leave it until the 1st, raise `GABI_SUMMARIES_MAX_USD`, or set it to `none` |
 | `last_error` with HTTP 400, 401 or 429 | the account: credit, spend limit, key or rate. Nothing is held against the books; it tries again each tick |
 | `books_set_aside` | books with no usable summary after 3 tries (tried again after 7 days), or that the model declined. The log line names them; health does not, because it is public |
 | `books_pending` above `books_set_aside` with 0 in flight | wait 30 minutes and read again. It is a snapshot refreshed at most every half hour, so it lags the books that just finished (misread as "held back" 2026-12-26) |
@@ -419,7 +419,7 @@ await (await fetch('https://discord.heygabi.ai/admin/gabi/summaries',
 |---|---|
 | `spent_usd_this_month`, `spent_usd_total` | what the returned `usage` adds up to at batch prices, charged to the month a batch comes back in. The Console is the authority on what was billed |
 | `reserved_usd` | the worst case of what is still out |
-| `max_usd_per_month` | the ceiling as the job reads it. 0 when the var is unreadable |
+| `max_usd_per_month` | the ceiling as the job reads it. `null` = no ceiling, 0 = the var is unreadable |
 | `projected_usd_all_books` | the finished books' cost per byte of text, times all the text |
 | `shadow_worst_case_usd_all_books` | the same from a shadow run, priced at the worst case, so expect it to be high |
 | `largest_prompt_tokens` | must stay under 100,000, where the price goes up five times |
