@@ -193,3 +193,4 @@
 2026-12-29T16:52:51Z	index-worker	28fe5d7	claude-session via CI run 52568092941 (owner: "Yes, go live")	9a6743ec-9bb5-48dd-ab1a-909f198b03ba	unhandled errors answer in words with a reference
 2026-12-29T16:54:56Z	estate-auth	28fe5d7	claude-session via CI run 52568434608 (owner: "Yes, go live")	266a9c1b-0ffc-4075-84ae-c9132cc15907	unhandled errors answer in words with a reference
 2026-12-29T16:57:00Z	audiobook-worker	28fe5d7	claude-session via CI run 52568812441 (owner: "Yes, go live")	2370850b-fd89-4d87-97bc-54bde75e68d0	unhandled errors answer in words with a reference
+2026-12-29T17:02:38Z	estate-discord	3a26de5	claude-session (owner: "remove this limit, we dont need it")	8d9d1f74-9dec-45b0-8502-83ae425a3e45	summaries: no monthly ceiling (GABI_SUMMARIES_MAX_USD=none)
