@@ -75,7 +75,7 @@
 
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { declareAuthPosture, resolveIdentity } from '@platform/estate-auth';
+import { declareAuthPosture, internalErrorBody, resolveIdentity } from '@platform/estate-auth';
 import { reportEvent } from '@platform/estate-events';
 import { parseServiceAccount } from '@platform/firebase-sa';
 import { appCheckRoutes } from './app-check.js';
@@ -129,7 +129,8 @@ const app = new Hono<{ Bindings: Env }>();
  * into a loop.
  */
 app.onError((err, c) => {
-  console.error('unhandled', err);
+  const body = internalErrorBody();
+  console.error('unhandled', body.ref, err);
   reportEvent(c.executionCtx, {
     endpoint: c.env.ESTATE_AUTH_URL ?? 'https://auth.heygabi.ai',
     token: c.env.ESTATE_EVENTS_TOKEN,
@@ -137,9 +138,10 @@ app.onError((err, c) => {
     level: 'error',
     message: err.message || 'unhandled error',
     route: new URL(c.req.url).pathname,
+    request_id: body.ref,
     detail: (err.stack || '').slice(0, 2000),
   });
-  return c.json({ error: 'internal', detail: err.message }, 500);
+  return c.json(body, 500);
 });
 
 /**

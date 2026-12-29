@@ -14,7 +14,7 @@
 
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { declareAuthPosture } from '@platform/estate-auth';
+import { declareAuthPosture, internalErrorBody } from '@platform/estate-auth';
 import type { AppBindings } from './env.js';
 import { parseAdminOrigins, parseSessionOrigins } from './env.js';
 import { appCheckRoutes } from './app-check.js';
@@ -443,7 +443,8 @@ function sessionCors() {
 app.notFound((c) => c.json({ error: 'not_found', path: c.req.path }, 404));
 
 app.onError((err, c) => {
-  console.error('unhandled', err);
+  const body = internalErrorBody();
+  console.error('unhandled', body.ref, err);
   // ⚠️ THE HIGHEST-VALUE WRITER IN THE ESTATE, and the cheapest: every
   // unhandled error in the auth Worker now lands on /status's event ring
   // instead of only in a log nobody is tailing at 3am. It writes straight to
@@ -454,9 +455,10 @@ app.onError((err, c) => {
     level: 'error',
     message: err.message || 'unhandled error',
     route: new URL(c.req.url).pathname,
+    request_id: body.ref,
     detail: (err.stack || '').slice(0, 2000),
   });
-  return c.json({ error: 'internal', detail: err.message }, 500);
+  return c.json(body, 500);
 });
 
 // ---------------------------------------------------------------------------

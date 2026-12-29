@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   UNAUTHENTICATED,
   estateSignInRefusal,
+  internalErrorBody,
   unauthenticatedRefusal,
   type RefusalClauses,
 } from '../src/refusals.js';
@@ -96,4 +97,17 @@ test('⚠️ two Workers asking for the same refusal get the SAME sentence — t
 
 test('an empty surface name throws — an unnamed refusal is a bare status with punctuation', () => {
   assert.throws(() => estateSignInRefusal(''), /non-empty/);
+});
+
+// --- An unhandled error: words and a reference, never the error itself. ----
+
+test('⚠️ the unhandled-error body cannot be handed an error, so it cannot leak one', () => {
+  assert.equal(internalErrorBody.length, 0);
+  const body = internalErrorBody();
+  assert.deepEqual(Object.keys(body).sort(), ['detail', 'error', 'ref']);
+  assert.equal(body.error, 'internal');
+  assert.match(body.ref, /^[0-9a-f]{8}$/);
+  assert.ok(body.detail.includes(body.ref), 'the sentence quotes the reference');
+  assert.doesNotMatch(body.detail, /\b500\b/);
+  assert.notEqual(internalErrorBody().ref, body.ref);
 });
