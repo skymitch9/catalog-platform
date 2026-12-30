@@ -743,9 +743,9 @@ because until then the owner's 16:37 complaint is still true.
 
 Built on `feat/backup-keep-two`; what it does: [`access/backup-restore.md` §3.1b](access/backup-restore.md).
 
-- ☐ Merge (the owner's yes). **It deletes nothing yet**: the step runs without `--delete` and only names what would go. "The newest 8" stops with it.
-- ☐ Read the first real `retention` log: every store judged, every file checked against its checksum, the names are the ones expected.
-- ☐ Then `--delete`, as a change of its own with the owner's own yes. Read the log of the first night that deletes.
+- ☑ Merged report-only 2026-12-30 (`0e7690e`, owner: *"Yes, merge it"*). First real report, run `52797878532`: 14 stores judged, 80 of 80 files match their checksum, 22 files (19 versions) would go.
+- ☑ `--delete` added 2026-12-30 (owner: *"Yes, turn it on"*).
+- ☐ Read the `retention` log of the first run that deletes. A real delete through the API is untested until then.
 - ☐ `estate-auth` deploy with `R2_PRUNE_MODE = "off"`. No hurry: it is in shadow and deletes nothing.
 - ☐ Google Drive only grows: the uploader never deletes. A clean-up there needs its own design and yes.
 

@@ -459,7 +459,8 @@ node scripts/prune-r2-backups.mjs --from <folder laid out like the bucket> d1/es
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… node scripts/prune-r2-backups.mjs estate-backups d1/estate_auth
 ```
 
-🔴 **Report only until `--delete` stands in the workflow step** (see `docs/TODO.md`).
+🔴 **It deletes for good since 2026-12-30** (R2 has no trash). To stop it, take
+`--delete` out of the workflow step: it then only reports.
 
 ⚠️ **Google Drive is not pruned by this.** docker1's uploader copies every new
 version to Drive and never deletes there, so Drive grows until a clean-up of its
