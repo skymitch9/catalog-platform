@@ -45,3 +45,38 @@ test('syncControlsFromState survives a catalog without a chip', () => {
   assert.equal(asked.length, 1);
   assert.ok(finished, 'the function must run to its end, or the member list is never drawn');
 });
+
+// ---------------------------------------------------------------------------
+// The rest of a catalog's wiring on this page. games2/library3 could be SEEN in
+// a member's summary but not granted: no permission row, no role filter, and no
+// place in the page's CSP (owner, 2026-12-30: "fix Jamie's sites so we can give
+// people permission to them like the other sites").
+// ---------------------------------------------------------------------------
+
+const block = (name) => js.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`))?.[1] ?? '';
+const apps = [...block('APPS').matchAll(/key: '([^']+)'[^\n]*origin: '([^']+)'/g)].map((m) => ({ key: m[1], origin: m[2] }));
+const rows = [...block('SITE_ROWS').matchAll(/id: '([^']+)'[^\n]*catKeys: (MERGED_ROW|\[[^\]]*\]), roleSource: '([^']+)'/g)];
+const quoted = (s) => [...s.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+
+test('every catalog can be granted: it sits in exactly one permission row', () => {
+  const covered = rows.flatMap((r) => (r[2] === 'MERGED_ROW' ? quoted(block('MERGED_ROW')) : quoted(r[2])));
+  assert.deepEqual(covered.sort(), [...CATALOGS].sort());
+});
+
+test('every app-backed row has its site to ask, and a role filter in script and markup', () => {
+  const ids = rows.filter((r) => r[3] === 'app').map((r) => r[1]);
+  assert.deepEqual(apps.map((a) => a.key).sort(), [...ids].sort());
+  assert.deepEqual(quoted(block('ROLE_FILTER_KEYS')).sort(), rows.map((r) => r[1]).sort());
+  for (const r of rows) assert.ok(html.includes(`id="f-role-${r[1]}"`), `no role filter for ${r[1]}`);
+});
+
+test('the CSP of /admin and /admin/ lets the page reach every one of those sites', () => {
+  const headers = readFileSync(new URL('../_headers', ADMIN), 'utf8').split(/\r?\n/);
+  assert.ok(apps.length >= 5);
+  for (const path of ['/admin', '/admin/']) {
+    const at = headers.indexOf(path);
+    assert.ok(at >= 0, `${path} has no _headers rule`);
+    const csp = headers.slice(at, at + 5).find((l) => l.includes('Content-Security-Policy')) ?? '';
+    for (const a of apps) assert.ok(csp.match(/connect-src ([^;]*)/)?.[1].split(' ').includes(a.origin), `${path}: ${a.origin}`);
+  }
+});
