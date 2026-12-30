@@ -530,7 +530,7 @@ test('neither file holds a call that could remove, overwrite or send anything', 
   ];
   for (const [file, imports] of Object.entries(allowed)) {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-    assert.deepEqual(source.split('\n').filter((l) => /^\s*(?:import|export)\b.*\bfrom\b|^\s*import\s+['"]/.test(l)), imports, `${file}: imports`);
+    assert.deepEqual(source.split(/\r?\n/).filter((l) => /^\s*(?:import|export)\b.*\bfrom\b|^\s*import\s+['"]/.test(l)), imports, `${file}: imports`);
     // Prose may say what the plan "WOULD delete (…)"; code may not.
     const code = source.replace(/WOULD delete/g, '');
     for (const pattern of forbidden) assert.ok(!pattern.test(code), `${file} matches ${pattern}: ${code.match(pattern)?.[0]}`);
