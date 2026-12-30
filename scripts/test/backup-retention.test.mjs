@@ -286,8 +286,8 @@ test('a place nobody can take goes to the newest revision left: 4 always stay', 
   assert.deepEqual(ids(planSeries(old, START + 60 * DAY).keep), ids([old[6], old[5], old[4], old[3]]));
   assert.deepEqual(ids(planSeries(old, START + 6 * DAY + HOUR).keep), ids([old[6], old[5], old[4], old[0]]));
   // Cloudflare's choice comes first, so Drive does not keep its own beside it.
-  const pinned = new Set(ids([old[2], old[1]]));
-  assert.deepEqual(ids(planSeries(old, START + 60 * DAY, { pinned }).keep), ids([old[6], old[5], old[2], old[1]]));
+  const pinned = new Set(ids([old[1]]));
+  assert.deepEqual(ids(planSeries(old, START + 6 * DAY + HOUR, { pinned }).keep), ids([old[6], old[5], old[1], old[0]]));
 });
 
 /** Is one of these contents what the store held on a day 7 to 14 days back? */
