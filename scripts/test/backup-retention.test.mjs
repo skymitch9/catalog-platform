@@ -740,6 +740,8 @@ test('the report names every file and says it is a dry run', () => {
   for (const f of [...cloudflare, ...drive].filter((x) => !x.path.startsWith('docs/'))) assert.ok(report.includes(f.path), f.path);
   assert.match(report, /## docker1 outbox[\s\S]*WOULD delete, before anything else \(3 files/);
   assert.match(report, /only after the outbox copy is gone \(3 versions/);
+  const third = report.split('## docker1 outbox')[1].split('\n## ')[0].split('Kept in the outbox')[0];
+  for (const f of outbox) assert.ok(third.includes(f.path), f.path);
   assert.match(report, /## Not in the list[\s\S]*mystery\/file\.bin[\s\S]*## Stamp does not parse[\s\S]*latest\.audiobookshelf/);
   assert.match(report, /only after Cloudflare's copy is gone/);
   // Totals: what stays plus what goes is what was there.
