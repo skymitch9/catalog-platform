@@ -1,184 +1,179 @@
 #!/usr/bin/env node
 /**
- * Estate backup retention — keeps only the newest N objects per
- * "<kind>/<store>/" prefix in the private `estate-backups` R2 bucket,
- * deleting the rest (docs/access/backup-restore.md is the runbook).
+ * The nightly prune of the private `estate-backups` bucket: keeps the versions
+ * of each store that really DIFFER, up to 4, and deletes the rest. Runs as the
+ * `retention` job of `.github/workflows/backup.yml`.
  *
- * ## Why this shape
+ *   node scripts/prune-r2-backups.mjs estate-backups <kind/store> ...            # dry run
+ *   node scripts/prune-r2-backups.mjs estate-backups <kind/store> ... --delete   # for real
+ *   node scripts/prune-r2-backups.mjs --from <folder> <kind/store> ...           # dry run on local copies
  *
- * backup.yml writes one object per job-run per store, named
- * `estate-backups/<kind>/<store>/<UTC-timestamp>.<ext>` — the timestamp is
- * an ISO-8601-ish string (`20260815T191234Z`) with no separators other than
- * `T`/`Z`, which sorts lexicographically identically to chronologically. So
- * "keep the newest N" is exactly "keep the N keys that sort last" within
- * each prefix — no need to parse the timestamp out of the key at all.
+ * The rule, the order of the checks and what stops a store:
+ * `lib/backup-prune.mjs`. What counts as different: `lib/backup-contents.mjs`.
+ * Until 2026-12-30 this kept the newest 8, whatever was in them.
  *
- * Uses the same plain Cloudflare REST API `scripts/backup-r2.mjs` already
- * uses (list + delete, Bearer-token auth, no S3-compatible credentials) —
- * see that script's header comment for why REST and not `wrangler`/S3
- * (`wrangler r2 object` still has no `list` as of 4.123.0).
+ * - Without `--delete` nothing is deleted. `--from` cannot delete at all.
+ * - Every stored version is downloaded and opened each night, so an archive
+ *   that went bad shows the next day. A dry run does that too.
+ * - Exit 1 when a store was stopped or something failed. The workflow then
+ *   reports the run as failed on /status. The other stores are still done.
+ * - After an error while deleting, nothing more is deleted anywhere.
  *
- * ## Usage
+ * It needs Node 22.13+, `tar`, and for the bucket CLOUDFLARE_API_TOKEN and
+ * CLOUDFLARE_ACCOUNT_ID. No Worker is involved, so it also runs when the
+ * estate itself is down.
  *
- *   CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \
- *     node scripts/prune-r2-backups.mjs estate-backups d1/library-catalog d1/library-catalog-2nd ... --keep 8
- *
- * Each positional argument after the bucket name is a "<kind>/<store>"
- * prefix to prune independently. `--keep N` defaults to 8. Logs every key
- * kept and every key deleted; never touches a prefix with N or fewer
- * objects (nothing to delete, but still logged so a silent zero-object
- * prefix is visible, not silently "nothing happened").
- *
- * `--dry-run` lists what WOULD be deleted and deletes nothing. It prints one
- * `would-delete: <key>` line per object and a final `DRY RUN` banner, and it
- * still exercises every listing call, so a permission problem surfaces here
- * rather than on the night it matters.
- *
- * ## ⚠️ THIS SCRIPT IS NOT RETIRED AND MUST NOT BE — it is the recovery path
- *
- * From 2026-09-05 the same retention decision also runs as a Worker cron
- * (`apps/auth-worker/src/r2-prune.ts`, daily 10:41 UTC). That does NOT make
- * this file redundant, and `docs/access/RECOVERY.md`'s posture is why: recovery
- * runs when the platform is down, and a bucket-hygiene tool that needs the
- * estate's own Worker to be healthy is no use on the day the estate is not.
- * This script needs nothing but Node, a token and the public Cloudflare REST
- * API. It stays.
- *
- * ⚠️ THE DECISION IS SHARED, THE TRANSPORT IS NOT. `planRetention()` in
- * `lib/backup-keys.mjs` is the ONE implementation of "which generations go";
- * this file reaches R2 over the REST API with a Bearer token, the Worker
- * reaches it over its `ESTATE_BACKUPS` binding. Two transports, one rule —
- * which is exactly what makes `--dry-run` here comparable to `dryRun=1` there,
- * and that comparison IS the shadow gate (docs/access/backup-restore.md §3.1).
- *
- * ## ⚠️ The prefix list lives in backup.yml, and drift is now mechanical
- *
- * This script takes the prefixes as ARGUMENTS; the authoritative list is the
- * retention step's invocation in `.github/workflows/backup.yml`, and it must
- * match `KNOWN_BACKUP_PREFIXES` in `apps/auth-worker/src/backups.ts` exactly.
- * The restore drill found `library-catalog-2nd` missing from all three places
- * at once (RECOVERY.md §1b hole #1) despite backups.ts's header having always
- * said to update them together. `apps/auth-worker/test/backups.test.ts` now
- * PARSES this invocation out of backup.yml and fails if the two lists differ —
- * written advice promoted to a mechanical guard.
- *
- * ## Why the bucket held 2 generations against a configured 8
- *
- * Not a bug in this script — measured 2026-08-18. Only two runs had ever
- * written into `estate-backups` (the R2-writing rewrite landed 2026-08-15
- * evening), and the retention log from the second reads
- * `2 object(s), keeping 2, deleting 0` for every prefix — exactly right. The
- * daily cron added 2026-08-18 fills to 8 in eight days; the first real
- * deletion is expected on day nine.
+ * ⚠️ The store list is an argument on purpose: the retention step of backup.yml
+ * is the list, and tests compare it with `KNOWN_BACKUP_PREFIXES` and `SERIES`.
  */
 
-import { planRetention } from './lib/backup-keys.mjs';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const API_TOKEN = process.env.CLOUDFLARE_API_TOKEN;
-const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
+import { pruneStore, readAccepted } from './lib/backup-prune.mjs';
 
-const args = process.argv.slice(2);
-const keepIdx = args.indexOf('--keep');
-const KEEP = keepIdx >= 0 ? Number(args[keepIdx + 1]) : 8;
-const DRY_RUN = args.includes('--dry-run');
-const positional = args.filter(
-  (a, i) => a !== '--keep' && a !== '--dry-run' && i !== keepIdx + 1,
-);
-const [bucket, ...prefixes] = positional;
+const ACCEPTED = fileURLToPath(new URL('./backup-accepted-losses.json', import.meta.url));
+const TRIES = 4;
 
-if (!API_TOKEN) {
-  console.error('CLOUDFLARE_API_TOKEN is not set.');
-  process.exit(1);
-}
-if (!ACCOUNT_ID) {
-  console.error('CLOUDFLARE_ACCOUNT_ID is not set.');
-  process.exit(1);
-}
-if (!bucket || prefixes.length === 0) {
-  console.error('Usage: node scripts/prune-r2-backups.mjs <bucket> <kind/store> [<kind/store> ...] [--keep N] [--dry-run]');
-  process.exit(1);
-}
-if (!Number.isInteger(KEEP) || KEEP < 1) {
-  console.error(`--keep must be a positive integer, got: ${args[keepIdx + 1]}`);
-  process.exit(1);
+class DeleteFailed extends Error {}
+
+/** Checks a file on disk against its listing. A plain R2 etag is the MD5 of the bytes. */
+async function checkBytes(path, { path: key, size, etag }) {
+  const got = (await stat(path)).size;
+  if (got !== size) throw new Error(`${basename(key)}: ${got} of ${size} bytes arrived`);
+  if (!/^[0-9a-f]{32}$/.test(etag ?? '')) return;
+  const md5 = createHash('md5');
+  for await (const chunk of createReadStream(path)) md5.update(chunk);
+  if (md5.digest('hex') !== etag) throw new Error(`${basename(key)}: the bytes do not match the stored checksum`);
 }
 
-const API_BASE = 'https://api.cloudflare.com/client/v4';
-
-async function cfFetch(path, opts = {}) {
-  return fetch(`${API_BASE}${path}`, {
-    ...opts,
-    headers: { Authorization: `Bearer ${API_TOKEN}`, ...(opts.headers || {}) },
-  });
+/** Copies go to a scratch folder, one version at a time: the runner's disk is small. */
+function scratch(root, fetchTo) {
+  return {
+    async read(file) {
+      const to = join(root, basename(file.path));
+      await fetchTo(file, to);
+      await checkBytes(to, file);
+      return to;
+    },
+    async forget() {
+      await rm(root, { recursive: true, force: true });
+      await mkdir(root, { recursive: true });
+    },
+  };
 }
 
-async function listAllObjects(bucket, prefix) {
-  const all = [];
-  let cursor;
-  for (;;) {
-    const qs = new URLSearchParams({ per_page: '1000', prefix });
-    if (cursor) qs.set('cursor', cursor);
-    const res = await cfFetch(`/accounts/${ACCOUNT_ID}/r2/buckets/${bucket}/objects?${qs}`);
-    const body = await res.json();
-    if (!res.ok || !body.success) {
-      throw new Error(`Listing ${bucket}/${prefix} failed (HTTP ${res.status}): ${JSON.stringify(body.errors ?? body)}`);
+/** The bucket, over Cloudflare's REST API. */
+export function bucketSource({ bucket, account, token, root, api = 'https://api.cloudflare.com/client/v4', wait = 2000 }) {
+  const objects = `${api}/accounts/${account}/r2/buckets/${bucket}/objects`;
+  const url = (key) => `${objects}/${key.split('/').map(encodeURIComponent).join('/')}`;
+  async function ask(address, use, options = {}) {
+    for (let n = 1; ; n += 1) {
+      try {
+        const res = await fetch(address, { ...options, headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok && !(options.method === 'DELETE' && res.status === 404)) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+        return await use(res);
+      } catch (err) {
+        if (n === TRIES) throw err;
+        await new Promise((r) => setTimeout(r, wait * 2 ** n));
+      }
     }
-    all.push(...body.result);
-    if (!body.result_info?.is_truncated) break;
-    cursor = body.result_info.cursor;
   }
-  return all;
+  return {
+    async list(prefix) {
+      const all = [];
+      let cursor;
+      do {
+        const query = new URLSearchParams({ per_page: '1000', prefix, ...(cursor && { cursor }) });
+        const body = await ask(`${objects}?${query}`, (res) => res.json());
+        if (!body.success || !Array.isArray(body.result)) throw new Error(`the listing of ${prefix} was refused: ${JSON.stringify(body.errors ?? null)}`);
+        all.push(...body.result.map((o) => ({ path: o.key, size: Number(o.size), etag: o.etag })));
+        cursor = body.result_info?.is_truncated ? body.result_info.cursor : undefined;
+        if (body.result_info?.is_truncated && !cursor) throw new Error(`the listing of ${prefix} is not complete`);
+      } while (cursor);
+      return all;
+    },
+    ...scratch(root, (file, to) => ask(url(file.path), (res) => pipeline(Readable.fromWeb(res.body), createWriteStream(to)))),
+    remove: (file) =>
+      ask(url(file.path), (res) => res.arrayBuffer(), { method: 'DELETE' }).catch((err) => {
+        throw new DeleteFailed(`${file.path} could not be deleted: ${err.message}`);
+      }),
+  };
 }
 
-async function deleteObject(bucket, key) {
-  const encodedKey = key.split('/').map(encodeURIComponent).join('/');
-  const res = await cfFetch(`/accounts/${ACCOUNT_ID}/r2/buckets/${bucket}/objects/${encodedKey}`, { method: 'DELETE' });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`DELETE ${bucket}/${key} failed (HTTP ${res.status}): ${text.slice(0, 500)}`);
-  }
+/** Local copies laid out like the bucket. Has no way to delete. */
+export function folderSource({ folder, root }) {
+  return {
+    async list(prefix) {
+      const names = await readdir(join(folder, prefix));
+      return Promise.all(names.map(async (name) => ({ path: `${prefix}${name}`, size: (await stat(join(folder, prefix, name))).size })));
+    },
+    ...scratch(root, (file, to) => copyFile(join(folder, file.path), to)),
+    remove: () => {
+      throw new DeleteFailed('local copies are for a dry run only');
+    },
+  };
 }
 
-if (DRY_RUN) {
-  console.log('DRY RUN — listing only. Nothing will be deleted.\n');
-}
-
-let totalDeleted = 0;
-for (const prefix of prefixes) {
-  const objects = await listAllObjects(bucket, `${prefix}/`);
-  // The decision — and the ONLY place it is made. See planRetention()'s header
-  // in lib/backup-keys.mjs for why it is shared with the Worker cron rather
-  // than written twice, and why it counts GENERATIONS and never keys.
-  const plan = planRetention(objects, KEEP);
-
-  console.log(
-    `\n=== ${prefix} — ${plan.generations} generation(s) / ${plan.objects} object(s), ` +
-      `keeping ${plan.keep.length}, ${DRY_RUN ? 'would delete' : 'deleting'} ${plan.drop.length} ===`,
-  );
-  for (const g of plan.keep) {
-    const parts = g.objects.length > 1 ? ` (${g.objects.length} parts)` : '';
-    console.log(`  keep:   ${g.stamp}${parts}`);
-    for (const o of g.objects) console.log(`            ${o.key}`);
-  }
-  for (const key of plan.dropKeys) {
-    if (DRY_RUN) {
-      console.log(`  would-delete: ${key}`);
-      continue;
+/** All stores, one after the other. Returns the exit code. */
+export async function pruneAll(stores, source, { now, accepted, dryRun, log = console.log }) {
+  if (dryRun) log('DRY RUN: nothing is deleted.');
+  const problems = [];
+  const deleted = [];
+  let planned = 0;
+  for (const store of stores) {
+    try {
+      const r = await pruneStore(store, source, { now, accepted, dryRun, log });
+      planned += r.planned.length;
+      deleted.push(...r.deleted);
+      if (r.problem) problems.push(`${store}: ${r.problem}`);
+    } catch (err) {
+      problems.push(`${store}: ${err.message}`);
+      log(`\n=== ${store}: FAILED: ${err.message}`);
+      if (err instanceof DeleteFailed) break;
     }
-    await deleteObject(bucket, key);
-    console.log(`  delete: ${key}`);
-    totalDeleted += 1;
   }
-  if (DRY_RUN) totalDeleted += plan.dropKeys.length;
+  log(dryRun ? `\nDRY RUN: ${planned} file(s) would go, nothing was deleted.` : `\n${deleted.length} of ${planned} planned file(s) deleted.`);
+  for (const p of problems) log(`::error::Backup retention: ${p}`);
+  if (problems.length) log('How to answer a stopped store: docs/access/backup-restore.md §3.1');
+  return problems.length ? 1 : 0;
 }
 
-console.log(
-  `\nDone. ${DRY_RUN ? 'WOULD HAVE deleted' : 'Deleted'} ${totalDeleted} object(s) total across ` +
-    `${prefixes.length} prefix(es), keeping up to ${KEEP} GENERATION(s) each.`,
-);
-if (DRY_RUN) {
-  // ⚠️ Said again at the bottom on purpose: this output is read by whoever is
-  // comparing it against the Worker's shadow log, and a scrolled-off banner at
-  // the top is how a dry run gets mistaken for a real one (or the reverse).
-  console.log('DRY RUN — nothing above was deleted.');
+async function main(argv) {
+  const args = [...argv];
+  const take = (name) => {
+    const i = args.indexOf(name);
+    return i < 0 ? undefined : args.splice(i, 2)[1];
+  };
+  const folder = take('--from');
+  const dryRun = !args.includes('--delete');
+  const names = args.filter((a) => a !== '--delete');
+  const bucket = folder ? null : names.shift();
+  const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account } = process.env;
+  const wrong =
+    names.some((a) => a.startsWith('--')) ? `unknown option ${names.find((a) => a.startsWith('--'))}`
+    : names.length === 0 || (!folder && bucket.includes('/')) ? 'usage: prune-r2-backups.mjs <bucket> <kind/store> ... [--delete]  |  --from <folder> <kind/store> ...'
+    : folder && !dryRun ? '--from is a dry run on local copies, it cannot be used with --delete'
+    : !folder && (!token || !account) ? 'CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set'
+    : null;
+  if (wrong) {
+    console.error(wrong);
+    return 1;
+  }
+  const accepted = readAccepted(await readFile(ACCEPTED, 'utf8'));
+  const root = await mkdtemp(join(tmpdir(), 'backup-prune-'));
+  try {
+    const source = folder ? folderSource({ folder: resolve(folder), root }) : bucketSource({ bucket, account, token, root });
+    return await pruneAll(names, source, { now: Date.now(), accepted, dryRun });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exitCode = await main(process.argv.slice(2));

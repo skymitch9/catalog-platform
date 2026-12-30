@@ -9,6 +9,48 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-30 — the shadow gate for the Worker's backup prune is closed without a flip
+
+The nightly prune now keeps versions that differ, by contents. The Worker's rule only counts, so it was switched `off` instead of ever going to `enforce`. Why: [`access/backup-restore.md` §3.1b](access/backup-restore.md). The two TODO items as they stood:
+
+- [x] **`prune-r2-backups.mjs` → platform cron** — ✅ **BUILT AND DEPLOYED
+      2026-09-05** (`b6ce5f8` the shared decision module, `051dd77` the Worker).
+      `estate-auth`, `41 10 * * *`, ⚠️ **shipped in SHADOW — it deletes
+      nothing.** The script is NOT retired (RECOVERY.md posture) and gained
+      `--dry-run`. Facts:
+      [`access/backup-restore.md` §3.1b](access/backup-restore.md). 🔴 **The
+      enforce flip is still open — see the box below.**
+
+### ☐ 🔴 SHADOW GATE — `R2_PRUNE_MODE` stays `"shadow"` until this is measured
+
+> **Flip to `enforce` only after FIVE shadow runs whose would-delete set matches
+> `scripts/prune-r2-backups.mjs --dry-run` KEY FOR KEY, at least one of them
+> non-empty.**
+
+⚠️ **The "at least one non-empty" half is the falsifiable one and is the easy
+half to skip.** Five agreements on "delete nothing" is indistinguishable from an
+instrument that never ran — the `0 of 0 — unmeasured, not clean` verdict the
+audiobook auth soak reached, and the same second condition the index Worker's
+`BILLING_POLICY` block demands. CI prunes the bucket every morning, so a
+non-empty comparison has to be **arranged**: take it between **09:12 and 09:15
+UTC**, after the night's write and before CI's own retention job, or on any
+morning CI failed.
+
+Both exact commands, and the `wrangler tail` filter that reads the cron's own
+shadow log, are in
+[`access/backup-restore.md` §3.1b](access/backup-restore.md). ⚠️ **Never run
+the script without `--dry-run` while gathering evidence** — the comparison only
+means something if nothing was deleted between the two readings. The flip is
+its OWN deploy, never a side effect of another; the backout is the same one
+line.
+
+**Neither `prune-r2-backups.mjs` nor `tools/estate-probes/run.mjs` moves to
+`DONE.md` until enforce is live and measured** — ⚠️ *"the two ticked boxes
+above"* was this sentence's original wording and became ambiguous on 2026-09-05
+when the two library-audit rows were ticked as well; they are named here instead.
+The audit rows are NOT covered by this gate: **neither audit writes anything,
+ever**, so there is no shadow to leave.
+
 ## ✅ 2026-12-30 ~08:18 Phoenix — board games are "!Sky", Jamie's books are "Jamie"
 
 - Owner: *"Change Skylar's board games to !Sky / And change just the Bamie in books to Jamie"*. Registry labels, migration `0026` + `SEED_CATALOGS` + the front site's fallbacks (`c993689`). Hosts, ids and owner names stay.

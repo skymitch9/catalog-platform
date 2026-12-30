@@ -63,10 +63,10 @@
  * ## Retention: the mirror FOLLOWS the bucket, it is not an archive
  *
  * ⚠️ **This is a MIRROR of the bucket's current retention, not an infinite
- * archive.** It keeps the newest N GENERATIONS per store — N read out of
- * backup.yml's own `--keep` argument, so the mirror's depth cannot drift from
- * the bucket's — and deletes older local generations. A generation pruned
- * upstream ages out of the mirror too. If you want a copy that outlives the
+ * archive.** It keeps the newest `MIRROR_KEEP` GENERATIONS per store and
+ * deletes older local ones. (Until 2026-12-30 the number came from backup.yml,
+ * which now keeps versions by contents instead.) A generation pruned upstream
+ * ages out of the mirror too. If you want a copy that outlives the
  * bucket's retention, take one deliberately and put it somewhere this script
  * does not manage; anything inside the mirror root is subject to deletion.
  *
@@ -107,6 +107,9 @@ import { fileURLToPath } from 'node:url';
 
 import { groupByGeneration, readWorkflowPrefixes } from './lib/backup-keys.mjs';
 import { latestFromLedger, readLedger } from './lib/docs-backup-ledger.mjs';
+
+/** How many nights the local mirror keeps per store. */
+const MIRROR_KEEP = 8;
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -303,8 +306,8 @@ function loadManifest() {
 
 async function main() {
   const yml = readFileSync(join(REPO_ROOT, '.github', 'workflows', 'backup.yml'), 'utf8');
-  const { prefixes, keep: workflowKeep } = readWorkflowPrefixes(yml);
-  const KEEP = flagValue('--keep', workflowKeep);
+  const { prefixes } = readWorkflowPrefixes(yml);
+  const KEEP = flagValue('--keep', MIRROR_KEEP);
 
   console.log(`=== Mirroring ${BUCKET} → ${MIRROR_DIR} ===`);
   console.log(`${prefixes.length} store(s) from backup.yml, keeping ${KEEP} generation(s) each${DRY_RUN ? ' (DRY RUN)' : ''}.`);

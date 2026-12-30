@@ -704,13 +704,6 @@ because until then the owner's 16:37 complaint is still true.
       and evidence for one half is NOT evidence for the other. This row is
       therefore inside the shadow gate above and does not move to `DONE.md`
       until enforce is live and measured.
-- [x] **`prune-r2-backups.mjs` → platform cron** — ✅ **BUILT AND DEPLOYED
-      2026-09-05** (`b6ce5f8` the shared decision module, `051dd77` the Worker).
-      `estate-auth`, `41 10 * * *`, ⚠️ **shipped in SHADOW — it deletes
-      nothing.** The script is NOT retired (RECOVERY.md posture) and gained
-      `--dry-run`. Facts:
-      [`access/backup-restore.md` §3.1b](access/backup-restore.md). 🔴 **The
-      enforce flip is still open — see the box below.**
 - [x] **`tools/estate-probes/run.mjs` → platform cron + `/api/health`** — ✅
       **BUILT AND DEPLOYED 2026-09-05** (`051dd77`). `estate-auth`,
       `19 * * * *`, hourly. One list in `lib/suite.mjs` that both the CLI and
@@ -746,35 +739,14 @@ because until then the owner's 16:37 complaint is still true.
       come round. 🔴 **Neither audit writes anything, ever** — a finding is a
       question for a person, so there is no shadow gate here and nothing to flip.
 
-### ☐ 🔴 SHADOW GATE — `R2_PRUNE_MODE` stays `"shadow"` until this is measured
+### ☐ Backup retention: keep the versions that differ (owner 2026-12-30: *"Yes"* to building it into the nightly backup)
 
-> **Flip to `enforce` only after FIVE shadow runs whose would-delete set matches
-> `scripts/prune-r2-backups.mjs --dry-run` KEY FOR KEY, at least one of them
-> non-empty.**
+Built on `feat/backup-keep-two`; what it does: [`access/backup-restore.md` §3.1b](access/backup-restore.md).
 
-⚠️ **The "at least one non-empty" half is the falsifiable one and is the easy
-half to skip.** Five agreements on "delete nothing" is indistinguishable from an
-instrument that never ran — the `0 of 0 — unmeasured, not clean` verdict the
-audiobook auth soak reached, and the same second condition the index Worker's
-`BILLING_POLICY` block demands. CI prunes the bucket every morning, so a
-non-empty comparison has to be **arranged**: take it between **09:12 and 09:15
-UTC**, after the night's write and before CI's own retention job, or on any
-morning CI failed.
-
-Both exact commands, and the `wrangler tail` filter that reads the cron's own
-shadow log, are in
-[`access/backup-restore.md` §3.1b](access/backup-restore.md). ⚠️ **Never run
-the script without `--dry-run` while gathering evidence** — the comparison only
-means something if nothing was deleted between the two readings. The flip is
-its OWN deploy, never a side effect of another; the backout is the same one
-line.
-
-**Neither `prune-r2-backups.mjs` nor `tools/estate-probes/run.mjs` moves to
-`DONE.md` until enforce is live and measured** — ⚠️ *"the two ticked boxes
-above"* was this sentence's original wording and became ambiguous on 2026-09-05
-when the two library-audit rows were ticked as well; they are named here instead.
-The audit rows are NOT covered by this gate: **neither audit writes anything,
-ever**, so there is no shadow to leave.
+- ☐ **Merging is going live**: the next nightly run deletes by the new rule. Needs the owner's own yes, after he has seen the dry run list.
+- ☐ Read the `retention` job's log after the first nightly run: every store judged, the names it deleted are the ones expected.
+- ☐ `estate-auth` deploy with `R2_PRUNE_MODE = "off"`. No hurry: it is in shadow and deletes nothing.
+- ☐ Google Drive only grows: the uploader never deletes. A clean-up there needs its own design and yes.
 
 ### ☑ The apex `/status` line for the probe run — BUILT 2026-09-05 (`bb0ddf0`, live `6476f6ac`)
 

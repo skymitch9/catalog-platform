@@ -20,7 +20,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { R2_PRUNE_CRON, R2_PRUNE_KEEP } from '../src/r2-prune.js';
+import { R2_PRUNE_CRON } from '../src/r2-prune.js';
 import { ESTATE_PROBES_CRON } from '../src/estate-probes.js';
 
 const tomlUrl = new URL('../wrangler.toml', import.meta.url);
@@ -76,22 +76,13 @@ test('neither cron sits on :00, where every scheduler queues its burst', () => {
 });
 
 /**
- * ⚠️ TWO RETENTION DEPTHS AGAINST ONE BUCKET IS NOT BELT-AND-BRACES — it is
- * whichever ran last winning, silently. CI's `retention` job passes `--keep 8`;
- * the Worker cron uses `R2_PRUNE_KEEP`. If they disagree, the bucket oscillates
- * between depths and "8 generations of history" stops being true without
- * anything failing.
- *
- * Parsed out of `backup.yml`, deliberately in the same shape `backups.test.ts`
- * and `scripts/lib/backup-keys.mjs`'s `readWorkflowPrefixes` already use.
+ * 🔴 TWO RETENTION RULES ON ONE BUCKET is not belt and braces: whichever ran
+ * last wins, silently. The nightly workflow keeps the versions that DIFFER; the
+ * Worker's rule only counts, so it would delete an older version the real rule
+ * had kept. It is off, and a commit that turns it on has to argue with this.
  */
-test('⚠️ R2_PRUNE_KEEP equals backup.yml\'s `--keep N` — one retention depth, not two', async () => {
-  const yml = await readFile(new URL('../../../.github/workflows/backup.yml', import.meta.url), 'utf8');
-  const invocation = yml.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--keep\s+(\d+)/);
-  assert.ok(invocation, 'could not find the prune-r2-backups.mjs invocation in backup.yml');
-  assert.equal(
-    R2_PRUNE_KEEP,
-    Number(invocation[2]),
-    'The Worker cron and the CI retention job must keep the same number of generations.',
-  );
+test('⚠️ the count-only Worker prune is committed as off: the workflow is the only rule', async () => {
+  const toml = await readFile(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  const values = [...toml.matchAll(/^\s*R2_PRUNE_MODE\s*=\s*"([^"]*)"/gm)].map((m) => m[1]);
+  assert.deepEqual(values, ['off']);
 });

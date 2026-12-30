@@ -320,7 +320,7 @@ missing; `library-catalog` 5 migrations behind, +469 `change_log`, +245
 |---|---|
 | Actions minutes | **Zero billable.** `catalog-platform` is PUBLIC (`gh api repos/skymitch9/catalog-platform --jq .visibility` → `public`) and GitHub does not meter public-repo minutes. The API's own timing endpoint reports `total_ms: 0` for all 9 jobs of run `31937416822` |
 | Wall clock | **144 s** for `target=all` (run `31937416822`); ~458 s of runner time across 9 jobs. Slowest jobs: `firestore` 124 s, `r2 game-covers` 128 s |
-| Storage | The only real cost, bounded by the `retention` job at 8 generations/store |
+| Storage | The only real cost, bounded by the `retention` job at up to 4 differing versions per store (§3.1b) |
 | Why not on the hour | GitHub queues scheduled workflows in a burst at `:00`; the delay can run to tens of minutes. `:12` avoids it |
 | Why that hour | ≈04:12 America/Chicago — after the household's day, so the snapshot catches it whole |
 
@@ -389,142 +389,84 @@ tar xzf ./fs.tar.gz -C ./restore-work/firestore   # unpack before using restore-
 
 (`wrangler r2 object get` has no `-y`/`--force` flag — omit it, unlike `put`.)
 
-**Retention: newest 8 objects per `<kind>/<store>` prefix**, pruned by the
-workflow's own `retention` job (`scripts/prune-r2-backups.mjs`) on **every**
-dispatch, regardless of `target` — it lists each prefix via the Cloudflare
-REST API, keeps the 8 lexicographically-last keys (the UTC-timestamp keys
-sort chronologically), and deletes the rest, logging every `keep:`/`delete:`
-decision. This is deliberately much shorter-lived than the old 90-day
-artifact retention — R2 storage isn't free the way artifacts nominally were.
-At the new daily cadence 8 generations is **eight days** of history, not the
-weeks-to-months a manual cadence gave; that is the deliberate trade for
-bounding drift to a day rather than to whenever someone remembers.
-
-⚠️ **"8 deep" was a SETTING and not yet a FACT — resolved 2026-08-18.** The
-drill found the bucket holding **2** generations per store against a configured
-8 and flagged it as possibly a prune bug. **It is not a bug: the system is
-young.** This workflow only began writing into R2 (rather than uploading
-artifacts) on 2026-08-15 evening, and exactly two runs had used that path —
-`31903443263` (2026-08-15T19:16Z) and `31937416822` (2026-08-16T08:49Z). The
-retention job's own log on the second reads `2 object(s), keeping 2, deleting
-0` for all eight prefixes and `Deleted 0 object(s) total` — correct behaviour
-for a bucket that has never held more than 8. **The daily cron is what makes 8
-real:** it fills to depth in eight days, and the first genuine deletion is
-expected on day nine. If the count is still stuck at 2 a week from now, *then*
-suspect the prune.
+**Retention: up to 4 versions per store that really DIFFER.** See §3.1b.
 
 **This is still not a long-term archive.** For anything that must
-outlive the newest-8 window, download the object and keep it somewhere
+outlive those few versions, download the object and keep it somewhere
 durable (the same Drive account already used for the audiobook library, or
 any offline copy).
 
-### 3.1b Retention also runs as a Worker cron now — in SHADOW (2026-09-05)
+### 3.1b Which versions stay (since 2026-12-30)
 
-> **Last verified: 2026-09-05** — the code, the posture value and the cron
-> string were read off the repo and the deployed `wrangler.toml`; the shadow
-> gate below has **NOT** been met yet and **no shadow run had been compared
-> against a dry run at the time of writing**. ⚠️ Nothing here claims a Worker
-> has deleted an object, because none has.
+> **Last verified: 2026-12-30** — measured on copies of all 48 versions (61
+> files, 4.1 GB) then in the bucket: every one opened, on the workflow's Node
+> 22, in 40 s. ⚠️ **Not yet seen:** a nightly run of it in the workflow.
 
-**Retention that depends on somebody remembering is not retention** — the
-verdict of [`../info/scripts-inventory-2026-09-05.md`](../info/scripts-inventory-2026-09-05.md)
-§7, candidate #3 of the owner's *"do the scripts you think are the best for
-routes"* ask. So the same decision now also runs on a clock, in the auth
-Worker, at **`41 10 * * *`** (daily, 10:41 UTC).
+The owner's rule: *"Last 2 revisions. So if something hasn't changed to replace
+its revision"*, then *"Just make 4 the standard"*. The `retention` job
+(`scripts/prune-r2-backups.mjs`, last step of every backup run) keeps, per store:
 
-| | CI's `retention` job | The Worker cron |
-|---|---|---|
-| Where | `.github/workflows/backup.yml` | `apps/auth-worker/src/r2-prune.ts` |
-| When | every dispatch, incl. the daily 09:12 UTC run | daily 10:41 UTC |
-| Reaches R2 by | Cloudflare REST + `CLOUDFLARE_API_TOKEN` | the `ESTATE_BACKUPS` binding |
-| Status | ✅ **the primary. Unchanged.** | ⏳ **shadow — deletes nothing** |
+| Versions with different contents | What stays |
+|---|---|
+| 4 or fewer | all of them |
+| more | the 2 newest, one aged 7 days or more, and the one getting there |
+| only 1 | its newest and its oldest archive |
 
-⚠️ **The Worker is a BACKSTOP, not a replacement.** The failure it is aimed at
-is named in `backup.yml`'s own header: *"GitHub DISABLES scheduled workflows on
-a repo with 60 days of no activity"*. A retention job that stops with the
-workflow it lives in cannot report that it stopped. 10:41 is ~89 minutes after
-CI starts writing — the whole workflow was measured at 144 s — so the two never
-race for the same keys even when GitHub delays a scheduled run.
+Every night still writes a new archive, so "is it still running" works as
+before, on /status and in the off-site copy. When nothing changed, tonight's
+archive takes the place of last night's.
 
-⚠️ **`scripts/prune-r2-backups.mjs` IS NOT RETIRED and must not be.**
-[`RECOVERY.md`](RECOVERY.md)'s posture is why: recovery runs when the platform
-is down, so a bucket-hygiene tool that needs the estate's own Worker to be
-healthy is no use on the day the estate is not. The script needs Node, a token
-and the public REST API, and nothing else.
+**What counts as different** is read from inside the archive, because tar and
+gzip store times and no two nights have the same bytes
+(`scripts/lib/backup-contents.mjs`):
 
-**One decision, two transports.** `planRetention()` in
-`scripts/lib/backup-keys.mjs` is the only place the estate decides which
-generations go; the script and the Worker both call it. That is the inventory's
-§6 rule (*"a route and its script share ONE implementation, or the conversion
-has made the estate worse"*) applied to the case where it bites hardest — a
-drifted matcher mismatches a game, a drifted retention rule deletes a backup.
-Eleven unit tests live with the function, in `scripts/test/backup-keys.test.mjs`.
+| Kind | Compared |
+|---|---|
+| `d1` | every row of every table and the schema, except the "a job looked" columns and job logs listed in `LOOKED_AT` |
+| `firestore` | every document, except the time of the dump |
+| `r2` | key, etag and size of every object; the archive must hold every file its manifest names |
 
-#### 🔴 The shadow gate — what has to be true before `enforce`
+⚠️ `LOOKED_AT` leaves things out of the comparison, never out of the backup.
+Without it, four quiet nights are four "different" versions and the state before
+the last real change is gone.
 
-`R2_PRUNE_MODE` is `off | shadow | enforce` in `apps/auth-worker/wrangler.toml`,
-committed **`shadow`**. Anything unrecognised — including absent — parses to
-`off`, never `enforce`.
+**It deletes nothing in a store, and turns the run red, when**
 
-> **Flip to `enforce` only after FIVE shadow runs whose would-delete set matches
-> the script's `--dry-run` KEY FOR KEY, at least one of them non-empty.**
+| The log says | What to do |
+|---|---|
+| `contents not known (cannot be read: …)` | That archive is bad or did not download. Run the workflow again. If it stays, restore-test that version by hand, then delete it by hand |
+| `the newest version is damaged` | Tonight's upload broke off. Run the workflow again |
+| `under half the size` | Find out why the store shrank. Meant: accept it, `what` = `size` |
+| `the last version with these rows would go (<table>: …)` | The version about to go is the last one with those rows. Lost by accident: restore them from it. Meant: accept it, `what` = the table |
+| `no version is stored at all` | The store was never written, or its name changed |
 
-⚠️ **The "at least one non-empty" half is the falsifiable one, and it is the
-half that is easy to skip.** Five agreements on "delete nothing" is
-indistinguishable from an instrument that never ran — the exact
-`0 of 0 — unmeasured, not clean` verdict the audiobook auth soak reached, and
-the reason the index Worker's `BILLING_POLICY` block demands the same second
-condition. Today the bucket sits at depth because CI prunes it every morning,
-so a non-empty comparison has to be arranged: take it in the window **between
-09:12 and 09:15 UTC**, when the night's write has landed and CI's own retention
-job has not yet run, or on any morning CI failed.
+**To accept a loss**, add one entry to `scripts/backup-accepted-losses.json` and
+commit it. `through` is the stamp of the newest version that still had the rows
+or the size; only versions up to there stop counting:
 
-**Taking the two readings.** They must be minutes apart, against the same
-bucket, or the comparison is measuring the clock rather than the rule.
-
-```powershell
-# 1. The Worker's plan (dry run; refuses to delete regardless of posture)
-curl -s -X POST -H "Authorization: Bearer <estate ID token>" `
-  "https://auth.heygabi.ai/api/estate/backups/prune?dryRun=1" | jq '[.prefixes[].wouldDelete[]] | sort'
-
-# 2. The script's plan, same rule, different transport
-$env:CLOUDFLARE_API_TOKEN="<token>"; $env:CLOUDFLARE_ACCOUNT_ID="<account>"
-node scripts/prune-r2-backups.mjs estate-backups `
-  d1/library-catalog d1/library-catalog-2nd d1/board-game-catalog d1/index_catalog d1/estate_auth `
-  firestore/audiobook-catalog `
-  r2/library-covers r2/audiobook-covers r2/game-covers r2/ebooks-gated r2/estate-docs-gated `
-  --keep 8 --dry-run
+```json
+[{ "store": "d1/estate_auth", "what": "worker_events", "through": "20270110T171440Z", "why": "log emptied on purpose" }]
 ```
 
-⚠️ **Never run the script without `--dry-run` while gathering evidence.** The
-whole point of the comparison is that nothing has been deleted between the two
-readings.
+An upload that broke off is kept for a week and then goes. ⚠️ For `r2` stores
+the only guard against lost objects is the size line: half the covers would be
+noticed, a few would not.
 
-**The cron's own shadow log**, which is the fifth reading and the one that
-proves the CLOCK works rather than the route:
+**Look without deleting** (without `--delete` it is always a dry run):
 
-```powershell
-npx wrangler tail estate-auth --format json | jq 'select(.logs[]?.message[]? | test("r2-prune"))'
+```bash
+node scripts/prune-r2-backups.mjs --from <folder laid out like the bucket> d1/estate_auth r2/game-covers
+CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… node scripts/prune-r2-backups.mjs estate-backups d1/estate_auth
 ```
 
-⚠️ **The flip is its own deploy.** `R2_PRUNE_MODE = "enforce"` changed on its
-own, never as a side effect of an unrelated deploy, and the backout is the same
-one line. Tracked as an open box in [`../TODO.md`](../TODO.md); **nothing about
-this moves to `DONE.md` until enforce is live and measured.**
+⚠️ **Google Drive is not pruned by this.** docker1's uploader copies every new
+version to Drive and never deletes there, so Drive grows until a clean-up of its
+own (`scripts/plan-backup-retention.mjs` makes the list for one).
 
-#### The on-demand door
-
-`POST /api/estate/backups/prune?dryRun=1` — `requireDevops()`, the same gate and
-the same bucket as `GET /api/estate/backups`.
-
-- **`dryRun` defaults to TRUE.** A POST with no query plans and deletes nothing.
-- **`dryRun=0` is refused with a worded 409 while the posture is not
-  `enforce`** — so today this route *cannot* delete an object whatever it is
-  sent. That is the gate expressed mechanically rather than as a promise.
-- **`dryRun=1` stays a dry run even at `enforce`**: the mode decides what the
-  cron does, the parameter decides what the request does, and the narrower wins.
-- Every refusal names its own fix — an unbound binding says which one, a
-  refused real pass says which var and where the gate is written down.
+⚠️ **The Worker's own prune is OFF** (`R2_PRUNE_MODE`, `apps/auth-worker/src/r2-prune.ts`,
+daily 10:41 UTC and `POST /api/estate/backups/prune`). It can only count, so
+beside this rule it would delete the older versions this one keeps. It never
+left shadow, so it never deleted anything. `test/crons.test.ts` holds it at `off`.
 
 ### 3.2 ⚠️ One transient Cloudflare 500 used to lose a whole bucket
 
@@ -750,12 +692,9 @@ Restore concatenates them (§6, `RECOVERY.md` §5).
 ⚠️ **RETENTION HAD TO LEARN ABOUT THIS FIRST, AND IT IS THE DANGEROUS HALF.**
 One generation is now potentially several keys. "Keep the newest 8 **keys**"
 would let one split night fill the whole allowance and **delete every real
-backup behind it**. `scripts/prune-r2-backups.mjs` therefore groups by
-generation stamp (`scripts/lib/backup-keys.mjs`) and keeps the newest 8
-**generations**, deleting a generation's parts *together* — a half-deleted
-generation cannot be reassembled and must never exist.
-`scripts/test/backup-keys.test.mjs` builds exactly that losing fixture and
-asserts the new behaviour drops only the oldest night. `backups.ts`'s per-prefix
+backup behind it**. The prune therefore judges whole
+versions and deletes the parts of one *together* (§3.1b; it kept the newest 8
+generations until 2026-12-30). A half-deleted version cannot be reassembled. `backups.ts`'s per-prefix
 `count` counts generations for the same reason, less harshly: counting objects
 would report one split night as nine backups and read healthier than the estate
 is.
@@ -1434,9 +1373,11 @@ else. Note who currently holds either before relying on this path.
 | `scripts/test/*.test.mjs` | The offline proofs for both of the above — `npm run test:scripts`, also run by the root `npm test`. No network, no credential, no write |
 | `scripts/backup-r2.mjs` | The R2-bucket-content dump tool §6 uses — REST API list+get, added 2026-08-15 morning to close the gap this runbook named the night before. ⚠️ **Retries 5xx/429 with backoff as of 2026-08-18** — see §3.2. ⚠️ **429 is handled SEPARATELY, with a much longer wait, `Retry-After` support and request pacing, as of 2026-08-26 — §3.2c** (a rate limit is not a server error, and treating it as one lost `ebooks-gated`). ⚠️ **Applies per-bucket prefix exclusions as of 2026-08-19** (§6's `ebooks-gated` block), and gained a `--dry-run` flag that lists + reports the exclusion accounting without downloading anything |
 | `scripts/lib/backup-exclusions.mjs` | **The prefix exclusions themselves** — which prefixes inside an otherwise-backed-up bucket are skipped, and why. One entry today: `ebooks-gated/transcripts/`. Logged on every run whether it matched or not, and written into every dump's `manifest.json`; an exclusion that swallowed a whole bucket FAILS the backup rather than reporting an empty success. ⚠️ Not the same mechanism as `backup-r2.mjs`'s `REFUSED_BUCKETS` (whole-bucket refusal, `estate-audio`) — its header argues the difference |
-| `scripts/prune-r2-backups.mjs` | Retention for the `estate-backups` bucket itself — REST API list+delete, keeps newest 8 per `<kind>/<store>` prefix, added 2026-08-15 (this rewrite). ⚠️ **Not retired and must not be** (RECOVERY.md posture: recovery runs when the platform is down). `--dry-run` added 2026-09-05 — it is half of §3.1b's shadow gate |
+| `scripts/prune-r2-backups.mjs` | Retention for the `estate-backups` bucket itself — REST API, keeps up to 4 versions per store that differ (§3.1b), added 2026-08-15 (this rewrite). ⚠️ **Not retired and must not be** (RECOVERY.md posture: recovery runs when the platform is down). `--dry-run` added 2026-09-05 — it is half of §3.1b's shadow gate |
 | `scripts/lib/backup-keys.mjs` | ⚠️ **THE retention decision** — `planRetention()`, `generationOf()`, `groupByGeneration()`, shared by the script AND the Worker cron since 2026-09-05, so the rule has one implementation and one set of tests (`scripts/test/backup-keys.test.mjs`) |
-| `apps/auth-worker/src/r2-prune.ts` | The same decision on a clock — daily `41 10 * * *`, plus `POST /api/estate/backups/prune?dryRun=1`. ⚠️ **`R2_PRUNE_MODE = "shadow"`: it deletes nothing.** §3.1b is the gate |
+| `apps/auth-worker/src/r2-prune.ts` | An older count-only prune. 🔴 **Off since 2026-12-30, §3.1b.** |
+| `scripts/lib/backup-prune.mjs`, `backup-contents.mjs`, `backup-retention.mjs` | One store's prune, what a version contains, and which versions the rule picks |
+| `scripts/backup-accepted-losses.json` | Losses a person has accepted (§3.1b) |
 | `scripts/reorder-d1-dump.mjs` | Makes a `wrangler d1 export` dump replayable (§4b) — added 2026-08-17 by the restore drill, which found two of four exports die half-imported. **A mandatory step of the D1 restore path, with a regression test** (2026-08-18), and the place §4c's `estate_auth` warning is printed |
 | `scripts/seed-estate.mjs` | `estate_auth`'s independent rebuild path, §9 |
 | `docs/access/RECOVERY.md` | The drill-verified 3am runbook: per-store commands with measured times, the live stores with NO backup (`library-catalog-2nd`, `discord_links`, `readingPositions`, four R2 buckets, one KV), and an explicit NOT-verified list |

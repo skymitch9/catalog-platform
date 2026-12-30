@@ -80,7 +80,7 @@ test('⚠️ the four retired docs stores are in no list: not graded, not labell
     'docs/library_catalog',
   ]);
   const yml = await readFile(new URL('../../../.github/workflows/backup.yml', import.meta.url), 'utf8');
-  const invocation = yml.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--keep\s+(\d+)/)!;
+  const invocation = yml.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--delete/)!;
   for (const p of RETIRED_BACKUP_PREFIXES) {
     assert.ok(!(KNOWN_BACKUP_PREFIXES as readonly string[]).includes(p), `${p} is graded again`);
     // ⚠️ Pruning a retired store would delete its history: nothing refills it.
@@ -127,7 +127,7 @@ test('⚠️ /status neither lists nor grades the retired stores, however old th
  */
 test('⚠️ backup.yml\'s retention job prunes exactly KNOWN_BACKUP_PREFIXES — no drift', async () => {
   const yml = await readFile(new URL('../../../.github/workflows/backup.yml', import.meta.url), 'utf8');
-  const invocation = yml.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--keep\s+(\d+)/);
+  const invocation = yml.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--delete/);
   assert.ok(invocation, 'could not find the prune-r2-backups.mjs invocation in backup.yml');
 
   const pruned = invocation[1]!
@@ -135,7 +135,6 @@ test('⚠️ backup.yml\'s retention job prunes exactly KNOWN_BACKUP_PREFIXES �
     .split(/\s+/)
     .filter((t) => t.includes('/'));
   assert.deepEqual(pruned.sort(), [...KNOWN_BACKUP_PREFIXES].sort());
-  assert.equal(Number(invocation[2]), 8, 'retention depth changed — RECOVERY.md §1b hole #10 tracks this number');
 });
 
 /**

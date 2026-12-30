@@ -358,12 +358,13 @@ you need to prove a restored artefact is the backed-up one.
 
 Both halves keep the newest **N generations** per store and delete the rest,
 whole generations at a time (a half-split archive cannot be untarred at all).
-**N is read out of `backup.yml`'s own `--keep` argument** — 8 today — so the
-mirror's depth cannot drift from the bucket's.
+**N is 8, the mirror's own number** (`MIRROR_KEEP`). The bucket itself keeps up to 4
+versions that differ since 2026-12-30 (backup-restore.md §3.1b). This mirror has not run
+since 2026-12-01; docker1's uploader makes the off-site copy now.
 
 **A generation pruned upstream ages out of the mirror on the next run.**
 Anything inside either mirror root is subject to deletion by these scripts. If
-you want a copy that outlives the bucket's 8-generation retention — before a
+you want a copy that outlives the bucket's retention — before a
 risky migration, say — take one by hand and put it somewhere neither script
 manages. The Drive half **trashes** rather than hard-deletes, so a retention
 bug there has 30 days of recovery; the local half does not.

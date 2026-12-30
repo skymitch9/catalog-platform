@@ -1,4 +1,15 @@
 /**
+ * 🔴 SWITCHED OFF 2026-12-30 (`R2_PRUNE_MODE = "off"`), AND IT MUST NOT COME
+ * BACK AS IT IS. The nightly prune now keeps the versions that DIFFER
+ * (`scripts/lib/backup-prune.mjs`), and for that it opens every archive, which
+ * this Worker does not do. This file still only COUNTS. Enforcing it would put
+ * a second rule on one bucket, and "the newest 8" would delete the older
+ * version the real rule had kept. It is no backstop either: when the workflow
+ * stops, nothing is written, so nothing needs pruning. `test/crons.test.ts`
+ * fails if the committed posture is anything but `off`.
+ *
+ * What follows was written when both kept the newest 8.
+ *
  * Estate backup RETENTION, as a Worker cron — `scripts/prune-r2-backups.mjs`'s
  * decision, run on a clock instead of on somebody remembering.
  *
@@ -66,10 +77,7 @@ import { planRetention } from '../../../scripts/lib/backup-keys.mjs';
 /**
  * How many GENERATIONS survive per `<kind>/<store>` prefix.
  *
- * ⚠️ MUST EQUAL `--keep N` in `.github/workflows/backup.yml`'s retention step,
- * and `test/r2-prune.test.ts` parses that file and asserts it. Two retention
- * depths against one bucket is not "belt and braces" — it is whichever ran last
- * winning, silently.
+ * ⚠️ Not the live rule: see the top of this file.
  */
 export const R2_PRUNE_KEEP = 8;
 
@@ -176,7 +184,7 @@ export interface PruneRunResult {
  *
  * ⚠️ IT PAGINATES, unlike `summarizeBackups()` in backups.ts, and the
  * difference is not an oversight in either. That function reads a bucket
- * retention has already trimmed to 8 generations, so one page always sees
+ * retention has already trimmed to a handful of versions, so one page always sees
  * everything. THIS function is the thing that does the trimming, and it runs
  * precisely when the bucket is over depth — the case where assuming one page
  * would make it plan against a partial listing and keep the wrong eight.
@@ -410,9 +418,8 @@ r2PruneRoutes.post('/estate/backups/prune', requireDevops(), async (c: Context<A
           `Retention is in "${mode}" posture, so a real prune is refused — nothing was deleted. ` +
           'A dry run works right now: POST the same URL with ?dryRun=1 (or with no query at all).',
         fix:
-          'Flipping to enforce is a deliberate act with a written gate: see docs/access/backup-restore.md ' +
-          '§3.1 and the shadow-gate box in docs/TODO.md. It is the R2_PRUNE_MODE var in ' +
-          'apps/auth-worker/wrangler.toml, changed on its own and never as a side effect of another deploy.',
+          'Nothing needs fixing: the nightly backup workflow prunes the bucket by contents, and this ' +
+          'count-only rule stays off (R2_PRUNE_MODE). See docs/access/backup-restore.md §3.1.',
         mode,
       },
       409,

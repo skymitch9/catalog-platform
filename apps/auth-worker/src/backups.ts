@@ -170,7 +170,7 @@ export interface ListableBucket {
 }
 
 /**
- * One `list()` call per known prefix (retention keeps at most 8 objects per
+ * One `list()` call per known prefix (retention keeps a handful of objects per
  * prefix, so a single unpaginated call always sees everything — no cursor
  * loop needed). Reads only `key`/`uploaded` off each object; never fetches a
  * body, never returns a key, never returns anything a caller could turn into
@@ -315,7 +315,7 @@ export interface BackupGroupGrade {
   label: string;
   /** How many `<kind>/<store>` prefixes this group covers. */
   stores: number;
-  /** Total objects across the group (retention keeps 8 per store). */
+  /** Total objects across the group (retention keeps up to 4 differing versions per store). */
   count: number;
   /** Freshest object anywhere in the group, ISO 8601 or null. */
   newest: string | null;

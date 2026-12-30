@@ -4,10 +4,8 @@
  * or a disk, and no caller may act on a plan before the owner has approved its
  * list.
  *
- * NOT interchangeable with `planRetention()` in `backup-keys.mjs`. That one is
- * the live "newest 8 generations" rule and three callers depend on it. This one
- * looks at contents, age and size, and covers Google Drive as well as
- * Cloudflare.
+ * Two callers. The nightly prune of Cloudflare (`backup-prune.mjs`) uses
+ * `planSeries()`; the report for a clean-up of all places uses `planPlaces()`.
  *
  * A REVISION is one content, not one name. Its archive is the newest one that
  * holds it, and that archive's date is its age. ONE rule for every series, and
@@ -241,12 +239,16 @@ function revisionsOf(versions, now) {
  *     line above alone is quiet on the second damaged night in a row, which is
  *     when the last good versions would go.
  *
+ * `smallerSince` answers the two size lines: a person has said that the store
+ * really became smaller after that moment, so older versions no longer count
+ * in them.
+ *
  * A flawed version that is not the newest fills no slot, is kept and reported:
  * counting it would leave one good copy where the rule promises two.
  *
  * @returns {{keep: object[], drop: object[], blocked: string|null}}
  */
-export function planSeries(versions, now, { pinned = new Set() } = {}) {
+export function planSeries(versions, now, { pinned = new Set(), smallerSince = -Infinity } = {}) {
   if (!Number.isFinite(now)) throw new Error('planSeries: now must be a time in ms');
   const all = [...versions].sort((a, b) => b.time - a.time || (a.id < b.id ? 1 : -1));
   const reasons = new Map();
@@ -268,7 +270,7 @@ export function planSeries(versions, now, { pinned = new Set() } = {}) {
   if (twice) return blockedBy(`${twice.id}: the same name is stored twice`);
   const newest = all.find((v) => v.time <= now + DAY_MS);
   if (newest && flawOf(newest)) return blockedBy(`the newest version is damaged (${flawOf(newest)}): ${newest.id}`);
-  if (usable.length > 1 && usable[0].size * 2 < usable[1].size) {
+  if (usable.length > 1 && usable[1].time > smallerSince && usable[0].size * 2 < usable[1].size) {
     return blockedBy(`the newest version is under half the size of the one before it: ${usable[0].id}`);
   }
 
@@ -298,7 +300,7 @@ export function planSeries(versions, now, { pinned = new Set() } = {}) {
   const keep = all.filter((v) => reasons.has(v)).map((v) => ({ ...v, reason: reasons.get(v) }));
   const drop = all.filter((v) => !reasons.has(v));
   for (const k of usable.filter((v) => reasons.has(v))) {
-    const bigger = drop.find((d) => d.time < k.time && k.size * 2 < d.size);
+    const bigger = drop.find((d) => d.time < k.time && d.time > smallerSince && k.size * 2 < d.size);
     if (bigger) return blockedBy(`${k.id} would stay but is under half the size of ${bigger.id}, which would go`);
   }
   return { keep, drop, blocked: null };

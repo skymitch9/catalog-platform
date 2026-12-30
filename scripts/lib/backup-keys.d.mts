@@ -42,11 +42,7 @@ export interface RetentionPlan {
   keep: BackupGeneration[];
   /** Everything older than the newest `keep`. */
   drop: BackupGeneration[];
-  /**
-   * `drop` flattened to keys, in delete order. ⚠️ THIS is the array the shadow
-   * gate compares between `scripts/prune-r2-backups.mjs --dry-run` and the
-   * Worker's `POST /api/estate/backups/prune?dryRun=1`.
-   */
+  /** `drop` flattened to keys, in delete order. */
   dropKeys: string[];
   /** How many generations the listing held in total. */
   generations: number;
@@ -57,4 +53,4 @@ export interface RetentionPlan {
 export function generationOf(key: string): string;
 export function groupByGeneration<T extends BackupObject>(objects: T[]): BackupGeneration[];
 export function planRetention(objects: BackupObject[], keep: number): RetentionPlan;
-export function readWorkflowPrefixes(ymlText: string): { prefixes: string[]; keep: number };
+export function readWorkflowPrefixes(ymlText: string): { prefixes: string[] };

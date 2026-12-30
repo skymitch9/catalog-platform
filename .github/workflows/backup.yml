@@ -42,7 +42,7 @@ name: Backup (daily + manual)
 #   `target=all` run (31937416822, 2026-08-16): 144 s wall clock, ~458 s of
 #   runner time across 9 jobs, and the API's own billing endpoint reports
 #   `total_ms: 0` for every job. R2 storage is the only real cost and it is
-#   bounded by the retention job (8 generations per store).
+#   bounded by the retention job (up to 4 differing versions per store).
 # * 09:12 UTC because: it is OFF the hour (GitHub queues scheduled workflows in
 #   a burst at :00 and the delay can run to tens of minutes), it is ~04:12
 #   America/Chicago — after the household's day has ended so the snapshot
@@ -81,7 +81,7 @@ name: Backup (daily + manual)
 #
 # Three independent backup jobs, each writing its own object(s) into
 # estate-backups/<kind>/<store>/<UTC-timestamp>.<ext> — plus one retention
-# job that prunes each <kind>/<store> prefix down to the newest 8 objects,
+# job that prunes each <kind>/<store> prefix to the versions that differ,
 # every run, regardless of which target was dispatched:
 #
 #   d1        → `wrangler d1 export` for all FIVE estate D1 databases, by
@@ -191,27 +191,15 @@ name: Backup (daily + manual)
 #                685 GB into a nightly tar. It is excluded on its merits, not
 #                on its emptiness, and it stays excluded however full it gets.
 #
-#   retention → scripts/prune-r2-backups.mjs, keeps the newest 8 objects per
-#                <kind>/<store> prefix in estate-backups and deletes the
-#                rest, logging every key kept and deleted. Runs every
-#                dispatch regardless of `target`, over ALL known prefixes —
-#                retention is bucket hygiene, not scoped to what this
-#                particular run touched.
-#
-#                ⚠️ "8 DEEP" WAS A SETTING AND NOT YET A FACT — RESOLVED
-#                2026-08-18. The drill found the bucket holding 2 generations
-#                per store against a configured 8 and flagged it as possibly a
-#                prune bug. It is not: the cause is a YOUNG SYSTEM. This
-#                workflow only started writing into R2 (rather than uploading
-#                artifacts) on 2026-08-15 evening, and exactly TWO runs have
-#                used that path — 31903443263 (2026-08-15T19:16Z) and
-#                31937416822 (2026-08-16T08:49Z). The retention job's own log
-#                on the second of those reads `2 object(s), keeping 2,
-#                deleting 0` for all 8 prefixes and `Deleted 0 object(s)
-#                total`, which is exactly correct behaviour for a bucket that
-#                has never held more than 8. The daily cron above is what
-#                makes 8 real: it fills to the configured depth in 8 days, and
-#                the first deletion is expected on day 9.
+#   retention → scripts/prune-r2-backups.mjs, keeps up to 4 versions per
+#                <kind>/<store> prefix that really DIFFER: the 2 newest, one
+#                aged 7 days or more, and the one getting there. It downloads
+#                and opens every stored version to tell (about 5 GB a night,
+#                R2 charges nothing for that). Runs every dispatch regardless
+#                of `target`, over ALL known prefixes. A store it cannot judge
+#                loses nothing and turns this run red.
+#                docs/access/backup-restore.md §3.1. Until 2026-12-30 it kept
+#                the newest 8, whatever was in them.
 #
 # ⚠️ WHY EVERY D1 BACKUP LANDS HERE AND NOT IN THE REPO THAT OWNS EACH DB:
 # `Board_Game_Catalog` is a PUBLIC repo (verified via `gh repo view`,
@@ -461,11 +449,9 @@ jobs:
       #     cat <STAMP>.tar.gz.part-* > dump.tar.gz
       # docs/access/RECOVERY.md §5 and backup-restore.md §6 carry this.
       #
-      # ⚠️ Retention had to learn about this: one generation is now potentially
-      # several keys, so scripts/prune-r2-backups.mjs keeps the newest 8
-      # GENERATIONS (grouped by stamp), never the newest 8 keys, and deletes a
-      # generation's parts together. A half-deleted generation cannot be
-      # reassembled and must never exist.
+      # ⚠️ Retention knows about this: one version can be several keys, so
+      # scripts/prune-r2-backups.mjs judges whole versions and deletes the
+      # parts of one together.
       - name: Upload to R2 (estate-backups)
         run: |
           FILE="backups/r2-${{ matrix.bucket }}-$STAMP.tar.gz"
@@ -516,13 +502,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Prune estate-backups to the newest 8 per store
+      - name: Prune estate-backups to the versions that differ
         run: |
           node scripts/prune-r2-backups.mjs estate-backups \
             d1/library-catalog d1/library-catalog-2nd d1/library-catalog-3rd d1/board-game-catalog d1/board-game-catalog-2nd d1/index_catalog d1/estate_auth \
             firestore/audiobook-catalog \
             r2/library-covers r2/audiobook-covers r2/game-covers r2/ebooks-gated r2/estate-docs-gated r2/library-2nd-covers \
-            --keep 8
+            --delete
 
   # ── FAILURE NOTIFICATION (added 2026-08-21) ────────────────────────────────
   #

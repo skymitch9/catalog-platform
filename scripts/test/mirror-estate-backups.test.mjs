@@ -100,7 +100,7 @@ test('the newest COMPLETE generation is picked over a newer broken one', () => {
  */
 test('the mirror derives its store list from the real backup.yml', async () => {
   const yml = await readFile(new URL('../../.github/workflows/backup.yml', import.meta.url), 'utf8');
-  const { prefixes, keep } = readWorkflowPrefixes(yml);
+  const { prefixes } = readWorkflowPrefixes(yml);
 
   assert.ok(prefixes.length >= 11, `expected at least the 11 known stores, got ${prefixes.length}`);
   assert.ok(prefixes.includes('d1/estate_auth'));
@@ -112,7 +112,6 @@ test('the mirror derives its store list from the real backup.yml', async () => {
   // 2026-12-01, when its writer was retired; the mirror must not expect it, or
   // every cycle warns about four stores nobody writes.
   for (const p of prefixes) assert.match(p, /^(d1|r2|firestore)\/[A-Za-z0-9_-]+$/);
-  assert.equal(keep, 8, 'the mirror inherits the bucket’s retention depth; this changed');
 });
 
 test('readWorkflowPrefixes refuses a workflow it cannot parse rather than mirroring nothing', () => {

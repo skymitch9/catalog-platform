@@ -74,8 +74,12 @@ export function groupByGeneration(objects) {
 }
 
 /**
- * THE RETENTION DECISION ITSELF — "given this listing, which generations stay
- * and which go?" — and the ONE implementation of it in the estate.
+ * "Keep the newest N generations", by count.
+ *
+ * ⚠️ NOT THE LIVE RULE ANY MORE. Since 2026-12-30 the nightly prune keeps the
+ * versions that DIFFER (`backup-prune.mjs`). Only the switched-off Worker cron
+ * (`apps/auth-worker/src/r2-prune.ts`) still calls this. The history below is
+ * from when both used it.
  *
  * ⚠️ WHY IT IS ITS OWN FUNCTION, in a file both a Node script and a Worker
  * import. Until 2026-09-05 the decision lived inline in
@@ -144,14 +148,14 @@ export function planRetention(objects, keep) {
  * with no second edit.
  *
  * The parse is deliberately identical in shape to `backups.test.ts`'s: find the
- * `node scripts/prune-r2-backups.mjs … --keep N` invocation, unfold its shell
+ * `node scripts/prune-r2-backups.mjs … --delete` invocation, unfold its shell
  * line continuations, and keep the tokens containing a `/`.
  *
  * @param {string} ymlText contents of `.github/workflows/backup.yml`
- * @returns {{prefixes: string[], keep: number}}
+ * @returns {{prefixes: string[]}}
  */
 export function readWorkflowPrefixes(ymlText) {
-  const invocation = ymlText.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--keep\s+(\d+)/);
+  const invocation = ymlText.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--delete/);
   if (!invocation) {
     throw new Error(
       'Could not find the prune-r2-backups.mjs invocation in backup.yml. ' +
@@ -166,5 +170,5 @@ export function readWorkflowPrefixes(ymlText) {
   if (prefixes.length === 0) {
     throw new Error('backup.yml’s retention invocation parsed to zero prefixes — refusing to mirror nothing.');
   }
-  return { prefixes, keep: Number(invocation[2]) };
+  return { prefixes };
 }
