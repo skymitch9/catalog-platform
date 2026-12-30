@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * DRY RUN of the "keep two" backup retention rule. Reads five text files,
+ * DRY RUN of the "up to four versions" backup retention rule. Reads five text files,
  * writes one Markdown report. It has no network, no credentials and no way to
  * remove anything, and it must stay that way: the report exists so the owner
  * can approve a list before any such code is written.
@@ -32,7 +32,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { OUT_OF_SCOPE, Refusal, checkPlaces, parseFingerprints, parseListing, parseTimedListing, planPlaces } from './lib/backup-retention.mjs';
+import { OLD_ROOT, OUT_OF_SCOPE, Refusal, checkPlaces, parseFingerprints, parseListing, parseTimedListing, planPlaces } from './lib/backup-retention.mjs';
 
 const MINIMUM = { cloudflare: 100, drive: 400, outbox: 50, verified: 50 };
 const DAY_MS = 86_400_000;
@@ -44,8 +44,8 @@ const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const block = (files) => ['```', ...files.map((f) => `${String(f.size).padStart(12)}  ${f.path}`), '```', ''];
 
 /** The report as Markdown. Pure, so the tests read what the owner reads. */
-export function buildReport(input, { now, taken, minimum = MINIMUM, settings } = {}) {
-  const plan = planPlaces(input, now, settings);
+export function buildReport(input, { now, taken, minimum = MINIMUM } = {}) {
+  const plan = planPlaces(input, now);
   const places = [
     { key: 'cloudflare', name: 'Cloudflare (estate-backups)' },
     { key: 'drive', name: 'Google Drive' },
@@ -66,11 +66,13 @@ export function buildReport(input, { now, taken, minimum = MINIMUM, settings } =
     const all = input[key];
     say(`| ${name} | ${cell(all.length, sum(all))} | ${cell(drops.length, sum(drops))} | ${cell(all.length - drops.length, sum(all) - sum(drops))} |`);
   }
+  const fromOld = ['outbox', 'drive'].map((key) => goingFrom(key).filter((f) => f.path.startsWith(OLD_ROOT)));
+  say('', `The oldest folder, ${OLD_ROOT}, is part of these totals (${cell(fromOld[1].length, sum(fromOld[1]))} would go on Drive) and has a list of its own below.`);
   say('');
   say(`- Listings taken: ${taken}. Ages count from then.`);
   say('- Every night adds versions, so these names go out of date: **make a new list right before any real run.** This one is for reading and approving the rule.');
   say('- A version counts by what is INSIDE it. Two nights with the same contents are one version, and the newest archive stands for it.');
-  say('- Kept per store: the last two different contents. The daily databases also keep one copy at least 7 days old and one that is getting there, up to 4 in all.');
+  say('- Kept per store, up to 4: the last two different contents, one copy at least 7 days old, and one that is getting there.');
   say('- A store whose contents never changed keeps its newest and its oldest archive.');
   say("- Drive keeps everything Cloudflare keeps, plus its own last two different contents.");
   say('- If the contents of a version that matters are not known, nothing goes in that store.');
@@ -98,43 +100,39 @@ export function buildReport(input, { now, taken, minimum = MINIMUM, settings } =
       const p = s[key];
       if (!p) continue;
       const kept = sum(p.keep);
-      say(`| ${s.id} (${s.kind}) | ${key} | ${p.keep.length + p.drop.length} | ${p.keep.length} | ${p.blocked ? '0, stopped' : p.drop.length} | ${mb(kept + sum(p.drop))} | ${mb(kept)} |`);
+      say(`| ${s.id} | ${key} | ${p.keep.length + p.drop.length} | ${p.keep.length} | ${p.blocked ? '0, stopped' : p.drop.length} | ${mb(kept + sum(p.drop))} | ${mb(kept)} |`);
     }
   }
   say('');
 
-  const kinds = [
-    ['daily', settings?.ageing === false ? 'Databases that change daily: the last 2 contents' : 'Databases that change daily: last 2 contents, 1 ageing, 1 aged 7 days or more'],
-    ['rare', 'Stores that change rarely: the last 2 contents'],
-  ];
-  for (const [kind, title] of kinds) {
-    say(`## ${title}`, '');
-    for (const s of plan.series.filter((x) => x.kind === kind)) {
-      for (const { key, name } of places) {
-        const p = s[key];
-        if (!p) continue;
-        say(`### ${s.id}, ${name}`, '');
-        if (p.blocked) say(`**Nothing goes: ${p.blocked}.**`, '');
-        say(`Kept (${count(p.keep.length, 'version')}, ${mb(sum(p.keep))}):`, '');
-        say('| Name | Age in days | Size | Contents | Why |', '|---|--:|--:|---|---|');
-        for (const v of p.keep) {
-          for (const f of v.files) say(`| ${f.path} | ${((now - v.time) / DAY_MS).toFixed(1)} | ${f.size} | ${print(v)} | ${v.reason} |`);
-        }
-        say('');
-        if (key === 'drive' && s.notOnDriveYet.length) {
-          say('Kept on Cloudflare and not on Drive yet (the uploader brings it):', '', ...s.notOnDriveYet.map((n) => `- ${n}`), '');
-        }
-        // What has to be gone before a Drive name can go for good.
-        const groups = [
-          ['', p.drop.filter((v) => !v.cloudflareFirst && !v.outboxFirst?.length)],
-          [', but only after the outbox copy is gone', p.drop.filter((v) => v.outboxFirst?.length)],
-          [", but only after Cloudflare's copy is gone", p.drop.filter((v) => v.cloudflareFirst && !v.outboxFirst?.length)],
-        ];
-        for (const [when, list] of groups) {
-          if (list.length) say(`WOULD delete${when} (${count(list.length, 'version')}, ${mb(sum(list))}):`, '', ...block(filesOf(list)));
-        }
-        if (!p.drop.length && !p.blocked) say('WOULD delete: nothing.', '');
+  for (const s of plan.series) {
+    for (const { key, name } of places) {
+      const p = s[key];
+      if (!p) continue;
+      say(`### ${s.id}, ${name}`, '');
+      if (p.blocked) say(`**Nothing goes: ${p.blocked}.**`, '');
+      say(`Kept (${count(p.keep.length, 'version')}, ${mb(sum(p.keep))}):`, '');
+      say('| Name | Age in days | Size | Contents | Why |', '|---|--:|--:|---|---|');
+      for (const v of p.keep) {
+        for (const f of v.files) say(`| ${f.path} | ${((now - v.time) / DAY_MS).toFixed(1)} | ${f.size} | ${print(v)} | ${v.reason} |`);
       }
+      say('');
+      if (key === 'drive' && s.notOnDriveYet.length) {
+        say('Kept on Cloudflare and not on Drive yet (the uploader brings it):', '', ...s.notOnDriveYet.map((n) => `- ${n}`), '');
+      }
+      // What has to be gone before a Drive name can go for good.
+      const drops = p.drop.filter((v) => !v.id.startsWith(OLD_ROOT));
+      const groups = [
+        ['', drops.filter((v) => !v.cloudflareFirst && !v.outboxFirst?.length)],
+        [', but only after the outbox copy is gone', drops.filter((v) => v.outboxFirst?.length)],
+        [", but only after Cloudflare's copy is gone", drops.filter((v) => v.cloudflareFirst && !v.outboxFirst?.length)],
+      ];
+      for (const [when, list] of groups) {
+        if (list.length) say(`WOULD delete${when} (${count(list.length, 'version')}, ${mb(sum(list))}):`, '', ...block(filesOf(list)));
+      }
+      const old = p.drop.length - drops.length;
+      if (old) say(`WOULD delete from ${OLD_ROOT}: ${count(old, 'version')}, listed under its own heading.`, '');
+      if (!p.drop.length && !p.blocked) say('WOULD delete: nothing.', '');
     }
   }
 
@@ -147,6 +145,13 @@ export function buildReport(input, { now, taken, minimum = MINIMUM, settings } =
   say(`Kept in the outbox (${count(left.length, 'file')}, ${mb(sum(left))}):`, '');
   if (left.length) say('| Name | Size | Why |', '|---|--:|---|', ...left.map((f) => `| ${f.path} | ${f.size} | ${f.reason} |`), '');
 
+  const oldKept = plan.series.flatMap((x) => filesOf(x.drive.keep)).filter((f) => f.path.startsWith(OLD_ROOT));
+  say(`## The oldest folder: ${OLD_ROOT}`, '');
+  say('Two nights of stores that go on in the newer folder, judged together with them. Order: the docker1 copies, the Drive copies, then the status files the uploader keeps for this project.', '');
+  if (oldKept.length) say(`Kept (${count(oldKept.length, 'file')}), so the project and its status files stay too:`, '', ...block(oldKept));
+  say(`WOULD delete on Drive (${count(fromOld[1].length, 'file')}, ${mb(sum(fromOld[1]))}), and the same names in the docker1 outbox first (${count(fromOld[0].length, 'file')}):`, '');
+  if (fromOld[1].length) say(...block(fromOld[1]));
+
   const listed = (title, note, pick) => {
     say(`## ${title}`, '', note, '');
     for (const { key: place, name } of all3) {
@@ -155,12 +160,8 @@ export function buildReport(input, { now, taken, minimum = MINIMUM, settings } =
       if (files.length) say(...block(files));
     }
   };
-  for (const { id } of OUT_OF_SCOPE.filter((g) => g.undecided)) {
-    listed(`Open question: ${id}`, 'Not decided. Everything here is kept until the owner says otherwise.', (p) => p.outOfScope.get(id));
-  }
-
   say('## Out of scope: kept', '', '| Group | Why | docker1 outbox | Cloudflare | Drive |', '|---|---|--:|--:|--:|');
-  for (const { id, why } of OUT_OF_SCOPE.filter((g) => !g.undecided)) {
+  for (const { id, why } of OUT_OF_SCOPE) {
     const cells = all3.map(({ key }) => plan[key].outOfScope.get(id)).map((files) => (files.length ? `${files.length} (${mb(sum(files))})` : 'none listed'));
     say(`| ${id} | ${why} | ${cells.join(' | ')} |`);
   }

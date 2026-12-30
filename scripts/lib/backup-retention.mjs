@@ -1,30 +1,29 @@
 /**
- * "Keep two" — the PLANNING half of the backup retention rule. Pure functions:
- * listings in, a plan out. Nothing here can reach a bucket, a drive or a disk,
- * and no caller may act on a plan before the owner has approved its list.
+ * "Up to four versions" — the PLANNING half of the backup retention rule. Pure
+ * functions: listings in, a plan out. Nothing here can reach a bucket, a drive
+ * or a disk, and no caller may act on a plan before the owner has approved its
+ * list.
  *
  * NOT interchangeable with `planRetention()` in `backup-keys.mjs`. That one is
  * the live "newest 8 generations" rule and three callers depend on it. This one
- * keeps different counts per kind, looks at contents, age and size, and covers
- * Google Drive as well as Cloudflare.
+ * looks at contents, age and size, and covers Google Drive as well as
+ * Cloudflare.
  *
  * A REVISION is a different content, not a different name. Of versions with the
- * same fingerprint, the newest archive stands for the revision. Two rules:
- *   rare   the 2 newest revisions
- *   daily  the 2 newest revisions + the newest version aged 7 days or more +
- *          the oldest version still under 7 days, which is ageing towards that
- *          slot
- * While a series has only one content, its oldest archive takes the second
- * place, until a real change comes.
+ * same fingerprint, the newest archive stands for the revision. ONE rule for
+ * every series:
+ *   the 2 newest revisions + the newest version aged 7 days or more + the
+ *   oldest version still under 7 days, which is ageing towards that slot
+ * While a series has only one content, its newest and its oldest archive stay
+ * and nothing else, until a real change comes.
  *
- * Why daily needs the ageing copy: with only "2 newest + 1 aged", a store that
- * changes every night never lets a version reach 7 days. With it the choice is
- * stable: the ageing copy stays the oldest young version until it is aged, and
- * an aged copy only ever gives way to another aged one.
+ * Why the ageing copy: with only "2 newest + 1 aged", a store that changes
+ * every night never lets a version reach 7 days. With it the choice is stable:
+ * the ageing copy stays the oldest young version until it is aged, and an aged
+ * copy only ever gives way to another aged one.
  *
- * The two older slots go by STAMP, whatever the contents. So a database that
- * does not change for weeks still has a version 7 to 13 days old, a copy of
- * the same content, and the slot is filled when changes start again.
+ * The two older slots go by STAMP, whatever the contents, so they are filled
+ * before changes start again after a quiet stretch.
  *
  * When in doubt a name is KEPT and reported. A version whose contents matter
  * and are not known stops its whole series; names never stand in for contents.
@@ -36,6 +35,8 @@ const AGED_MS = 7 * DAY_MS;
 export const PART_BYTES = 209_715_200;
 /** Where the uploader puts Cloudflare's `estate-backups` on Drive. */
 export const MIRROR_ROOT = 'estate/estate-backups/';
+/** Two older nights of the same stores, on Drive (and in the outbox) only. */
+export const OLD_ROOT = 'estate-old/';
 
 /** Words a fingerprint file may hold instead of a fingerprint. */
 const NO_CONTENTS = new Set(['unreadable', 'no-manifest']);
@@ -74,49 +75,47 @@ export function parseStamp(text, format) {
 // ── The allowlist ───────────────────────────────────────────────────────────
 
 /** A store `backup.yml` writes to Cloudflare; the uploader mirrors it to Drive. */
-function estateStore(store, kind, ext) {
+function estateStore(store, ext) {
   const tail = `${store}/(?<stamp>[^/]+?)\\.${ext}(?:\\.part-(?<part>[a-z]{2}))?$`;
   return {
     id: store,
-    kind,
     format: 'utc-compact',
-    places: { cloudflare: new RegExp(`^${tail}`), drive: new RegExp(`^${MIRROR_ROOT}${tail}`) },
+    places: { cloudflare: new RegExp(`^${tail}`), drive: new RegExp(`^(?:${MIRROR_ROOT}|${OLD_ROOT})${tail}`) },
   };
 }
 
 /** A series that a homelab job puts on Drive only. */
-function driveOnly(id, kind, format, regex) {
-  return { id, kind, format, places: { drive: regex } };
+function driveOnly(id, format, regex) {
+  return { id, format, places: { drive: regex } };
 }
 
 /**
- * Every series the rule may touch. `kind` is the one setting per series:
- * 'daily' instead of 'rare' moves it from 2 versions to 4. Matched by regex on the full path, never by
+ * Every series the rule may touch. Matched by regex on the full path, never by
  * folder: `vgc/` holds one series and two archives that stay as they are.
  * The first fourteen are pinned to `backup.yml`'s store list by a test.
  */
 export const SERIES = [
-  estateStore('d1/library-catalog', 'daily', 'sql'),
-  estateStore('d1/library-catalog-2nd', 'daily', 'sql'),
-  estateStore('d1/library-catalog-3rd', 'daily', 'sql'),
-  estateStore('d1/board-game-catalog', 'daily', 'sql'),
-  estateStore('d1/board-game-catalog-2nd', 'daily', 'sql'),
-  estateStore('d1/index_catalog', 'daily', 'sql'),
-  estateStore('d1/estate_auth', 'daily', 'sql'),
-  estateStore('firestore/audiobook-catalog', 'daily', 'tar\\.gz'),
-  estateStore('r2/library-covers', 'rare', 'tar\\.gz'),
-  estateStore('r2/audiobook-covers', 'rare', 'tar\\.gz'),
-  estateStore('r2/game-covers', 'rare', 'tar\\.gz'),
-  estateStore('r2/library-2nd-covers', 'rare', 'tar\\.gz'),
-  estateStore('r2/ebooks-gated', 'rare', 'tar\\.gz'),
-  estateStore('r2/estate-docs-gated', 'rare', 'tar\\.gz'),
-  driveOnly('shelf', 'daily', 'local-minutes', /^shelf\/(?<stamp>[^/]+?)\.audiobookshelf$/),
-  driveOnly('vgc-meta', 'daily', 'local-seconds', /^vgc\/vgc-meta-(?<stamp>[^/]+?)\.tar\.gz$/),
-  driveOnly('blackbloc-db', 'daily', 'local-seconds', /^blackbloc\/blackbloc-db-(?<stamp>[^/]+?)\.sqlite3$/),
-  driveOnly('blackbloc-guides', 'rare', 'local-seconds', /^blackbloc\/blackbloc-guides-(?<stamp>[^/]+?)\.tar$/),
-  driveOnly('bundle audiobook-docs', 'rare', 'local-seconds', /^git-bundles\/audiobook-docs-(?<stamp>[^/]+?)\.bundle$/),
-  driveOnly('bundle blackbloc-backup', 'rare', 'local-seconds', /^git-bundles\/blackbloc-backup-(?<stamp>[^/]+?)\.bundle$/),
-  driveOnly('bundle homelab', 'rare', 'local-seconds', /^git-bundles\/homelab-(?<stamp>[^/]+?)\.bundle$/),
+  estateStore('d1/library-catalog', 'sql'),
+  estateStore('d1/library-catalog-2nd', 'sql'),
+  estateStore('d1/library-catalog-3rd', 'sql'),
+  estateStore('d1/board-game-catalog', 'sql'),
+  estateStore('d1/board-game-catalog-2nd', 'sql'),
+  estateStore('d1/index_catalog', 'sql'),
+  estateStore('d1/estate_auth', 'sql'),
+  estateStore('firestore/audiobook-catalog', 'tar\\.gz'),
+  estateStore('r2/library-covers', 'tar\\.gz'),
+  estateStore('r2/audiobook-covers', 'tar\\.gz'),
+  estateStore('r2/game-covers', 'tar\\.gz'),
+  estateStore('r2/library-2nd-covers', 'tar\\.gz'),
+  estateStore('r2/ebooks-gated', 'tar\\.gz'),
+  estateStore('r2/estate-docs-gated', 'tar\\.gz'),
+  driveOnly('shelf', 'local-minutes', /^shelf\/(?<stamp>[^/]+?)\.audiobookshelf$/),
+  driveOnly('vgc-meta', 'local-seconds', /^vgc\/vgc-meta-(?<stamp>[^/]+?)\.tar\.gz$/),
+  driveOnly('blackbloc-db', 'local-seconds', /^blackbloc\/blackbloc-db-(?<stamp>[^/]+?)\.sqlite3$/),
+  driveOnly('blackbloc-guides', 'local-seconds', /^blackbloc\/blackbloc-guides-(?<stamp>[^/]+?)\.tar$/),
+  driveOnly('bundle audiobook-docs', 'local-seconds', /^git-bundles\/audiobook-docs-(?<stamp>[^/]+?)\.bundle$/),
+  driveOnly('bundle blackbloc-backup', 'local-seconds', /^git-bundles\/blackbloc-backup-(?<stamp>[^/]+?)\.bundle$/),
+  driveOnly('bundle homelab', 'local-seconds', /^git-bundles\/homelab-(?<stamp>[^/]+?)\.bundle$/),
 ];
 
 /** Kept whatever their age. Looked at before SERIES, so these always win. */
@@ -134,7 +133,6 @@ export const OUT_OF_SCOPE = [
   { id: 'proxmox', regex: /^proxmox\//, why: 'left as is' },
   { id: 'audiobooks', regex: /^audiobooks\//, why: 'left as is' },
   { id: 'homelab-docs', regex: /^homelab-docs\//, why: 'single version, left as is' },
-  { id: 'estate-old', regex: /^estate-old\//, why: 'not decided yet: a question of its own', undecided: true },
 ];
 
 /** What a path is in one place: a series, out of scope, or not in the list. */
@@ -218,17 +216,8 @@ function lastTwoRevisions(versions) {
     if (!v.contents) return { unknown: v };
     if (v.contents !== first.contents) return { first, second: v };
   }
-  return { first, oldest: versions.at(-1) };
-}
-
-/**
- * @param {'rare'|'daily'} kind
- * @param {{ageing?: boolean}} [settings] `ageing: false` turns the two older
- *   slots of a daily series off, which leaves just the 2 newest revisions.
- */
-export function ruleFor(kind, { ageing = true } = {}) {
-  if (kind !== 'rare' && kind !== 'daily') throw new Error(`ruleFor: unknown kind ${kind}`);
-  return { newest: 2, olderSlots: kind === 'daily' && ageing };
+  // An identical copy must not keep the retired folder alive.
+  return { first, oldest: versions.findLast((v) => !v.id.startsWith(OLD_ROOT)) ?? versions.at(-1) };
 }
 
 /**
@@ -252,9 +241,8 @@ export function ruleFor(kind, { ageing = true } = {}) {
  *
  * @returns {{keep: object[], drop: object[], blocked: string|null}}
  */
-export function planSeries(versions, rule, now, { pinned = new Set() } = {}) {
+export function planSeries(versions, now, { pinned = new Set() } = {}) {
   if (!Number.isFinite(now)) throw new Error('planSeries: now must be a time in ms');
-  if (rule?.newest !== 2) throw new Error('planSeries: this rule keeps the 2 newest revisions, no other number');
   const all = [...versions].sort((a, b) => b.time - a.time || (a.id < b.id ? 1 : -1));
   const reasons = new Map();
   const usable = [];
@@ -284,7 +272,7 @@ export function planSeries(versions, rule, now, { pinned = new Set() } = {}) {
   if (oldest) reasons.set(oldest, 'oldest: all versions here hold the same contents');
   if (second) reasons.set(second, 'newest copy of the contents before that');
   if (first) reasons.set(first, 'newest');
-  if (rule.olderSlots) {
+  if (second) {
     const rest = usable.filter((v) => !reasons.has(v));
     const aged = rest.filter((v) => now - v.time >= AGED_MS);
     const young = rest.filter((v) => now - v.time < AGED_MS).reverse(); // oldest first
@@ -367,7 +355,7 @@ function joinContents(places, fingerprints, verified) {
  * verified list has that exact line. If it cannot go, the Drive copy stays.
  * Outbox copies of versions that Drive keeps are left alone.
  */
-export function planPlaces({ cloudflare, drive, outbox, verified, fingerprints }, now, settings) {
+export function planPlaces({ cloudflare, drive, outbox, verified, fingerprints }, now) {
   const cf = sortFiles('cloudflare', cloudflare);
   const dr = sortFiles('drive', drive);
   const ob = sortFiles('drive', outbox); // same names as on Drive
@@ -381,13 +369,12 @@ export function planPlaces({ cloudflare, drive, outbox, verified, fingerprints }
     return { keep: keep.sort((a, b) => b.time - a.time), drop: [], blocked: why };
   };
 
-  const series = SERIES.map(({ id, kind, places }) => {
-    const rule = ruleFor(kind, settings);
+  const series = SERIES.map(({ id, places }) => {
     const driveVersions = dr.series.get(id);
     const cfVersions = places.cloudflare ? cf.series.get(id) : [];
-    let cfPlan = places.cloudflare ? planSeries(cfVersions, rule, now) : null;
+    let cfPlan = places.cloudflare ? planSeries(cfVersions, now) : null;
     const pinned = new Set((cfPlan?.keep ?? []).map((v) => MIRROR_ROOT + v.id));
-    let drivePlan = planSeries(driveVersions, rule, now, { pinned });
+    let drivePlan = planSeries(driveVersions, now, { pinned });
     if (cfPlan) {
       const stop =
         cfVersions.length === 0 ? 'Cloudflare lists no version of it'
@@ -402,7 +389,6 @@ export function planPlaces({ cloudflare, drive, outbox, verified, fingerprints }
     plan.drop = plan.drop.map((v) => ({ ...v, cloudflareFirst: held.has(v.id) }));
     return {
       id,
-      kind,
       cloudflare: cfPlan,
       drive: plan,
       outbox: copies,

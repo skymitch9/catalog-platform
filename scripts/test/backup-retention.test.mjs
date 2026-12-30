@@ -1,5 +1,5 @@
 /**
- * The "keep two" planner (`lib/backup-retention.mjs`) and its dry run.
+ * The "up to four versions" planner (`lib/backup-retention.mjs`) and its dry run.
  *
  * The simulations run the rule night by night on what the night before left
  * over, because that is where a retention rule goes wrong: "2 newest + 1 aged"
@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { readWorkflowPrefixes } from '../lib/backup-keys.mjs';
 import {
   MIRROR_ROOT,
+  OLD_ROOT,
   OUT_OF_SCOPE,
   PART_BYTES,
   Refusal,
@@ -35,7 +36,6 @@ import {
   parseTimedListing,
   planPlaces,
   planSeries,
-  ruleFor,
   sortFiles,
 } from '../lib/backup-retention.mjs';
 import { buildReport } from '../plan-backup-retention.mjs';
@@ -43,8 +43,6 @@ import { buildReport } from '../plan-backup-retention.mjs';
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const START = Date.parse('2027-01-01T09:12:00Z');
-const daily = ruleFor('daily');
-const rare = ruleFor('rare');
 
 const compact = (ms) => new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
 const phoenix = (ms) => new Date(ms - 7 * HOUR).toISOString().slice(0, 19).replace(/:/g, '');
@@ -66,12 +64,12 @@ const strip = ({ reason, ...v }) => v;
 const reasonOf = (plan, v) => plan.keep.find((k) => k.id === v.id)?.reason;
 
 /** Run the rule after every night in `nights` (day numbers with a backup). */
-function simulate(days, { rule = daily, made = (d) => [START + d * DAY], contents, each }) {
+function simulate(days, { made = (d) => [START + d * DAY], contents, each }) {
   let left = [];
   for (let d = 0; d < days; d += 1) {
     left = [...left, ...made(d).map((t) => (contents ? holding(contents(d), ver(t)) : ver(t)))];
     const now = START + d * DAY + 2 * HOUR;
-    const plan = planSeries(left, rule, now);
+    const plan = planSeries(left, now);
     assert.equal(plan.blocked, null);
     assert.equal(plan.keep.length + plan.drop.length, left.length, 'every version is accounted for');
     left = plan.keep.map(strip);
@@ -136,7 +134,6 @@ test('every out-of-scope group is kept, labelled, and never also a series', () =
     proxmox: 'proxmox/a.tar.gz',
     audiobooks: 'audiobooks/a.tar.gz',
     'homelab-docs': 'homelab-docs/a.tar.gz',
-    'estate-old': 'estate-old/d1/library-catalog/20261001T000000Z.sql',
   };
   assert.deepEqual(Object.keys(samples).sort(), OUT_OF_SCOPE.map((g) => g.id).sort());
   for (const [id, path] of Object.entries(samples)) {
@@ -181,18 +178,8 @@ for (const days of [31, 120]) {
   });
 }
 
-test('without the ageing part it is just the 2 newest, and nothing ever gets old', () => {
-  simulate(60, {
-    rule: ruleFor('daily', { ageing: false }),
-    each: ({ d, left, oldestAge }) => {
-      assert.equal(left.length, Math.min(d + 1, 2));
-      assert.ok(oldestAge < 2);
-    },
-  });
-});
-
 test('the first week from an empty start: the first version is the one that ages', () => {
-  assert.deepEqual(planSeries([], daily, START), { keep: [], drop: [], blocked: null });
+  assert.deepEqual(planSeries([], START), { keep: [], drop: [], blocked: null });
   simulate(8, {
     each: ({ d, left, plan }) => {
       assert.ok(ids(left).includes(d1Key(START)));
@@ -215,7 +202,7 @@ test('missed nights, a 10-day gap, and a start time that wanders', () => {
 test('when nothing new arrives for weeks, nothing more goes after the first plan', () => {
   const left = simulate(20, { each: () => {} });
   let after = left;
-  for (let d = 20; d < 60; d += 1) after = planSeries(after, daily, START + d * DAY).keep.map(strip);
+  for (let d = 20; d < 60; d += 1) after = planSeries(after, START + d * DAY).keep.map(strip);
   assert.ok(ids(left).slice(0, 2).every((id) => ids(after).includes(id)), 'the two newest stay');
   assert.ok(after.length >= 3);
 });
@@ -233,32 +220,20 @@ test('several versions in one day do not push the aged one out', () => {
 test('planning again on what is left changes nothing', () => {
   const all = Array.from({ length: 40 }, (_, i) => ver(START + i * DAY));
   const now = START + 39 * DAY + 2 * HOUR;
-  for (const rule of [daily, rare]) {
-    const first = planSeries(all, rule, now);
-    const again = planSeries(first.keep.map(strip), rule, now);
-    assert.deepEqual(ids(again.keep), ids(first.keep));
-    assert.deepEqual(again.drop, []);
-  }
-});
-
-test('rare: the 2 newest, whatever their age, in any input order', () => {
-  const [a, b, c] = [0, 100, 200].map((d) => ver(START + d * DAY));
-  const plan = planSeries([b, c, a], rare, START + 900 * DAY);
-  assert.deepEqual(ids(plan.keep), ids([c, b]));
-  assert.deepEqual(ids(plan.drop), ids([a]));
-  assert.deepEqual(planSeries([a], rare, START).drop, []);
+  const first = planSeries(all, now);
+  const again = planSeries(first.keep.map(strip), now);
+  assert.deepEqual(ids(again.keep), ids(first.keep));
+  assert.deepEqual(again.drop, []);
 });
 
 test('exactly 7 days counts as aged, a minute less does not', () => {
   const list = [ver(START), ver(START + 5 * DAY), ver(START + 6 * DAY)];
-  assert.equal(reasonOf(planSeries(list, daily, START + 7 * DAY), list[0]), 'aged (7 days or more)');
-  assert.equal(reasonOf(planSeries(list, daily, START + 7 * DAY - 60_000), list[0]), 'ageing candidate');
+  assert.equal(reasonOf(planSeries(list, START + 7 * DAY), list[0]), 'aged (7 days or more)');
+  assert.equal(reasonOf(planSeries(list, START + 7 * DAY - 60_000), list[0]), 'ageing candidate');
 });
 
-test('the rule refuses another number, an unknown kind and a missing time', () => {
-  assert.throws(() => planSeries([], { newest: 0 }, START));
-  assert.throws(() => planSeries([], daily, NaN));
-  assert.throws(() => ruleFor('weekly'));
+test('the rule refuses a missing time', () => {
+  assert.throws(() => planSeries([], NaN));
 });
 
 // ── By contents ─────────────────────────────────────────────────────────────
@@ -268,29 +243,30 @@ const nights = (letters) => [...letters].map((c, d) => (c === '?' ? { ...ver(STA
 
 test('of identical versions the newest archive stands for the revision', () => {
   const list = nights('abbbccc');
-  const plan = planSeries(list, rare, START + 7 * DAY);
-  assert.deepEqual(ids(plan.keep), ids([list[6], list[3]]));
+  const plan = planSeries(list, START + 7 * DAY);
+  assert.deepEqual(ids(plan.keep), ids([list[6], list[3], list[1], list[0]]));
   assert.equal(reasonOf(plan, list[6]), 'newest');
   assert.match(reasonOf(plan, list[3]), /contents before that/);
   // Contents that come back are the same revision, not a third one.
   const back = nights('cabab');
-  assert.deepEqual(ids(planSeries(back, rare, START + 5 * DAY).keep), ids([back[4], back[3]]));
+  assert.deepEqual(ids(planSeries(back, START + 5 * DAY).keep), ids([back[4], back[3], back[0]]));
 });
 
 test('one content only: the newest and the oldest stay, until a real change comes', () => {
   const list = nights('aaaaaa');
-  const plan = planSeries(list, rare, START + 6 * DAY);
+  const plan = planSeries(list, START + 6 * DAY);
   assert.deepEqual(ids(plan.keep), ids([list[5], list[0]]));
   assert.match(reasonOf(plan, list[0]), /oldest/);
   let left = plan.keep.map(strip);
   const changed = holding('b', ver(START + 6 * DAY));
-  left = planSeries([...left, changed], rare, START + 7 * DAY).keep;
-  assert.deepEqual(ids(left), ids([changed, list[5]]));
+  left = planSeries([...left, changed], START + 7 * DAY).keep;
+  assert.deepEqual(ids(left), ids([changed, list[5], list[0]]));
+  assert.match(reasonOf({ keep: left }, list[0]), /aged/);
 });
 
 test('identical nights never take both newest places of a daily series', () => {
   const list = nights('abccccccccccccc');
-  const plan = planSeries(list, daily, START + 14 * DAY + HOUR);
+  const plan = planSeries(list, START + 14 * DAY + HOUR);
   assert.deepEqual(ids(plan.keep), ids([list[14], list[8], list[7], list[1]]));
   assert.match(reasonOf(plan, list[8]), /ageing/);
   assert.match(reasonOf(plan, list[7]), /aged/);
@@ -310,6 +286,7 @@ for (const days of [31, 120]) {
   for (const [name, contents] of Object.entries(PATTERNS)) {
     test(`${days} nights, contents change ${name}: two revisions and an aged version are always there`, () => {
       const last = []; // every content so far, the latest first
+      let changed; // the first day with a second content
       simulate(days, {
         contents,
         each: ({ d, now, left }) => {
@@ -320,51 +297,29 @@ for (const days of [31, 120]) {
           assert.ok(ids(left).includes(d1Key(START + d * DAY)), `day ${d}: last night is gone`);
           for (const need of last.slice(0, 2)) assert.ok(left.some((v) => v.contents === need), `day ${d}: ${need} is gone`);
           const aged = left.map((v) => (now - v.time) / DAY).filter((age) => age >= 7);
-          if (d >= 7) assert.ok(aged.length && Math.min(...aged) < 14, `day ${d}: aged ${aged}`);
+          if (d >= 7) assert.ok(aged.length, `day ${d}: nothing aged`);
+          // One content so far: just its newest and its oldest, however old.
+          if (last.length === 1) assert.ok(left.length <= 2, `day ${d}: ${left.length} identical copies`);
+          else changed ??= d;
+          if (d >= Math.max(7, changed + 7)) assert.ok(Math.min(...aged) < 14, `day ${d}: aged ${aged}`);
         },
       });
     });
   }
-  test(`${days} nights, rare: never more than 2, and always the last two contents`, () => {
-    for (const [name, contents] of Object.entries(PATTERNS)) {
-      const last = [];
-      simulate(days, {
-        rule: rare,
-        contents,
-        each: ({ d, left }) => {
-          const c = contents(d);
-          if (last.includes(c)) last.splice(last.indexOf(c), 1);
-          last.unshift(c);
-          assert.ok(left.length <= 2, `${name}, day ${d}`);
-          assert.deepEqual(new Set(left.map((v) => v.contents)), new Set(last.slice(0, 2)), `${name}, day ${d}`);
-        },
-      });
-    }
-  });
 }
 
 test('unknown contents stop the series when the choice depends on them, and only then', () => {
-  for (const rule of [rare, daily]) {
-    const now = START + 9 * DAY;
-    for (const letters of ['abcde?', 'abcd?e', 'abc?ee', '?aaaaa', 'aa?aaa']) {
-      const list = nights(letters);
-      const plan = planSeries(list, rule, now);
-      const bad = list[letters.indexOf('?')];
-      assert.ok(plan.blocked?.includes('contents not known') && plan.blocked.includes(bad.id), letters);
-      assert.deepEqual(plan.drop, []);
-      assert.equal(plan.keep.length, list.length);
-    }
-    // Older than the second content: nothing depends on it.
-    assert.equal(planSeries(nights('a??bbc'), rule, now).blocked, null);
+  const now = START + 9 * DAY;
+  for (const letters of ['abcde?', 'abcd?e', 'abc?ee', '?aaaaa', 'aa?aaa']) {
+    const list = nights(letters);
+    const plan = planSeries(list, now);
+    const bad = list[letters.indexOf('?')];
+    assert.ok(plan.blocked?.includes('contents not known') && plan.blocked.includes(bad.id), letters);
+    assert.deepEqual(plan.drop, []);
+    assert.equal(plan.keep.length, list.length);
   }
-});
-
-test('ebooks-gated keeps 2 today, and one setting moves it to 4', () => {
-  assert.equal(SERIES.find((s) => s.id === 'r2/ebooks-gated').kind, 'rare');
-  const list = Array.from({ length: 12 }, (_, d) => split(START + d * DAY, [PART_BYTES, 5000]));
-  const now = START + 11 * DAY + HOUR;
-  assert.equal(planSeries(list, ruleFor('rare'), now).keep.length, 2);
-  assert.equal(planSeries(list, ruleFor('daily'), now).keep.length, 4);
+  // Older than the second content: nothing depends on it.
+  assert.equal(planSeries(nights('a??bbc'), now).blocked, null);
 });
 
 // ── Damage ──────────────────────────────────────────────────────────────────
@@ -372,8 +327,8 @@ test('ebooks-gated keeps 2 today, and one setting moves it to 4', () => {
 const good = [0, 1, 2, 3, 4].map((d) => split(START + d * DAY, [PART_BYTES, 5000]));
 
 test('a split archive is one version, kept or listed whole', () => {
-  const plan = planSeries(good, rare, START + 5 * DAY);
-  assert.equal(plan.keep.length, 2);
+  const plan = planSeries(good, START + 5 * DAY);
+  assert.equal(plan.keep.length, 3);
   assert.ok([...plan.keep, ...plan.drop].every((v) => v.files.length === 2));
   const files = good.flatMap((v) => v.files.map(({ path, size }) => ({ path, size })));
   assert.equal(sortFiles('cloudflare', files).series.get('r2/audiobook-covers').length, 5);
@@ -393,15 +348,15 @@ test('a damaged newest version means nothing goes, and the plan says why', () =>
     [ver(t, good[0].size * 0.49), /under half the size of the one before/],
   ];
   for (const [bad, why] of cases) {
-    for (const rule of [daily, rare]) {
-      const plan = planSeries([...good, bad], rule, t + HOUR);
+    {
+      const plan = planSeries([...good, bad], t + HOUR);
       assert.match(plan.blocked ?? '', why);
       assert.deepEqual(plan.drop, []);
       assert.equal(plan.keep.length, 6);
       assert.ok(plan.keep.every((v) => v.reason));
     }
   }
-  assert.equal(planSeries([...good, ver(t, good[0].size * 0.51)], rare, t + HOUR).blocked, null);
+  assert.equal(planSeries([...good, ver(t, good[0].size * 0.51)], t + HOUR).blocked, null);
 });
 
 test('whole and split under one name, and a name stored twice, are damage', () => {
@@ -409,39 +364,39 @@ test('whole and split under one name, and a name stored twice, are damage', () =
   assert.match(flawOf({ ...v, files: [...v.files, { path: v.id, size: 5, part: null }] }), /mixes/);
   const older = ver(START - DAY);
   older.files.push({ ...older.files[0] });
-  const plan = planSeries([older, ver(START), ver(START + DAY), ver(START + 2 * DAY)], rare, START + 3 * DAY);
+  const plan = planSeries([older, ver(START), ver(START + DAY), ver(START + 2 * DAY)], START + 3 * DAY);
   assert.match(plan.blocked, /stored twice/);
   assert.deepEqual(plan.drop, []);
 });
 
 test('a second, third and tenth small night in a row still cannot push the good ones out', () => {
-  for (const rule of [daily, rare]) {
-    let left = [0, 1, 2, 3].map((d) => ver(START + d * DAY, 1000));
-    for (let d = 4; d < 30; d += 1) {
-      left = planSeries([...left, ver(START + d * DAY, 400)], rule, START + d * DAY + HOUR).keep.map(strip);
-      assert.ok(left.some((v) => v.size === 1000), `day ${d}: every good version is gone`);
-    }
+  let left = [0, 1, 2, 3].map((d) => ver(START + d * DAY, 1000));
+  for (let d = 4; d < 30; d += 1) {
+    left = planSeries([...left, ver(START + d * DAY, 400)], START + d * DAY + HOUR).keep.map(strip);
+    assert.ok(left.some((v) => v.size === 1000), `day ${d}: every good version is gone`);
   }
 });
 
 test('a damaged version that is not the newest fills no slot', () => {
-  const list = [ver(START), ver(START + DAY), ver(START + 2 * DAY, 0), ver(START + 3 * DAY)];
-  const plan = planSeries(list, rare, START + 4 * DAY);
-  assert.deepEqual(ids(plan.keep), ids([list[3], list[2], list[1]]));
+  const list = [ver(START), ver(START + DAY), ver(START + 2 * DAY, 0), ver(START + 3 * DAY), ver(START - DAY / 2)];
+  const plan = planSeries(list, START + 4 * DAY);
   assert.match(reasonOf(plan, list[2]), /damaged/);
+  // Beside it stand two sound new ones and the ageing one.
+  assert.deepEqual(ids(plan.keep), ids([list[3], list[2], list[1], list[4]]));
   assert.deepEqual(ids(plan.drop), ids([list[0]]));
 });
 
 test('a stamp far in the future is kept but fills no slot', () => {
   const list = [ver(START), ver(START + DAY), ver(START + 2 * DAY), ver(START + 900 * DAY)];
-  const plan = planSeries(list, rare, START + 3 * DAY);
-  assert.deepEqual(ids(plan.keep), ids([list[3], list[2], list[1]]));
+  const plan = planSeries(list, START + 3 * DAY);
+  assert.deepEqual(ids(plan.keep), ids([list[3], list[2], list[1], list[0]]));
+  assert.match(reasonOf(plan, list[1]), /contents before that/);
   assert.match(reasonOf(plan, list[3]), /future/);
 });
 
 test('steady growth never trips the guard', () => {
   const list = Array.from({ length: 20 }, (_, i) => ver(START + i * DAY, 100 * 1.5 ** i));
-  assert.equal(planSeries(list, daily, START + 20 * DAY).blocked, null);
+  assert.equal(planSeries(list, START + 20 * DAY).blocked, null);
 });
 
 // ── Two places ──────────────────────────────────────────────────────────────
@@ -569,13 +524,21 @@ test("Drive keeps its own previous revision, which Cloudflare no longer has", ()
   const s = seriesPlan({ ...listings, fingerprints }, now, 'r2/library-covers');
   const day = (d) => `r2/library-covers/${compact(START + d * DAY)}.tar.gz`;
   assert.deepEqual(ids(s.cloudflare.keep), [day(39), day(32)]);
-  assert.deepEqual(ids(s.drive.keep), [38, 32, 19].map((d) => MIRROR_ROOT + day(d)));
+  assert.deepEqual(ids(s.drive.keep), [38, 34, 32, 19].map((d) => MIRROR_ROOT + day(d)));
   assert.deepEqual(s.notOnDriveYet, [MIRROR_ROOT + day(39)]);
 });
 
 test('before Drive has an aged version, its oldest one stays whatever Cloudflare chose', () => {
   const s = seriesPlan({ cloudflare: asFiles(dbNights(2, 6)), drive: asFiles(dbNights(0, 6), MIRROR_ROOT) }, START + 5 * DAY + HOUR);
   assert.ok(ids(s.drive.keep).includes(MIRROR_ROOT + d1Key(START)));
+});
+
+test('a damaged copy that Cloudflare keeps stays on Drive too, where it is sound', () => {
+  const list = dbNights(0, 8);
+  const cloudflare = asFiles(list).map((f, i) => (i === 3 ? { ...f, size: 0 } : f));
+  const s = seriesPlan({ cloudflare, drive: asFiles(list, MIRROR_ROOT) }, START + 7 * DAY + HOUR);
+  assert.match(reasonOf(s.cloudflare, list[3]), /damaged/);
+  assert.equal(reasonOf(s.drive, { id: MIRROR_ROOT + list[3].id }), 'Cloudflare keeps it');
 });
 
 test('without fingerprints nothing goes anywhere: names never stand in for contents', () => {
@@ -750,13 +713,56 @@ test('the report names every file and says it is a dry run', () => {
   assert.equal(row[1] + row[2], row[0]);
 });
 
-test('the report names a series that stopped, why, and the open question', () => {
-  const old = { path: 'estate-old/d1/library-catalog/20261001T000000Z.sql', size: 9 };
+test('the report names a series that stopped and why', () => {
   const without = fingerprints.filter((f) => f.series !== 'shelf');
-  const report = buildReport({ cloudflare, drive: [...drive, old], outbox, verified, fingerprints: without }, { now: Date.parse(taken), taken });
+  const report = buildReport({ cloudflare, drive, outbox, verified, fingerprints: without }, { now: Date.parse(taken), taken });
   assert.match(report, /## Stores where nothing goes[\s\S]*- \*\*shelf\*\*: contents not known \(not read\): shelf\/[\s\S]*## Per store/);
-  assert.match(report, /## Open question: estate-old[\s\S]*estate-old\/d1[\s\S]*## Out of scope/);
   assert.match(report, /before anything else \(0 files/);
+});
+
+/** 8 nights in both places plus 2 older ones in estate-old/, on Drive and in the outbox. */
+function withOldFolder(contents) {
+  const night = (d) => ver(START + d * DAY, 1000, `r2/game-covers/${compact(START + d * DAY)}.tar.gz`);
+  const [older, newer] = [[0, 6].map(night), [10, 11, 12, 13, 14, 15, 16, 17].map(night)];
+  const old = timed(asFiles(older, OLD_ROOT));
+  const listings = { cloudflare: asFiles(newer), drive: [...asFiles(newer, MIRROR_ROOT), ...asFiles(older, OLD_ROOT)], outbox: old, verified: old };
+  const day = (stamp) => Math.round((parseStamp(stamp, 'utc-compact') - START) / DAY);
+  const input = { ...listings, fingerprints: printsOf(listings, (_, stamp) => contents(day(stamp))) };
+  const now = START + 17 * DAY + HOUR;
+  return { input, now, oldNames: old.map((f) => f.path), s: seriesPlan(input, now, 'r2/game-covers') };
+}
+
+test('estate-old/ is judged with its store: copies with nothing of their own go, and never count as the oldest', () => {
+  for (const contents of [() => 'same', String]) {
+    const { input, now, oldNames, s } = withOldFolder(contents);
+    assert.equal(s.drive.blocked, null);
+    assert.deepEqual(ids(s.drive.drop).filter((id) => id.startsWith(OLD_ROOT)).sort(), oldNames);
+    assert.deepEqual(s.outbox.drop.map((f) => f.path).sort(), oldNames);
+    assert.ok(ids(s.drive.keep).includes(`${MIRROR_ROOT}r2/game-covers/${compact(START + 10 * DAY)}.tar.gz`));
+    const report = buildReport(input, { now, taken });
+    const [body, own] = report.split(`## The oldest folder: ${OLD_ROOT}`);
+    for (const name of oldNames) {
+      assert.ok(own.includes(name), name);
+      assert.ok(!body.split('## docker1 outbox')[0].includes(name), `${name} is listed twice for Drive`);
+    }
+    assert.match(body, /WOULD delete from estate-old\/: 2 versions, listed under its own heading/);
+    assert.match(own, /WOULD delete on Drive \(2 files/);
+  }
+});
+
+test('estate-old/ keeps the only copy of the contents before the last change', () => {
+  const { input, now, oldNames, s } = withOldFolder((d) => (d < 10 ? 'before' : 'after'));
+  assert.deepEqual(ids(s.drive.keep).filter((id) => id.startsWith(OLD_ROOT)), [oldNames[1]]);
+  assert.deepEqual(s.outbox.drop.map((f) => f.path), [oldNames[0]]);
+  assert.match(buildReport(input, { now, taken }), /Kept \(1 file\), so the project and its status files stay too:/);
+});
+
+test('estate-old/ with contents nobody read stops its store when they matter', () => {
+  const { input, now } = withOldFolder(() => 'same');
+  const read = input.fingerprints.filter((f) => !(f.stamp < compact(START + 10 * DAY)));
+  const s = seriesPlan({ ...input, fingerprints: read }, now, 'r2/game-covers');
+  assert.match(s.drive.blocked, /contents not known/);
+  assert.deepEqual([s.drive.drop, s.cloudflare.drop, s.outbox.drop], [[], [], []]);
 });
 
 test('the command writes one new report, and refuses everything doubtful', () => {
@@ -820,7 +826,7 @@ test('neither file holds a call that could remove, overwrite or send anything', 
       "import { readFileSync, writeFileSync } from 'node:fs';",
       "import { dirname, isAbsolute, relative, resolve } from 'node:path';",
       "import { fileURLToPath } from 'node:url';",
-      "import { OUT_OF_SCOPE, Refusal, checkPlaces, parseFingerprints, parseListing, parseTimedListing, planPlaces } from './lib/backup-retention.mjs';",
+      "import { OLD_ROOT, OUT_OF_SCOPE, Refusal, checkPlaces, parseFingerprints, parseListing, parseTimedListing, planPlaces } from './lib/backup-retention.mjs';",
     ],
   };
   const forbidden = [
