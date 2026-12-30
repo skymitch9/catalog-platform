@@ -1275,6 +1275,9 @@ function syncControlsFromState() {
   document.getElementById('f-q').value = state.filters.q;
   for (const cat of CATALOGS) {
     const chip = controlsEl.querySelector(`.chip[data-cat="${cat}"]`);
+    // Same reasoning as populateRoleFilterOptions: a catalog with no chip in
+    // the markup loses its filter, never the member list below it.
+    if (!chip) continue;
     const active = state.filters.visCats.includes(cat);
     chip.setAttribute('aria-pressed', String(active));
     chip.classList.toggle('active', active);

@@ -967,6 +967,12 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
              TO 0 on the directory — every row starts unchecked here. The
              label is a UI string; the wire vocabulary stays `library2`. -->
         <button type="button" class="chip" data-cat="library2" data-catalog-id="library2" aria-pressed="false">Samantha</button>
+        <!-- Jamie's two catalogs (2026-12-08). Every catalog in
+             catalogs.generated.js needs a chip here: these two were missing
+             and the whole member list came up blank until 2026-12-30.
+             Pinned by scripts/test/admin-catalog-chips.test.mjs. -->
+        <button type="button" class="chip" data-cat="games2" data-catalog-id="games2" aria-pressed="false">Jamie</button>
+        <button type="button" class="chip" data-cat="library3" data-catalog-id="library3" aria-pressed="false">Bamie</button>
       </div>
       <div class="cats-row-actions">
         <span id="count" class="count" aria-live="polite"></span>
