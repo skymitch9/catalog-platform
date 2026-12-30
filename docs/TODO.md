@@ -22,14 +22,6 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
-## ☐ OWNER ASK 2026-12-30 — roles on Jamie's two sites from /admin (verbatim: *"Also fix Jamie's sites so we can give people permission to them like the other sites"*)
-
-- The page half is live (`c6cc55a`, see [`DONE.md`](DONE.md)). Measured 2026-12-30 signed in: both sites answer `/api/admin/users` with 403, so their role column says "needs an owner account there".
-- Cause: the owner is `member` on `library3` and `guest` on `games2` (the 2026-12-08 auto-grant); reading and setting roles needs `manageUsers` (owner or admin). On `library2` he is `owner`.
-- ☐ Waiting on the owner: raise his own role on both. Jamie stays `owner` on both. Access-increasing, so not done without his yes.
-- ☐ Then check signed in: both rows list roles, and the two role filters fill.
-- ☐ Not tested: ticking "visible" for a person on either site and that person opening it.
-
 ## ☐ OWNER ASK 2026-12-25 — stop sending people to Drive for books (verbatim: *"I want to divest having people go to drive to download books / Can they download files from shelf? / I don't want to remove it since it does backups and people can upload books there but I don't want too many people accessing my content so we don't spook google"*)
 
 Drive STAYS (backups + uploads). Only the *reader* path moves off it. Found 2026-12-25, read from code, nothing changed yet:

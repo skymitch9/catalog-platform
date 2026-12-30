@@ -9,6 +9,23 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-30 ~08:02 Phoenix — the owner can set roles on Jamie's two sites from /admin
+
+- Asked: *"Do you want me to make your account an owner on Jamie's book site and Jamie's board game site?"* Owner: *"Yes"*. One `app_user` row on each D1, by wrangler: `library-catalog-3rd` id 2 `member` → `owner` (with a `change_log` row), `board-game-catalog-2nd` id 3 `guest` → `owner` (that repo's role write keeps no log). Jamie stays `owner` (id 1) on both.
+- Checked signed in on the live page: both sites answer, Jamie's own two role menus are live with 7 choices, both role filters list every role.
+- A role can be set only after a person's first sign-in on that site ("no account yet — appears on first sign-in there"); visibility is what lets them in. Same as the other sites.
+- ⚠️ Not tested: giving a real person visibility on either site and that person opening it. No member's access was changed for a test.
+
+The TODO item as it stood:
+
+### OWNER ASK 2026-12-30 — roles on Jamie's two sites from /admin (verbatim: *"Also fix Jamie's sites so we can give people permission to them like the other sites"*)
+
+- The page half is live (`c6cc55a`, see [`DONE.md`](DONE.md)). Measured 2026-12-30 signed in: both sites answer `/api/admin/users` with 403, so their role column says "needs an owner account there".
+- Cause: the owner is `member` on `library3` and `guest` on `games2` (the 2026-12-08 auto-grant); reading and setting roles needs `manageUsers` (owner or admin). On `library2` he is `owner`.
+- ☐ Waiting on the owner: raise his own role on both. Jamie stays `owner` on both. Access-increasing, so not done without his yes.
+- ☐ Then check signed in: both rows list roles, and the two role filters fill.
+- ☐ Not tested: ticking "visible" for a person on either site and that person opening it.
+
 ## ✅ 2026-12-30 ~07:53 Phoenix — /admin shows its members again, and has rows for Jamie's two sites
 
 - Owner: *"Why can I no longer see people and what permissions they have in the members page in admin"*. `games2` + `library3` joined `catalogs.generated.js` on 2026-12-08 (`5267296`) without a "Sees" chip in `admin/index.html`; `syncControlsFromState()` threw on the missing chip before the list was drawn. No data was affected. Fixed `395ce03`: both chips, a missing chip is skipped, and `scripts/test/admin-catalog-chips.test.mjs`. Live, signed in: 13 of 13.
