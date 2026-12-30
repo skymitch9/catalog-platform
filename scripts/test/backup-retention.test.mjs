@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -463,9 +463,9 @@ test('the report names every file and says it is a dry run', () => {
   assert.equal(row[1] + row[2], row[0]);
 });
 
-test('the command writes one new report, and refuses everything doubtful', (t) => {
+test('the command writes one new report, and refuses everything doubtful', () => {
+  // Left behind on purpose: no file of this feature removes anything, tests included.
   const dir = mkdtempSync(join(tmpdir(), 'retention-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const script = fileURLToPath(new URL('../plan-backup-retention.mjs', import.meta.url));
   const p = (name) => join(dir, name);
   writeFileSync(p('cf.txt'), toText(cloudflare));

@@ -50,7 +50,7 @@ export function buildReport(listings, { now, taken, minimum = MINIMUM, settings 
   say('# Backup retention: dry run', '');
   say('**DRY RUN. Nothing was deleted, and the program that wrote this cannot delete.**', '');
   say(`- Listings taken: ${taken}. Ages count from then.`);
-  say('- Versions are judged by NAME, size and count only. Nobody looked inside them, so two versions of a rarely changing store may hold identical contents. The spec counts a revision by its contents: that comparison has not been made, so the lists for rarely changing stores are not final.');
+  say('- Versions are judged by NAME, size and count only. Nobody looked inside them, so two versions may hold identical contents, most of all in the rarely changing stores. The spec counts a revision by its contents, for the daily databases too: that comparison has not been made, so no list here is final.');
   say('- Order matters: outbox file first, then Cloudflare, then Drive. Otherwise the uploader copies names back.');
   say('- Every night adds versions, so these names go out of date: make a new list right before acting on one.');
   say('- Training data is not in the Drive listing or in any total here.');
