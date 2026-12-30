@@ -205,11 +205,20 @@ const MIGRATION_0025 = readFileSync(
   'utf8',
 );
 
+/** 0026 (2026-12-30): games → "!Sky", library3 → "Jamie". */
+const MIGRATION_0026 = readFileSync(
+  fileURLToPath(new URL('../migrations/0026_labels_sky_games_jamie_books.sql', import.meta.url)),
+  'utf8',
+);
+
+/** Rows the provisioner inserted: not in 0020, so not in SEED_CATALOGS either. */
+const PROVISIONED = new Set(['library3']);
+
 /** The labels the rename migrations set, read out of their UPDATE lines in
  *  order (0023, then 0025 — a later file wins): id → label. */
 function labelsRenamedBy0023(): Map<string, string> {
   const out = new Map<string, string>();
-  for (const [name, sql] of [['0023', MIGRATION_0023], ['0025', MIGRATION_0025]] as const) {
+  for (const [name, sql] of [['0023', MIGRATION_0023], ['0025', MIGRATION_0025], ['0026', MIGRATION_0026]] as const) {
     const at = sql.indexOf('UPDATE estate_catalog');
     assert.ok(at > 0, `${name} must carry the label UPDATEs`);
     for (const m of sql.slice(at).matchAll(/SET label = '((?:[^']|'')*)'\s+WHERE id = '([^']+)'/g)) {
@@ -249,9 +258,10 @@ test('🔴 every SEED_CATALOGS row is in 0020, spelled the same, with the same o
 
 test('🔴 every label 0023 renames is what SEED_CATALOGS says, and 0023 renames only rows 0020 seeded', () => {
   const renamed = labelsRenamedBy0023();
-  assert.equal(renamed.size, 2, '0023 carries exactly the two owner-ordered renames');
+  assert.equal(renamed.size, 4, 'exactly the owner-ordered renames, by id');
   const by = new Map(SEED_CATALOGS.map((c) => [c.id, c]));
   for (const [id, label] of renamed) {
+    if (PROVISIONED.has(id)) continue;
     const c = by.get(id);
     assert.ok(c, `0023 renames ${id}, which SEED_CATALOGS does not know`);
     assert.equal(c.label, label, `SEED_CATALOGS must mirror 0023's label for ${id}`);
@@ -260,6 +270,8 @@ test('🔴 every label 0023 renames is what SEED_CATALOGS says, and 0023 renames
   // The two decisions, by name, so a third rename is a deliberate edit here too.
   assert.equal(renamed.get('library'), '!Sky', 'owner order 2026-09-18');
   assert.equal(renamed.get('library2'), 'Diva', 'owner order 2026-12-26 (was Samantha, 2026-09-27)');
+  assert.equal(renamed.get('games'), '!Sky', 'owner order 2026-12-30');
+  assert.equal(renamed.get('library3'), 'Jamie', 'owner order 2026-12-30 (was Bamie)');
   // ⚠️ owner_name is a different fact from label and 0023 must not touch it.
   assert.ok(!/owner_name/.test(MIGRATION_0023.slice(MIGRATION_0023.indexOf('UPDATE estate_catalog'))));
 });

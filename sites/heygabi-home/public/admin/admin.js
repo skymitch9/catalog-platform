@@ -239,7 +239,7 @@ const CATALOG_LABELS = {
   ebooks: 'Ebooks',
   // Jamie's two catalogs, provisioned 2026-12-08 — the request rows' display names.
   games2: 'Jamie',
-  library3: 'Bamie',
+  library3: 'Jamie',
 };
 
 /**
