@@ -743,8 +743,9 @@ because until then the owner's 16:37 complaint is still true.
 
 Built on `feat/backup-keep-two`; what it does: [`access/backup-restore.md` §3.1b](access/backup-restore.md).
 
-- ☐ **Merging is going live**: the next nightly run deletes by the new rule. Needs the owner's own yes, after he has seen the dry run list.
-- ☐ Read the `retention` job's log after the first nightly run: every store judged, the names it deleted are the ones expected.
+- ☐ Merge (the owner's yes). **It deletes nothing yet**: the step runs without `--delete` and only names what would go. "The newest 8" stops with it.
+- ☐ Read the first real `retention` log: every store judged, every file checked against its checksum, the names are the ones expected.
+- ☐ Then `--delete`, as a change of its own with the owner's own yes. Read the log of the first night that deletes.
 - ☐ `estate-auth` deploy with `R2_PRUNE_MODE = "off"`. No hurry: it is in shadow and deletes nothing.
 - ☐ Google Drive only grows: the uploader never deletes. A clean-up there needs its own design and yes.
 

@@ -148,14 +148,14 @@ export function planRetention(objects, keep) {
  * with no second edit.
  *
  * The parse is deliberately identical in shape to `backups.test.ts`'s: find the
- * `node scripts/prune-r2-backups.mjs … --delete` invocation, unfold its shell
+ * `node scripts/prune-r2-backups.mjs …` invocation, unfold its shell
  * line continuations, and keep the tokens containing a `/`.
  *
  * @param {string} ymlText contents of `.github/workflows/backup.yml`
  * @returns {{prefixes: string[]}}
  */
 export function readWorkflowPrefixes(ymlText) {
-  const invocation = ymlText.match(/node scripts\/prune-r2-backups\.mjs([\s\S]*?)--delete/);
+  const invocation = ymlText.match(/node scripts\/prune-r2-backups\.mjs((?:.*\\\r?\n)*.*)/);
   if (!invocation) {
     throw new Error(
       'Could not find the prune-r2-backups.mjs invocation in backup.yml. ' +

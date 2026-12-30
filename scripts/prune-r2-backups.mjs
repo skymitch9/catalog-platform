@@ -47,19 +47,23 @@ class DeleteFailed extends Error {}
 async function checkBytes(path, { path: key, size, etag }) {
   const got = (await stat(path)).size;
   if (got !== size) throw new Error(`${basename(key)}: ${got} of ${size} bytes arrived`);
-  if (!/^[0-9a-f]{32}$/.test(etag ?? '')) return;
+  if (!/^[0-9a-f]{32}$/.test(etag ?? '')) return false;
   const md5 = createHash('md5');
   for await (const chunk of createReadStream(path)) md5.update(chunk);
   if (md5.digest('hex') !== etag) throw new Error(`${basename(key)}: the bytes do not match the stored checksum`);
+  return true;
 }
 
 /** Copies go to a scratch folder, one version at a time: the runner's disk is small. */
 function scratch(root, fetchTo) {
+  const seen = { read: 0, checksum: 0 };
   return {
+    seen,
     async read(file) {
       const to = join(root, basename(file.path));
       await fetchTo(file, to);
-      await checkBytes(to, file);
+      if (await checkBytes(to, file)) seen.checksum += 1;
+      seen.read += 1;
       return to;
     },
     async forget() {
@@ -140,6 +144,7 @@ export async function pruneAll(stores, source, { now, accepted, dryRun, log = co
     }
   }
   log(dryRun ? `\nDRY RUN: ${planned} file(s) would go, nothing was deleted.` : `\n${deleted.length} of ${planned} planned file(s) deleted.`);
+  log(`${source.seen.read} file(s) read whole, ${source.seen.checksum} of them checked against the stored checksum.`);
   for (const p of problems) log(`::error::Backup retention: ${p}`);
   if (problems.length) log('How to answer a stopped store: docs/access/backup-restore.md §3.1');
   return problems.length ? 1 : 0;

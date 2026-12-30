@@ -20,6 +20,7 @@ import { gzipSync } from 'node:zlib';
 
 import { LOOKED_AT, readArchive, readSql } from '../lib/backup-contents.mjs';
 import { lossesOf, planStore, readAccepted } from '../lib/backup-prune.mjs';
+import { readWorkflowPrefixes } from '../lib/backup-keys.mjs';
 import { PART_BYTES, SERIES } from '../lib/backup-retention.mjs';
 import { bucketSource, folderSource, pruneAll } from '../prune-r2-backups.mjs';
 
@@ -273,6 +274,7 @@ test('a dry run names the same files and deletes nothing', async () => {
   assert.deepEqual(deletes, []);
   assert.deepEqual([...log.matchAll(/would-delete: (\S+)/g)].map((m) => m[1]).sort(), [...GOES].sort());
   assert.match(log, /3 file\(s\) would go, nothing was deleted/);
+  assert.match(log, /7 file\(s\) read whole, 7 of them checked/);
 });
 
 test('one version that cannot be read stops its store and turns the run red; the others go on', async () => {
@@ -381,8 +383,17 @@ test('60 nights on what the night before left: never more than 4, always one age
   }
 });
 
-test('the workflow deletes on purpose, and lists exactly the stores the rule knows', () => {
+test('the workflow gives the prune only stores, and at most the word --delete', () => {
   const yml = readFileSync(new URL('../../.github/workflows/backup.yml', import.meta.url), 'utf8');
-  const step = yml.match(/^ +node scripts\/prune-r2-backups\.mjs estate-backups \\\r?\n(?:.*\\\r?\n)+ +(.*)$/m);
-  assert.equal(step?.[1].trim(), '--delete');
+  const { prefixes } = readWorkflowPrefixes(yml);
+  assert.deepEqual([...prefixes].sort(), SERIES.filter((s) => s.places.cloudflare).map((s) => s.id).sort());
+  const words = yml.match(/node scripts\/prune-r2-backups\.mjs((?:.*\\\r?\n)*.*)/)[1].split(/[\s\\]+/).filter((w) => w && !prefixes.includes(w));
+  assert.ok(['estate-backups', 'estate-backups --delete'].includes(words.join(' ')), words.join(' '));
+});
+
+test('the store list reads the same with and without --delete, and stops at the end of the command', () => {
+  const yml = (last) => `run: |\n  node scripts/prune-r2-backups.mjs b \\\n    d1/a \\\n    r2/b${last}\n\n  # see docs/x\n`;
+  for (const last of ['', ' --delete', ' \\\n    --delete']) {
+    for (const text of [yml(last), yml(last).replaceAll('\n', '\r\n')]) assert.deepEqual(readWorkflowPrefixes(text).prefixes, ['d1/a', 'r2/b']);
+  }
 });
