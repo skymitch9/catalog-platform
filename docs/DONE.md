@@ -9,6 +9,35 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-30 ~08:18 Phoenix — board games are "!Sky", Jamie's books are "Jamie"
+
+- Owner: *"Change Skylar's board games to !Sky / And change just the Bamie in books to Jamie"*. Registry labels, migration `0026` + `SEED_CATALOGS` + the front site's fallbacks (`c993689`). Hosts, ids and owner names stay.
+- ⚠️ `library` and `games` now share a name, and so do `library3` and `games2`. A games suffix ("!Sky games") was built for the lists that mix both and taken out before it shipped: *"Remove games just show our names"*. Don't "fix" it. In `/admin` the order tells them apart: !Sky books, !Sky board games, Diva, Jamie board games, Jamie books.
+- Not changed: `PEERS` / `PEER_SELF_LABEL` in library_catalog still say "Bamie" between the library Workers.
+
+## ✅ 2026-12-30 ~08:02 Phoenix — the owner can set roles on Jamie's two sites from /admin
+
+- Asked: *"Do you want me to make your account an owner on Jamie's book site and Jamie's board game site?"* Owner: *"Yes"*. One `app_user` row on each D1, by wrangler: `library-catalog-3rd` id 2 `member` → `owner` (with a `change_log` row), `board-game-catalog-2nd` id 3 `guest` → `owner` (that repo's role write keeps no log). Jamie stays `owner` (id 1) on both.
+- Checked signed in on the live page: both sites answer, Jamie's own two role menus are live with 7 choices, both role filters list every role.
+- A role can be set only after a person's first sign-in on that site ("no account yet — appears on first sign-in there"); visibility is what lets them in. Same as the other sites.
+- ⚠️ Not tested: giving a real person visibility on either site and that person opening it. No member's access was changed for a test.
+
+The TODO item as it stood:
+
+### OWNER ASK 2026-12-30 — roles on Jamie's two sites from /admin (verbatim: *"Also fix Jamie's sites so we can give people permission to them like the other sites"*)
+
+- The page half is live (`c6cc55a`, see [`DONE.md`](DONE.md)). Measured 2026-12-30 signed in: both sites answer `/api/admin/users` with 403, so their role column says "needs an owner account there".
+- Cause: the owner is `member` on `library3` and `guest` on `games2` (the 2026-12-08 auto-grant); reading and setting roles needs `manageUsers` (owner or admin). On `library2` he is `owner`.
+- ☐ Waiting on the owner: raise his own role on both. Jamie stays `owner` on both. Access-increasing, so not done without his yes.
+- ☐ Then check signed in: both rows list roles, and the two role filters fill.
+- ☐ Not tested: ticking "visible" for a person on either site and that person opening it.
+
+## ✅ 2026-12-30 ~07:53 Phoenix — /admin shows its members again, and has rows for Jamie's two sites
+
+- Owner: *"Why can I no longer see people and what permissions they have in the members page in admin"*. `games2` + `library3` joined `catalogs.generated.js` on 2026-12-08 (`5267296`) without a "Sees" chip in `admin/index.html`; `syncControlsFromState()` threw on the missing chip before the list was drawn. No data was affected. Fixed `395ce03`: both chips, a missing chip is skipped, and `scripts/test/admin-catalog-chips.test.mjs`. Live, signed in: 13 of 13.
+- ⚠️ Why nothing went red for three weeks: `verify:home` cannot sign in, so it never sees the list.
+- Owner: *"Also fix Jamie's sites so we can give people permission to them like the other sites"*. `c6cc55a`: `APPS`, `SITE_ROWS`, `ROLE_FILTER_KEYS`, the two role filters and the CSP of `/admin` + `/admin/`. The same test now fails when a catalog is added without that wiring. The role half is still open: see TODO.
+
 ## ✅ 2026-12-29 ~09:57 Phoenix — unhandled errors answer in words, live on all nine Workers
 
 Owner: "Yes, merge it" for each of catalog-platform#1, library_catalog#1 and Board_Game_Catalog#1, then "Yes, go live". `games2` is not configured and does not answer, so nine is all of them.

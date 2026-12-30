@@ -239,7 +239,7 @@ const CATALOG_LABELS = {
   ebooks: 'Ebooks',
   // Jamie's two catalogs, provisioned 2026-12-08 — the request rows' display names.
   games2: 'Jamie',
-  library3: 'Bamie',
+  library3: 'Jamie',
 };
 
 /**
@@ -316,6 +316,10 @@ const APPS = [
   { key: 'library', get label() { return CATALOG_LABELS.library; }, origin: 'https://library.heygabi.ai', seedGap: true },
   { key: 'games', get label() { return CATALOG_LABELS.games; }, origin: 'https://boardgames.heygabi.ai', seedGap: true },
   { key: 'library2', get label() { return CATALOG_LABELS.library2; }, origin: 'https://padhard.heygabi.ai', seedGap: false },
+  // Jamie's two instances (2026-12-08; rows here since 2026-12-30). seedGap is
+  // false for library2's reason: that roster is another household's.
+  { key: 'games2', get label() { return CATALOG_LABELS.games2; }, origin: 'https://bamie-games.heygabi.ai', seedGap: false },
+  { key: 'library3', get label() { return CATALOG_LABELS.library3; }, origin: 'https://bamie.heygabi.ai', seedGap: false },
 ];
 
 /**
@@ -347,6 +351,8 @@ const SITE_ROWS = [
   { id: 'library', get label() { return CATALOG_LABELS.library; }, catKeys: ['library'], roleSource: 'app' },
   { id: 'games', get label() { return CATALOG_LABELS.games; }, catKeys: ['games'], roleSource: 'app' },
   { id: 'library2', get label() { return CATALOG_LABELS.library2; }, catKeys: ['library2'], roleSource: 'app' },
+  { id: 'games2', get label() { return CATALOG_LABELS.games2; }, catKeys: ['games2'], roleSource: 'app' },
+  { id: 'library3', get label() { return CATALOG_LABELS.library3; }, catKeys: ['library3'], roleSource: 'app' },
 ];
 
 /**
@@ -496,8 +502,8 @@ const openGroups = new Map();
  */
 const NO_ACCOUNT = '__none__'; // per-app role filter: "no row in that app's roster yet" (audiobook: "no site role")
 /** Every column with a role filter: the audiobook site-roles federation + the
- *  three app Workers, in canonical CATALOGS order (library2 appended last). */
-const ROLE_FILTER_KEYS = ['audiobook', 'library', 'games', 'library2'];
+ *  app Workers, in canonical CATALOGS order (new ones append last). */
+const ROLE_FILTER_KEYS = ['audiobook', 'library', 'games', 'library2', 'games2', 'library3'];
 const SORT_KEYS = ['name', 'email', 'status', 'first_seen', 'decided', 'breadth'];
 const STATUS_RANK = { pending: 0, approved: 1, revoked: 2 }; // the existing pending-first instinct, made sortable
 const DEFAULT_DIR_FOR_KEY = { // the sensible starting direction when a sort key is first picked
@@ -1275,6 +1281,9 @@ function syncControlsFromState() {
   document.getElementById('f-q').value = state.filters.q;
   for (const cat of CATALOGS) {
     const chip = controlsEl.querySelector(`.chip[data-cat="${cat}"]`);
+    // Same reasoning as populateRoleFilterOptions: a catalog with no chip in
+    // the markup loses its filter, never the member list below it.
+    if (!chip) continue;
     const active = state.filters.visCats.includes(cat);
     chip.setAttribute('aria-pressed', String(active));
     chip.classList.toggle('active', active);

@@ -967,6 +967,12 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
              TO 0 on the directory — every row starts unchecked here. The
              label is a UI string; the wire vocabulary stays `library2`. -->
         <button type="button" class="chip" data-cat="library2" data-catalog-id="library2" aria-pressed="false">Samantha</button>
+        <!-- Jamie's two catalogs (2026-12-08). Every catalog in
+             catalogs.generated.js needs a chip here: these two were missing
+             and the whole member list came up blank until 2026-12-30.
+             Pinned by scripts/test/admin-catalog-chips.test.mjs. -->
+        <button type="button" class="chip" data-cat="games2" data-catalog-id="games2" aria-pressed="false">Jamie</button>
+        <button type="button" class="chip" data-cat="library3" data-catalog-id="library3" aria-pressed="false">Jamie</button>
       </div>
       <div class="cats-row-actions">
         <span id="count" class="count" aria-live="polite"></span>
@@ -1068,10 +1074,20 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
               <select id="f-role-library2" class="ctl-input"><option value="any">any</option></select>
               <span class="adv-site-note">padhard.heygabi.ai</span>
             </label>
+            <label class="ctl adv-site">
+              <span class="ctl-label" data-catalog-id="games2">Jamie</span>
+              <select id="f-role-games2" class="ctl-input"><option value="any">any</option></select>
+              <span class="adv-site-note">bamie-games.heygabi.ai</span>
+            </label>
+            <label class="ctl adv-site">
+              <span class="ctl-label" data-catalog-id="library3">Jamie</span>
+              <select id="f-role-library3" class="ctl-input"><option value="any">any</option></select>
+              <span class="adv-site-note">bamie.heygabi.ai</span>
+            </label>
           </div>
           <p class="adv-site-note">
             Which shelves a person SEES is the chip row above — one chip per
-            site, the same five, always visible.
+            site, always visible.
           </p>
         </div>
       </div>
