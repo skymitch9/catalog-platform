@@ -194,3 +194,5 @@
 2026-12-29T16:54:56Z	estate-auth	28fe5d7	claude-session via CI run 52568434608 (owner: "Yes, go live")	266a9c1b-0ffc-4075-84ae-c9132cc15907	unhandled errors answer in words with a reference
 2026-12-29T16:57:00Z	audiobook-worker	28fe5d7	claude-session via CI run 52568812441 (owner: "Yes, go live")	2370850b-fd89-4d87-97bc-54bde75e68d0	unhandled errors answer in words with a reference
 2026-12-29T17:02:38Z	estate-discord	3a26de5	claude-session (owner: "remove this limit, we dont need it")	8d9d1f74-9dec-45b0-8502-83ae425a3e45	summaries: no monthly ceiling (GABI_SUMMARIES_MAX_USD=none)
+2026-12-30T14:52:45Z	heygabi-home	395ce03	claude-session (owner: "Yes, go live")	b071079f	/admin member list shows again (two missing "Sees" chips crashed it since 2026-12-08); verify:home passed; signed in: 13 of 13 members
+2026-12-30T14:53:50Z	heygabi-home	c6cc55a	claude-session (owner: "Also fix Jamie's sites so we can give people permission to them like the other sites")	5eb9a4cc	/admin permission rows, role filters and CSP for games2 + library3; verify:home passed; roles there still answer 403 to the owner

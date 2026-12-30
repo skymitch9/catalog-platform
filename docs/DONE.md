@@ -9,6 +9,12 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-30 ~07:53 Phoenix — /admin shows its members again, and has rows for Jamie's two sites
+
+- Owner: *"Why can I no longer see people and what permissions they have in the members page in admin"*. `games2` + `library3` joined `catalogs.generated.js` on 2026-12-08 (`5267296`) without a "Sees" chip in `admin/index.html`; `syncControlsFromState()` threw on the missing chip before the list was drawn. No data was affected. Fixed `395ce03`: both chips, a missing chip is skipped, and `scripts/test/admin-catalog-chips.test.mjs`. Live, signed in: 13 of 13.
+- ⚠️ Why nothing went red for three weeks: `verify:home` cannot sign in, so it never sees the list.
+- Owner: *"Also fix Jamie's sites so we can give people permission to them like the other sites"*. `c6cc55a`: `APPS`, `SITE_ROWS`, `ROLE_FILTER_KEYS`, the two role filters and the CSP of `/admin` + `/admin/`. The same test now fails when a catalog is added without that wiring. The role half is still open: see TODO.
+
 ## ✅ 2026-12-29 ~09:57 Phoenix — unhandled errors answer in words, live on all nine Workers
 
 Owner: "Yes, merge it" for each of catalog-platform#1, library_catalog#1 and Board_Game_Catalog#1, then "Yes, go live". `games2` is not configured and does not answer, so nine is all of them.
