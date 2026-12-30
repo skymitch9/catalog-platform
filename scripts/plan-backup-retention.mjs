@@ -74,7 +74,8 @@ export function buildReport(input, { now, taken, minimum = MINIMUM, settings } =
   say('- A store whose contents never changed keeps its newest and its oldest archive.');
   say("- Drive keeps everything Cloudflare keeps, plus its own last two different contents.");
   say('- If the contents of a version that matters are not known, nothing goes in that store.');
-  say('- Training data is not in these listings or in any total here.', '');
+  say('- "not read" beside a kept name: it stays for its age, so its contents did not matter. Names on a list to go are older than the last two contents, or repeat one of them, or are not the one picked by age.');
+  say('- Training data is kept and was left out of these listings, so it is in no total here.', '');
 
   say('## Order', '');
   say('1. docker1 outbox: the copies on its list, each only if its full line (path, size, time) is still in the verified list.');
@@ -160,7 +161,7 @@ export function buildReport(input, { now, taken, minimum = MINIMUM, settings } =
 
   say('## Out of scope: kept', '', '| Group | Why | docker1 outbox | Cloudflare | Drive |', '|---|---|--:|--:|--:|');
   for (const { id, why } of OUT_OF_SCOPE.filter((g) => !g.undecided)) {
-    const cells = all3.map(({ key }) => plan[key].outOfScope.get(id)).map((files) => `${files.length} (${mb(sum(files))})`);
+    const cells = all3.map(({ key }) => plan[key].outOfScope.get(id)).map((files) => (files.length ? `${files.length} (${mb(sum(files))})` : 'none listed'));
     say(`| ${id} | ${why} | ${cells.join(' | ')} |`);
   }
   say('');
