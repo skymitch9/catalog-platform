@@ -9,6 +9,12 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ 2026-12-30 ~08:18 Phoenix — board games are "!Sky", Jamie's books are "Jamie"
+
+- Owner: *"Change Skylar's board games to !Sky / And change just the Bamie in books to Jamie"*. Registry labels, migration `0026` + `SEED_CATALOGS` + the front site's fallbacks (`c993689`). Hosts, ids and owner names stay.
+- ⚠️ `library` and `games` now share a name, and so do `library3` and `games2`. A games suffix ("!Sky games") was built for the lists that mix both and taken out before it shipped: *"Remove games just show our names"*. Don't "fix" it. In `/admin` the order tells them apart: !Sky books, !Sky board games, Diva, Jamie board games, Jamie books.
+- Not changed: `PEERS` / `PEER_SELF_LABEL` in library_catalog still say "Bamie" between the library Workers.
+
 ## ✅ 2026-12-30 ~08:02 Phoenix — the owner can set roles on Jamie's two sites from /admin
 
 - Asked: *"Do you want me to make your account an owner on Jamie's book site and Jamie's board game site?"* Owner: *"Yes"*. One `app_user` row on each D1, by wrangler: `library-catalog-3rd` id 2 `member` → `owner` (with a `change_log` row), `board-game-catalog-2nd` id 3 `guest` → `owner` (that repo's role write keeps no log). Jamie stays `owner` (id 1) on both.

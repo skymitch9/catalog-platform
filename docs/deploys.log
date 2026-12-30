@@ -196,3 +196,5 @@
 2026-12-29T17:02:38Z	estate-discord	3a26de5	claude-session (owner: "remove this limit, we dont need it")	8d9d1f74-9dec-45b0-8502-83ae425a3e45	summaries: no monthly ceiling (GABI_SUMMARIES_MAX_USD=none)
 2026-12-30T14:52:45Z	heygabi-home	395ce03	claude-session (owner: "Yes, go live")	b071079f	/admin member list shows again (two missing "Sees" chips crashed it since 2026-12-08); verify:home passed; signed in: 13 of 13 members
 2026-12-30T14:53:50Z	heygabi-home	c6cc55a	claude-session (owner: "Also fix Jamie's sites so we can give people permission to them like the other sites")	5eb9a4cc	/admin permission rows, role filters and CSP for games2 + library3; verify:home passed; roles there still answer 403 to the owner
+2026-12-30T15:17:20Z	heygabi-home	c993689	claude-session (owner: "Change Skylar's board games to !Sky / And change just the Bamie in books to Jamie")	a8992d12	fallback names library3 → Jamie; verify:home passed
+2026-12-30T15:18:12.120Z	estate-auth	c993689	claude-session (owner: "Change Skylar's board games to !Sky / And change just the Bamie in books to Jamie")	d3ddf7cb-a279-4e5d-b7d6-5e48dd2950ea	migration 0026: labels games → !Sky, library3 → Jamie
