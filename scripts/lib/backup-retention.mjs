@@ -9,21 +9,22 @@
  * looks at contents, age and size, and covers Google Drive as well as
  * Cloudflare.
  *
- * A REVISION is a different content, not a different name. Of versions with the
- * same fingerprint, the newest archive stands for the revision. ONE rule for
- * every series:
- *   the 2 newest revisions + the newest version aged 7 days or more + the
- *   oldest version still under 7 days, which is ageing towards that slot
- * While a series has only one content, its newest and its oldest archive stay
- * and nothing else, until a real change comes.
+ * A REVISION is one content, not one name. Its archive is the newest one that
+ * holds it, and that archive's date is its age. ONE rule for every series, and
+ * all four places go by revision, so two kept archives are never the same:
+ *   up to 4 revisions   all of them stay
+ *   more                the 2 newest, the newest one aged 7 days or more, and
+ *                       the oldest one under 7 days, which is ageing towards
+ *                       that place. A place nobody can take goes to the newest
+ *                       revision left, so 4 always stay.
+ *   only 1              its newest and its oldest archive, the one exception:
+ *                       a spare, until a real change comes
+ * Drive has a second exception: it keeps whatever Cloudflare keeps.
  *
- * Why the ageing copy: with only "2 newest + 1 aged", a store that changes
- * every night never lets a version reach 7 days. With it the choice is stable:
- * the ageing copy stays the oldest young version until it is aged, and an aged
- * copy only ever gives way to another aged one.
- *
- * The two older slots go by STAMP, whatever the contents, so they are filled
- * before changes start again after a quiet stretch.
+ * Why the ageing one: with only "2 newest + 1 aged", a store that changes every
+ * night never lets a version reach 7 days. With it the choice is stable: the
+ * ageing one stays the oldest young revision until it is aged, and an aged one
+ * only ever gives way to another aged one.
  *
  * When in doubt a name is KEPT and reported. A version whose contents matter
  * and are not known stops its whole series; names never stand in for contents.
@@ -31,6 +32,7 @@
 
 const DAY_MS = 86_400_000;
 const AGED_MS = 7 * DAY_MS;
+const KEEP = 4;
 /** `backup.yml` splits with `split -b 200m`. */
 export const PART_BYTES = 209_715_200;
 /** Where the uploader puts Cloudflare's `estate-backups` on Drive. */
@@ -206,18 +208,21 @@ export function flawOf(version) {
 // ── The rule ────────────────────────────────────────────────────────────────
 
 /**
- * The newest archive of each of the last two contents, from a list sorted
- * newest first. Everything down to the second content must be known; what is
- * older may be unread. "Only one content" is a claim about ALL of them.
+ * The revisions of a series, newest first, from versions sorted newest first.
+ * Reads on until the rule can choose: `KEEP` of them, with an aged one behind
+ * the 2 newest. What is older than that may be unread; "that is all there is"
+ * is a claim about EVERY version.
  */
-function lastTwoRevisions(versions) {
-  const [first] = versions;
+function revisionsOf(versions, now) {
+  const revisions = [];
+  const seen = new Set();
   for (const v of versions) {
+    if (revisions.length >= KEEP && revisions.slice(2).some((r) => now - r.time >= AGED_MS)) break;
     if (!v.contents) return { unknown: v };
-    if (v.contents !== first.contents) return { first, second: v };
+    if (!seen.has(v.contents)) revisions.push(v);
+    seen.add(v.contents);
   }
-  // An identical copy must not keep the retired folder alive.
-  return { first, oldest: versions.findLast((v) => !v.id.startsWith(OLD_ROOT)) ?? versions.at(-1) };
+  return { revisions };
 }
 
 /**
@@ -267,19 +272,26 @@ export function planSeries(versions, now, { pinned = new Set() } = {}) {
     return blockedBy(`the newest version is under half the size of the one before it: ${usable[0].id}`);
   }
 
-  const { first, second, oldest, unknown } = lastTwoRevisions(usable);
+  const { revisions, unknown } = revisionsOf(usable, now);
   if (unknown) return blockedBy(`contents not known (${unknown.unknown ?? 'not read'}): ${unknown.id}`);
-  if (oldest) reasons.set(oldest, 'oldest: all versions here hold the same contents');
-  if (second) reasons.set(second, 'newest copy of the contents before that');
+  const [first, second, ...older] = revisions;
+  if (first && !second) {
+    // An identical copy must not keep the retired folder alive.
+    const oldest = usable.findLast((v) => !v.id.startsWith(OLD_ROOT)) ?? usable.at(-1);
+    reasons.set(oldest, 'oldest: all versions here hold the same contents');
+  }
+  if (second) reasons.set(second, 'the contents before that');
   if (first) reasons.set(first, 'newest');
-  if (second) {
-    const rest = usable.filter((v) => !reasons.has(v));
-    const aged = rest.filter((v) => now - v.time >= AGED_MS);
-    const young = rest.filter((v) => now - v.time < AGED_MS).reverse(); // oldest first
-    const pick = (list) => list.find((v) => pinned.has(v.id)) ?? list[0];
-    if (aged.length) reasons.set(pick(aged), 'aged (7 days or more)');
-    // Without an aged one the oldest has to stay, whatever Cloudflare chose.
-    if (young.length) reasons.set(aged.length ? pick(young) : young[0], 'ageing candidate');
+  const aged = older.filter((v) => now - v.time >= AGED_MS);
+  const young = older.filter((v) => now - v.time < AGED_MS).reverse(); // oldest first
+  const pick = (list) => list.find((v) => pinned.has(v.id)) ?? list[0];
+  if (aged.length) reasons.set(pick(aged), 'aged (7 days or more)');
+  // Without an aged one the oldest has to stay, whatever Cloudflare chose.
+  if (young.length) reasons.set(aged.length ? pick(young) : young[0], 'ageing candidate');
+  const spare = [...older.filter((v) => pinned.has(v.id)), ...older];
+  for (const v of spare) {
+    if (revisions.filter((r) => reasons.has(r)).length >= KEEP) break;
+    if (!reasons.has(v)) reasons.set(v, `one of the last ${KEEP} contents`);
   }
   for (const v of usable) if (pinned.has(v.id) && !reasons.has(v)) reasons.set(v, 'Cloudflare keeps it');
 
@@ -341,7 +353,7 @@ function joinContents(places, fingerprints, verified) {
  *   2. Every name it keeps is pinned on Drive. Drive can hold more than
  *      Cloudflare, never less of what Cloudflare still has.
  *   3. Drive then runs the same rule on what is really THERE. If last night's
- *      copy has not arrived, Drive's own two newest revisions stay; if
+ *      copy has not arrived, Drive's own newest revisions stay; if
  *      Cloudflare has no aged version, Drive keeps its own. An aged version on
  *      Drive is replaced only by another aged one, so once Drive has one it
  *      always has one.
@@ -428,21 +440,18 @@ export function planPlaces({ cloudflare, drive, outbox, verified, fingerprints }
 // ── Listings ────────────────────────────────────────────────────────────────
 
 /** The lines of a file, or a refusal: never less than was there. */
-function linesOf(text, name, minimum) {
-  if (!Number.isInteger(minimum) || minimum < 1) throw new Refusal(`${name}: the minimum must be a whole number of 1 or more`);
+function linesOf(text, name) {
   if (typeof text !== 'string' || text.trim() === '') throw new Refusal(`${name}: the file is empty`);
   if (!text.endsWith('\n')) throw new Refusal(`${name}: the last line is cut off`);
-  const lines = text.slice(0, -1).split('\n').map((l) => l.replace(/\r$/, ''));
-  if (lines.length < minimum) throw new Refusal(`${name}: only ${lines.length} lines, expected at least ${minimum}`);
-  return lines;
+  return text.slice(0, -1).split('\n').map((l) => l.replace(/\r$/, ''));
 }
 
 /**
  * Read a `size|path` listing. Refuses instead of returning less than was
  * there: a short Cloudflare listing would un-pin names Drive has to keep.
  */
-export function parseListing(text, name, minimum) {
-  return linesOf(text, name, minimum).map((line, i) => {
+export function parseListing(text, name) {
+  return linesOf(text, name).map((line, i) => {
     const m = line.match(/^(\d+)\|([^\r]+)$/);
     if (!m) throw new Refusal(`${name}: line ${i + 1} is not "size|path"`);
     return { size: Number(m[1]), path: m[2] };
@@ -450,8 +459,8 @@ export function parseListing(text, name, minimum) {
 }
 
 /** Read a `path|size|time` list: the outbox, and what is verified of it. */
-export function parseTimedListing(text, name, minimum) {
-  return linesOf(text, name, minimum).map((line, i) => {
+export function parseTimedListing(text, name) {
+  return linesOf(text, name).map((line, i) => {
     const m = line.match(/^([^\r]+)\|(\d+)\|(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})$/);
     if (!m) throw new Refusal(`${name}: line ${i + 1} is not "path|size|time"`);
     return { path: m[1], size: Number(m[2]), time: m[3] };
@@ -470,7 +479,7 @@ export function parseFingerprints(text, { cloudflare, drive, outbox }) {
     outbox: sortFiles('drive', outbox).series,
   };
   const seen = new Set();
-  return linesOf(text, 'fingerprints', 1).map((line, i) => {
+  return linesOf(text, 'fingerprints').map((line, i) => {
     const [series, stamp, place, contents, ...more] = line.split('|');
     const where = `fingerprints: line ${i + 1}`;
     if (more.length || !(/^[0-9a-f]{64}$/.test(contents ?? '') || NO_CONTENTS.has(contents))) {
@@ -486,7 +495,11 @@ export function parseFingerprints(text, { cloudflare, drive, outbox }) {
   });
 }
 
-/** Catch listings given in the wrong order: each place has its own shape. */
+/**
+ * Catch listings given in the wrong order (each place has its own shape), and
+ * short ones: every store must be there with something in it. No file count
+ * could say that, and a count would have to change with every clean-up.
+ */
 export function checkPlaces({ cloudflare, drive, outbox, verified }) {
   const mirrored = (f) => f.path.startsWith(MIRROR_ROOT);
   const bare = (f) => f.path.startsWith('d1/');
@@ -494,5 +507,9 @@ export function checkPlaces({ cloudflare, drive, outbox, verified }) {
   if (!drive.some(mirrored) || drive.some(bare)) throw new Refusal(`drive: this does not look like a listing of Drive (no ${MIRROR_ROOT})`);
   for (const [name, list] of Object.entries({ outbox, verified })) {
     if (list.some(mirrored) || list.some(bare)) throw new Refusal(`${name}: this looks like a listing of another place`);
+  }
+  for (const [place, files] of Object.entries({ cloudflare, drive })) {
+    const empty = [...sortFiles(place, files).series].filter(([, versions]) => !versions.some((v) => v.size > 0)).map(([id]) => id);
+    if (empty.length) throw new Refusal(`${place}: nothing listed for ${empty.join(', ')}`);
   }
 }

@@ -17,11 +17,10 @@
  * version CONTAINS, read beforehand by something else.
  *
  * `--taken` is when the listings were taken: ages count from then, not from
- * the clock. `--min-cloudflare`, `--min-drive`, `--min-outbox` and
- * `--min-verified` set the fewest lines each may hold (the defaults fit
- * today's counts and must come down once old versions are really gone).
+ * the clock.
  *
- * Anything doubtful about the input is a refusal (exit 1, no report). An
+ * Anything doubtful about the input is a refusal (exit 1, no report), a store
+ * that is missing or empty on Cloudflare or Drive included. An
  * existing report is never overwritten, and a report inside this repo is
  * refused: the repo is public, the listings are not.
  *
@@ -34,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 
 import { OLD_ROOT, OUT_OF_SCOPE, Refusal, checkPlaces, parseFingerprints, parseListing, parseTimedListing, planPlaces } from './lib/backup-retention.mjs';
 
-const MINIMUM = { cloudflare: 100, drive: 400, outbox: 50, verified: 50 };
+const LISTINGS = ['cloudflare', 'drive', 'outbox', 'verified'];
 const DAY_MS = 86_400_000;
 
 const sum = (list) => list.reduce((n, x) => n + x.size, 0);
@@ -44,7 +43,7 @@ const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const block = (files) => ['```', ...files.map((f) => `${String(f.size).padStart(12)}  ${f.path}`), '```', ''];
 
 /** The report as Markdown. Pure, so the tests read what the owner reads. */
-export function buildReport(input, { now, taken, minimum = MINIMUM } = {}) {
+export function buildReport(input, { now, taken } = {}) {
   const plan = planPlaces(input, now);
   const places = [
     { key: 'cloudflare', name: 'Cloudflare (estate-backups)' },
@@ -72,11 +71,10 @@ export function buildReport(input, { now, taken, minimum = MINIMUM } = {}) {
   say(`- Listings taken: ${taken}. Ages count from then.`);
   say('- Every night adds versions, so these names go out of date: **make a new list right before any real run.** This one is for reading and approving the rule.');
   say('- A version counts by what is INSIDE it. Two nights with the same contents are one version, and the newest archive stands for it.');
-  say('- Kept per store, up to 4: the last two different contents, one copy at least 7 days old, and one that is getting there.');
-  say('- A store whose contents never changed keeps its newest and its oldest archive.');
-  say("- Drive keeps everything Cloudflare keeps, plus its own last two different contents.");
+  say('- Kept per store: up to 4 versions, all different. With 4 or fewer, all of them. With more: the 2 newest, one at least 7 days old, and one that is getting there.');
+  say('- A store whose contents never changed keeps its newest and its oldest archive, although they are the same.');
+  say('- Drive also keeps everything Cloudflare keeps. That can be one more archive with contents it already has.');
   say('- If the contents of a version that matters are not known, nothing goes in that store.');
-  say('- "not read" beside a kept name: it stays for its age, so its contents did not matter. Names on a list to go are older than the last two contents, or repeat one of them, or are not the one picked by age.');
   say('- Training data is kept and was left out of these listings, so it is in no total here.', '');
 
   say('## Order', '');
@@ -170,20 +168,19 @@ export function buildReport(input, { now, taken, minimum = MINIMUM } = {}) {
   listed('Stamp does not parse', 'The name belongs to a store but holds no real date. Kept, and it fills no place.', (p) => p.badStamp);
 
   say('## Input', '');
-  say(`Fewest lines accepted per file: ${Object.keys(MINIMUM).map((key) => `${key} ${minimum[key]} (got ${input[key].length})`).join(', ')}. Fingerprints: ${input.fingerprints.length}.`, '');
+  say(`Lines read: ${LISTINGS.map((key) => `${key} ${input[key].length}`).join(', ')}, fingerprints ${input.fingerprints.length}. Every store is listed on Drive, and every store of Cloudflare's there too.`, '');
   return out.join('\n');
 }
 
 // ── Command line ────────────────────────────────────────────────────────────
 
 const NEEDED = ['cloudflare', 'drive', 'outbox', 'verified', 'fingerprints', 'taken', 'out'];
-const FLAGS = [...NEEDED, ...Object.keys(MINIMUM).map((name) => `min-${name}`)];
 
 function readFlags(argv) {
   const flags = {};
   for (let i = 0; i < argv.length; i += 2) {
     const name = argv[i].replace(/^--/, '');
-    if (!argv[i].startsWith('--') || !FLAGS.includes(name)) throw new Refusal(`unknown argument ${argv[i]}`);
+    if (!argv[i].startsWith('--') || !NEEDED.includes(name)) throw new Refusal(`unknown argument ${argv[i]}`);
     if (name in flags) throw new Refusal(`--${name} is given twice`);
     if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw new Refusal(`--${name} needs a value`);
     flags[name] = argv[i + 1];
@@ -213,16 +210,14 @@ function main(argv) {
     }
   };
   const input = {};
-  const minimum = {};
-  for (const name of Object.keys(MINIMUM)) {
-    minimum[name] = Number(flags[`min-${name}`] ?? MINIMUM[name]);
+  for (const name of LISTINGS) {
     const parse = name === 'cloudflare' || name === 'drive' ? parseListing : parseTimedListing;
-    input[name] = parse(read(name), name, minimum[name]);
+    input[name] = parse(read(name), name);
   }
   checkPlaces(input);
   input.fingerprints = parseFingerprints(read('fingerprints'), input);
 
-  const report = buildReport(input, { now, taken: flags.taken, minimum });
+  const report = buildReport(input, { now, taken: flags.taken });
   try {
     writeFileSync(target, report, { flag: 'wx' });
   } catch (e) {
