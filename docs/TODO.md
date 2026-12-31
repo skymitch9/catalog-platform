@@ -22,6 +22,20 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
+## ☐ 2026-12-31 — bugs found by the text cut on the portal (listed, not fixed; the owner has not picked any)
+
+- ☐ `/status/api` is wider than the screen with every card open (phone and desktop); it was before the cut too
+- ☐ `/status` on a phone: the Run button overlaps "updates the live site"
+- ☐ Pipelines can show FAILED beside a green OK
+- ☐ An index row with no measured update schedule still gets a green badge
+- ☐ The Drive reader key always says "never" used
+- ☐ `/docs` shows the "Try:" chips when access is refused
+- ☐ "Jamie" appears twice in the index's missing list, once for books and once for games
+- ☐ Front page "Scan a shelf" costs a little each time and shows no price
+- ☐ `/series` checks only the shelves the viewer can see
+- ☐ "this catalog bills your Anthropic key hourly" (decision 5) may be wrong for games catalogs: check before trusting it
+- ☐ Text sent from the home PC is still long
+
 ## ☐ OWNER ASK 2026-12-25 — stop sending people to Drive for books (verbatim: *"I want to divest having people go to drive to download books / Can they download files from shelf? / I don't want to remove it since it does backups and people can upload books there but I don't want too many people accessing my content so we don't spook google"*)
 
 Drive STAYS (backups + uploads). Only the *reader* path moves off it. Found 2026-12-25, read from code, nothing changed yet:
