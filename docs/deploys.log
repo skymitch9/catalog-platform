@@ -199,3 +199,4 @@
 2026-12-30T15:17:20Z	heygabi-home	c993689	claude-session (owner: "Change Skylar's board games to !Sky / And change just the Bamie in books to Jamie")	a8992d12	fallback names library3 → Jamie; verify:home passed
 2026-12-30T15:18:12.120Z	estate-auth	c993689	claude-session (owner: "Change Skylar's board games to !Sky / And change just the Bamie in books to Jamie")	d3ddf7cb-a279-4e5d-b7d6-5e48dd2950ea	migration 0026: labels games → !Sky, library3 → Jamie
 2026-12-31T21:14:41Z	heygabi-home	26027c6	claude-session (owner: "Yes do that", the Books and Games headings)	e429842a	/admin rows, chips, role filters and permission map grouped by Books and Games; verify:home passed
+2026-12-31T22:02:24.419Z	estate-auth	33f9305	claude-session (owner: "All your picks", the text cut)	02a11ac9-a7c1-41ea-ab52-7c01e7304097	shorter messages; R2 count-only prune mode off
