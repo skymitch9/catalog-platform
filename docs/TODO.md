@@ -757,7 +757,7 @@ Built on `feat/backup-keep-two`; what it does: [`access/backup-restore.md` §3.1
 
 - ☑ Merged report-only 2026-12-30 (`0e7690e`, owner: *"Yes, merge it"*). First real report, run `52797878532`: 14 stores judged, 80 of 80 files match their checksum, 22 files (19 versions) would go.
 - ☑ `--delete` added 2026-12-30 (owner: *"Yes, turn it on"*).
-- ☐ Read the `retention` log of the first run that deletes. A real delete through the API is untested until then.
+- ☑ First run that deletes, `53005766711`, read 2026-12-31 14:20 Phoenix: 38 of 38 planned files deleted, 2 to 4 versions kept in each store whose lines were read, whole run green.
 - ☐ `estate-auth` deploy with `R2_PRUNE_MODE = "off"`. No hurry: it is in shadow and deletes nothing.
 - ☐ Google Drive only grows: the uploader never deletes. A clean-up there needs its own design and yes.
 
