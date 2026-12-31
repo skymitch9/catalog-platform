@@ -302,9 +302,7 @@ test('enforce: review delete by a mere member → 403 insufficient_role, worded 
     assert.equal(body.error, 'insufficient_role');
     assert.equal(body.needs, 'removeAnyReview');
     // what it needs + how to get it — never a bare status
-    assert.match(body.detail ?? '', /removeAnyReview/);
-    assert.match(body.detail ?? '', /admin role/);
-    assert.match(body.detail ?? '', /ask the site owner/i);
+    assert.equal(body.detail, 'You need the admin role. Ask Mitch.');
     assert.ok(fake.docs.has('reviews/r1'));
     assert.equal(logs.lines.length, 1);
     assert.equal(logs.lines[0]?.['denied'], true);
@@ -325,8 +323,7 @@ test('enforce: ESTATE-REVOKED admin is refused — the incident, structurally de
     assert.equal(res.status, 403);
     const body = (await res.json()) as { error?: string; detail?: string };
     assert.equal(body.error, 'estate_revoked');
-    assert.match(body.detail ?? '', /revoked/);
-    assert.match(body.detail ?? '', /re-approve/);
+    assert.equal(body.detail, 'Your access was removed. Ask Mitch.');
     assert.ok(fake.docs.has('reviews/r1'), 'a revoked admin must not delete');
   } finally {
     fake.restore();
@@ -706,7 +703,7 @@ test('claim: a rankless member is refused on an ALREADY-managed club, in words',
     assert.equal(res.status, 403);
     const body = (await res.json()) as { error?: string; detail?: string };
     assert.equal(body.error, 'club_already_claimed');
-    assert.match(body.detail ?? '', /moderator or admin/, 'says how to get in');
+    assert.match(body.detail ?? '', /already manages this club/);
     const managers = (fake.docs.get('clubs/c1')?.fields['managerUids'] as {
       mapValue?: { fields?: Record<string, FsValue> };
     })?.mapValue?.fields;
@@ -1206,8 +1203,7 @@ test('comment modDelete: a rankless caller is refused in words; the CLUB ISLAND 
     const body = (await refused.json()) as { error?: string; needs?: string; detail?: string };
     assert.equal(body.error, 'insufficient_role');
     assert.equal(body.needs, 'operateClub');
-    assert.match(body.detail ?? '', /operateClub/);
-    assert.match(body.detail ?? '', /own managers/);
+    assert.match(body.detail ?? '', /manage this club, or be a site moderator/);
     assert.ok(fake.docs.has('clubs/c2/reads/r1/comments/x'));
     assert.equal(logs.lines.length, 1, 'ONE ab_gate line per request, never two');
     assert.equal(logs.lines[0]?.['reason'], 'lacks_operateClub');
@@ -1281,9 +1277,7 @@ test('⚠️ warning selfDelete on ANOTHER PERSON note is refused — the claim 
     const body = (await res.json()) as { error?: string; needs?: string; detail?: string };
     assert.equal(body.error, 'not_author');
     assert.equal(body.needs, 'operateClub');
-    assert.match(body.detail ?? '', /added by somebody else/);
-    assert.match(body.detail ?? '', /moderator role/);
-    assert.match(body.detail ?? '', /ask the site owner/i);
+    assert.equal(body.detail, 'Only a moderator can remove this.');
     assert.ok(!/\b403\b/.test(body.detail ?? ''), 'no status number in a sentence a person reads');
     assert.ok(fake.docs.has('user_content_warnings/n2'));
   } finally {
@@ -1298,8 +1292,7 @@ test('warning selfDelete: an UNSTAMPED note is moderator-only, and says why in w
     assert.equal(res.status, 403);
     const body = (await res.json()) as { error?: string; detail?: string };
     assert.equal(body.error, 'not_author');
-    assert.match(body.detail ?? '', /before removals were tied to an account/);
-    assert.match(body.detail ?? '', /add the note again/i);
+    assert.equal(body.detail, 'Only a moderator can remove this old note.');
     assert.ok(fake.docs.has('user_content_warnings/old'));
   } finally {
     fake.restore();
@@ -1359,7 +1352,7 @@ test('🔴 warning modDelete: an ESTATE-REVOKED moderator is refused — the who
     assert.equal(res.status, 403);
     const body = (await res.json()) as { error?: string; detail?: string };
     assert.equal(body.error, 'estate_revoked');
-    assert.match(body.detail ?? '', /revoked/);
+    assert.match(body.detail ?? '', /access was removed/);
     assert.ok(fake.docs.has('user_content_warnings/n2'));
   } finally {
     fake.restore();

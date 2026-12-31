@@ -106,8 +106,7 @@ ebookRoutes.get('/api/ebooks/manifest', async (c) => {
     return c.json(
       {
         error: 'manifest_store_unbound',
-        detail:
-          'The shelf is readable to you, but its data store is not attached to this Worker. That is a deployment problem on our side — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         fix: 'add the [[r2_buckets]] EBOOKS_GATED binding (bucket ebooks-gated) and redeploy',
       },
       503,
@@ -119,8 +118,7 @@ ebookRoutes.get('/api/ebooks/manifest', async (c) => {
     return c.json(
       {
         error: 'manifest_absent',
-        detail:
-          'The shelf is readable to you, but no manifest has been published yet. The library pipeline writes it three times a day — if this persists, tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         fix: 'run scripts/publish_ebooks_manifest.py in audiobook_catalog (sync step 5.8)',
       },
       503,
@@ -134,8 +132,7 @@ ebookRoutes.get('/api/ebooks/manifest', async (c) => {
     return c.json(
       {
         error: 'manifest_unreadable',
-        detail:
-          'The shelf data could not be read. This is a publishing problem, not a permission one — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
       },
       502,
     );

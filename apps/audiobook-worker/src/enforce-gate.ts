@@ -60,11 +60,7 @@ import { cachedStoredRole, clubCollectionFor, clubManagerState, SA_SCOPES } from
 /** The §1e-worded dormant answer (the brief's exact contract: 503 not_enabled). */
 export const NOT_ENABLED = {
   error: 'not_enabled',
-  detail:
-    'This write route is prebuilt for the enforcement phase of the auth migration, ' +
-    'and enforcement has not begun — the site still performs this action directly ' +
-    'in your browser, so nothing is missing and nothing was changed. If the site ' +
-    'itself sent you here, its rollout flag ran ahead of the worker — tell the owner.',
+  detail: 'Not switched on yet. Tell Mitch.',
 } as const;
 
 /**
@@ -147,16 +143,9 @@ async function logGateLine(
 /** The §1e wording for a capability refusal: what it needs + how to get it. */
 function capabilityRefusalDetail(capability: Capability, clubScoped: boolean): string {
   const floor = CAPABILITY_FLOORS[capability];
-  const clubArm =
-    clubScoped && CLUB_MANAGER_CAPABILITIES.includes(capability)
-      ? ', or be one of this club’s own managers'
-      : '';
-  return (
-    `This action needs the "${capability}" capability, which the ${floor} role ` +
-    `(and above) holds${clubArm}. Your signed-in account does not hold it. ` +
-    'To get it, ask the site owner to grant your account that role from the ' +
-    'estate admin page.'
-  );
+  return clubScoped && CLUB_MANAGER_CAPABILITIES.includes(capability)
+    ? `You need to manage this club, or be a site ${floor}. Ask Mitch.`
+    : `You need the ${floor} role. Ask Mitch.`;
 }
 
 /**
@@ -215,15 +204,15 @@ export async function runEnforceGate(
       // `what`/`needs`/`how` now ride beside the composed `detail` the site
       // actually prints.
       response: c.json(
-        unauthenticatedRefusal({
-          what: 'You are not signed in, so this action was refused and nothing was changed.',
-          needs:
-            'a signed-in Google session on the audiobook site — a legacy passphrase ' +
-            'session is not enough, because it proves no account to enforce against',
-          how:
-            'Sign in with Google at https://audiobooks.heygabi.ai and try again. If it ' +
-            'still refuses, ask the site owner to check your estate access.',
-        }),
+        {
+          ...unauthenticatedRefusal({
+            what: 'You are not signed in.',
+            needs: 'a Google sign-in',
+            how: 'Sign in with Google first.',
+          }),
+          // The page prints `detail`: one line, not the three joined up.
+          detail: 'Sign in with Google first.',
+        },
         401,
       ),
     };
@@ -266,9 +255,7 @@ export async function runEnforceGate(
           {
             error: 'firestore_error',
             status: read.status,
-            detail:
-              'The role store did not answer, so this action cannot be authorized right ' +
-              'now. This is an outage, not a permission decision — try again shortly.',
+            detail: 'Can’t check your access. Try again soon.',
           },
           502,
         ),
@@ -319,10 +306,7 @@ export async function runEnforceGate(
         response: c.json(
           {
             error: 'estate_revoked',
-            detail:
-              'Your household access has been revoked, so this action is refused even ' +
-              'though your account may still show a site role. If you believe this is ' +
-              'a mistake, ask the owner to re-approve you in the estate directory.',
+            detail: 'Your access was removed. Ask Mitch.',
           },
           403,
         ),
@@ -337,11 +321,7 @@ export async function runEnforceGate(
           {
             error: 'club_already_claimed',
             needs: 'claimClub',
-            detail:
-              'This club already has at least one manager, so it cannot be claimed ' +
-              'again — the first claim is deliberately one-time, and adding a second ' +
-              'manager is not something a manager may do for themselves. Ask a site ' +
-              'moderator or admin to add your account to this club’s managers.',
+            detail: 'Someone already manages this club. Ask them.',
           },
           403,
         ),
@@ -354,11 +334,7 @@ export async function runEnforceGate(
           {
             error: 'insufficient_role',
             needs: 'claimClub',
-            detail:
-              'Claiming an unclaimed club needs a live signed-in session, and yours ' +
-              'did not resolve to one the site recognises. Sign in with Google on the ' +
-              'audiobook site and try again; if it still refuses, ask the site owner ' +
-              'to check your estate access.',
+            detail: 'Sign in with Google first.',
           },
           403,
         ),
@@ -376,7 +352,7 @@ export async function runEnforceGate(
                 capability,
                 rule.kind === 'capability' && rule.clubManagerMayHold && clubId !== null,
               )
-            : 'This action needs a role your signed-in account does not hold.',
+            : 'You can’t do that. Ask Mitch.',
         },
         403,
       ),

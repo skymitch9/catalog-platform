@@ -123,7 +123,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: 'no_anchor',
-        detail: 'That link does not name a book. Open the book from the shelf and it will fill in.',
+        detail: 'Open the book from the shelf.',
       },
       404,
     );
@@ -139,10 +139,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
       return refuse(
         {
           error: 'rate_limited',
-          detail:
-            verdict.reason === 'too_many_books'
-              ? 'You have opened a lot of different books very quickly, so the shelf is pacing you. Nothing is wrong with your account — carry on reading the book you have open, and the rest unlock again shortly.'
-              : 'That is a lot of requests in a short time, so the shelf is pacing you. Nothing is wrong with your account — wait a moment and the page will carry on.',
+          detail: 'Too many requests. Wait a minute.',
           retry_after_seconds: verdict.retryAfterSec,
         },
         429,
@@ -157,8 +154,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: 'manifest_store_unbound',
-        detail:
-          'You may read this book, but the shelf’s catalogue is not attached to this Worker, so it cannot look the file up. That is a deployment problem on our side — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         fix: 'add the [[r2_buckets]] EBOOKS_GATED binding (bucket ebooks-gated) and redeploy',
       },
       503,
@@ -170,10 +166,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: idx.reason === 'absent' ? 'manifest_absent' : 'manifest_unreadable',
-        detail:
-          idx.reason === 'absent'
-            ? 'You may read this book, but no shelf catalogue has been published yet, so the file cannot be located. The library pipeline writes it three times a day — if this persists, tell Mitch.'
-            : 'The shelf’s catalogue could not be read, so the file cannot be located. This is a publishing problem, not a permission one — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         ...(idx.reason === 'absent'
           ? { fix: 'run scripts/publish_ebooks_manifest.py in audiobook_catalog (sync step 5.8)' }
           : {}),
@@ -191,8 +184,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: 'unknown_book',
-        detail:
-          'No book on the shelf matches that link. It may have been renamed or re-filed since the link was made — open it from the shelf instead.',
+        detail: 'That book moved. Find it on the shelf.',
       },
       404,
     );
@@ -204,8 +196,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: 'file_store_unbound',
-        detail:
-          'You may read this book, but the store its files live in is not attached to this Worker. That is a deployment problem on our side — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         fix: 'add the [[r2_buckets]] EBOOKS binding (bucket estate-ebooks) and redeploy',
       },
       503,
@@ -224,8 +215,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: 'file_absent',
-        detail:
-          'This book is on the shelf but its file has not been uploaded yet, so there is nothing to read. That is a gap on our side, not a permission problem — tell Mitch and he can push the file up.',
+        detail: 'This file isn’t uploaded yet. Tell Mitch.',
       },
       404,
     );
@@ -248,8 +238,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: 'range_not_satisfiable',
-        detail:
-          'The reader asked for a part of this file that does not exist. Reload the page; if it keeps happening tell Mitch.',
+        detail: 'This book won’t open. Tell Mitch.',
       },
       416,
       { 'Content-Range': unsatisfiedContentRange(size) },
@@ -280,8 +269,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
       return refuse(
         {
           error: 'file_absent',
-          detail:
-            'This book’s file disappeared while it was being read. Try again; if it keeps happening tell Mitch.',
+          detail: 'This book won’t open. Tell Mitch.',
         },
         404,
       );
@@ -301,8 +289,7 @@ const handler = async (c: { env: Env; req: { raw: Request; param: (k: string) =>
     return refuse(
       {
         error: 'file_absent',
-        detail:
-          'This book’s file disappeared while it was being read. Try again; if it keeps happening tell Mitch.',
+        detail: 'This book won’t open. Tell Mitch.',
       },
       404,
     );

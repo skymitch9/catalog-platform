@@ -90,8 +90,7 @@ export async function resolveEbookAccess(c: Ctx): Promise<EbookGateResult> {
       response: Response.json(
         {
           error: 'unauthenticated',
-          detail:
-            'The ebook shelf is for the household. Sign in with Google to see it — signed-out visitors get no list at all.',
+          detail: 'Sign in to see the ebooks.',
         },
         { status: 401 },
       ),
@@ -167,8 +166,7 @@ export async function resolveEbookAccessForEmail(
       response: Response.json(
         {
           error: 'estate_unconfigured',
-          detail:
-            'The shelf cannot check who you are right now because its membership directory is not configured. This is a setup problem on our side, not a decision about you — tell Mitch.',
+          detail: 'Something broke on our side. Tell Mitch.',
           fix: 'set ESTATE_AUTH_URL and the ESTATE_APP_TOKEN_AUDIOBOOK secret on audiobook-worker',
         },
         { status: 503 },
@@ -182,8 +180,7 @@ export async function resolveEbookAccessForEmail(
       response: Response.json(
         {
           error: 'estate_unreachable',
-          detail:
-            'The membership directory did not answer, so the shelf cannot tell whether you may see it. This is an outage, not a permission decision — try again shortly.',
+          detail: 'Can’t check your access. Try again soon.',
         },
         { status: 502 },
       ),
@@ -196,8 +193,7 @@ export async function resolveEbookAccessForEmail(
       response: Response.json(
         {
           error: 'awaiting_approval',
-          detail:
-            'You are signed in and in the queue, but nobody has approved you yet. The ebook shelf opens once an approver says so — ask Mitch, and it will be waiting here.',
+          detail: 'Waiting for approval. Ask Mitch.',
         },
         { status: 403 },
       ),
@@ -210,8 +206,7 @@ export async function resolveEbookAccessForEmail(
       response: Response.json(
         {
           error: 'access_revoked',
-          detail:
-            'Your access to the household sites was removed, so the ebook shelf is closed to this account. If that is a mistake, ask Mitch to restore it.',
+          detail: 'Your access was removed. Ask Mitch.',
         },
         { status: 403 },
       ),
@@ -229,8 +224,7 @@ export async function resolveEbookAccessForEmail(
       response: Response.json(
         {
           error: 'no_ebooks_grant',
-          detail:
-            'You are an approved member, but the ebook shelf is a separate grant and you do not hold it yet. Ask Mitch to switch on "Ebooks" for your account and this page will fill in.',
+          detail: 'You need ebook access. Ask Mitch.',
         },
         { status: 403 },
       ),
