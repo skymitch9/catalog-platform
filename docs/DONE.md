@@ -9,6 +9,20 @@
 >
 > Newest first, preserving the order the entries had in the original file.
 
+## ✅ OWNER ASK 2026-12-31 — cut the text on every estate site (verbatim: *"there is way too much text in the estate portal / Gut all of it unless it's 100% needed for a weird situation / Present me those situations so I can approve or veto them / We will proceed to do this for all of gabi one site at a time. Audit first then do all the work at once for everything in stages so nothing breaks along the way"*)
+
+Default is CUT. A sentence survives only if the owner approves it. Content (book and game data, reviews, runbook bodies) is not in scope. Errors stay but get short; the four access causes stay distinct.
+
+- ☑ Audit done 2026-12-31 14:10 Phoenix, by reading the code only (reports are local, not in this repo). Approximate words now → after: portal 14,240 → 3,155 (plus about 2,900 sent by the auth Worker), audiobooks/ebooks 3,890 → 1,170, library 8,800 → 2,100, board games 4,400 → 870
+- ☑ Owner approved all 22 recommendations 2026-12-31 (*"All your picks"*): 20 short sentences stay or are added, 2 go, everything else is cut or shortened
+- ☑ Stage 1: portal (`sites/heygabi-home`) and the auth Worker, live 2026-12-31
+- ☑ Stage 2: audiobooks (`/dev/`, then promoted at `06b4dbb`) and the ebook Worker, live 2026-12-31
+- ☑ Stage 3: library, all three instances, live 2026-12-31
+- ☑ Stage 4: board games, both instances, live 2026-12-31
+- Each stage: cut, update the tests and `predeploy.checks.json` markers that pin the old words, run the suite, deploy, look at the live pages, and only then start the next.
+- Looked at live, signed in, after each stage: the main pages of each site. Rare errors and refusals were tested, not seen live.
+- Owner on clubs, 2026-12-31: *"joining a club is fine as 1 click, leaving needs multiple"* — pinned by `site/__tests__/club-join-leave.test.js` in audiobook_catalog.
+
 ## ✅ 2026-12-30 — the shadow gate for the Worker's backup prune is closed without a flip
 
 The nightly prune now keeps versions that differ, by contents. The Worker's rule only counts, so it was switched `off` instead of ever going to `enforce`. Why: [`access/backup-restore.md` §3.1b](access/backup-restore.md). The two TODO items as they stood:

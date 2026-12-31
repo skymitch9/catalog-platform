@@ -22,18 +22,6 @@
 > per-repo deploys. The still-open remnants were extracted into the items
 > below.
 
-## ☐ OWNER ASK 2026-12-31 — cut the text on every estate site (verbatim: *"there is way too much text in the estate portal / Gut all of it unless it's 100% needed for a weird situation / Present me those situations so I can approve or veto them / We will proceed to do this for all of gabi one site at a time. Audit first then do all the work at once for everything in stages so nothing breaks along the way"*)
-
-Default is CUT. A sentence survives only if the owner approves it. Content (book and game data, reviews, runbook bodies) is not in scope. Errors stay but get short; the four access causes stay distinct.
-
-- ☑ Audit done 2026-12-31 14:10 Phoenix, by reading the code only (reports are local, not in this repo). Approximate words now → after: portal 14,240 → 3,155 (plus about 2,900 sent by the auth Worker), audiobooks/ebooks 3,890 → 1,170, library 8,800 → 2,100, board games 4,400 → 870
-- ☑ Owner approved all 22 recommendations 2026-12-31 (*"All your picks"*): 20 short sentences stay or are added, 2 go, everything else is cut or shortened
-- ☑ Stage 1: portal (`sites/heygabi-home`) and the auth Worker, live 2026-12-31
-- ☐ Stage 2: audiobooks (`/dev/` first, then promote)
-- ☐ Stage 3: library, all three instances in one sitting
-- ☐ Stage 4: board games, both instances in one sitting
-- Each stage: cut, update the tests and `predeploy.checks.json` markers that pin the old words, run the suite, deploy, look at the live pages, and only then start the next.
-
 ## ☐ OWNER ASK 2026-12-25 — stop sending people to Drive for books (verbatim: *"I want to divest having people go to drive to download books / Can they download files from shelf? / I don't want to remove it since it does backups and people can upload books there but I don't want too many people accessing my content so we don't spook google"*)
 
 Drive STAYS (backups + uploads). Only the *reader* path moves off it. Found 2026-12-25, read from code, nothing changed yet:
