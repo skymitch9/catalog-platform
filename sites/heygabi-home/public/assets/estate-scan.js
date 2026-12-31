@@ -273,15 +273,15 @@ function explainCameraError(err) {
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return new CameraError('denied', 'Camera access was blocked. Allow it for this site, then try again.');
+      return new CameraError('denied', 'Camera blocked. Allow it, then retry.');
     case 'NotFoundError':
     case 'OverconstrainedError':
-      return new CameraError('no-camera', 'No rear camera was available on this device.');
+      return new CameraError('no-camera', 'No camera found.');
     case 'NotReadableError':
     case 'AbortError':
-      return new CameraError('in-use', 'The camera is busy. Close other apps or tabs using it, then try again.');
+      return new CameraError('in-use', 'Camera busy. Close other apps using it.');
     default:
-      return new CameraError('unknown', `Could not start the camera: ${String(err)}`);
+      return new CameraError('unknown', 'Camera would not start.');
   }
 }
 
@@ -293,10 +293,10 @@ function explainCameraError(err) {
  */
 export async function openRearCamera() {
   if (!window.isSecureContext) {
-    throw new CameraError('insecure-context', 'The camera needs a secure (https) connection.');
+    throw new CameraError('insecure-context', 'Camera needs a secure page.');
   }
   if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
-    throw new CameraError('unsupported', 'This browser does not support camera capture.');
+    throw new CameraError('unsupported', 'This browser has no camera support.');
   }
   const wide = { width: { ideal: 1920 }, height: { ideal: 1080 } };
   try {
@@ -332,7 +332,7 @@ function fit(width, height, longEdge) {
 function toBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new CameraError('unknown', 'Could not read the captured photo.'));
+    reader.onerror = () => reject(new CameraError('unknown', 'Could not read that photo.'));
     reader.onload = () => {
       const url = String(reader.result);
       resolve(url.slice(url.indexOf(',') + 1)); // strip "data:image/jpeg;base64,"
@@ -349,19 +349,19 @@ function toBase64(blob) {
 export async function captureFrame(video, longEdge, quality = 0.85) {
   const sw = video.videoWidth;
   const sh = video.videoHeight;
-  if (!sw || !sh) throw new CameraError('unknown', 'The camera has not produced a frame yet.');
+  if (!sw || !sh) throw new CameraError('unknown', 'Photo failed. Try again.');
 
   const { w, h } = fit(sw, sh, longEdge);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new CameraError('unknown', 'Could not get a drawing context.');
+  if (!ctx) throw new CameraError('unknown', 'Photo failed. Try again.');
 
   try {
     ctx.drawImage(video, 0, 0, w, h);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (!blob) throw new CameraError('unknown', 'Could not encode the photo.');
+    if (!blob) throw new CameraError('unknown', 'Photo failed. Try again.');
     return { data: await toBase64(blob), mediaType: 'image/jpeg', width: w, height: h, bytes: blob.size };
   } finally {
     // iOS does not reliably garbage-collect canvases; shrink before dropping.
@@ -379,7 +379,7 @@ export async function captureFrame(video, longEdge, quality = 0.85) {
  * without a second camera-stream UI.
  */
 export async function downscaleImagePhoto(file, longEdge, quality = 0.85) {
-  if (!(file instanceof Blob)) throw new CameraError('unknown', 'That is not an image file.');
+  if (!(file instanceof Blob)) throw new CameraError('unknown', 'That is not a photo.');
 
   let bitmap;
   try {
@@ -394,10 +394,10 @@ export async function downscaleImagePhoto(file, longEdge, quality = 0.85) {
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new CameraError('unknown', 'Could not get a drawing context.');
+    if (!ctx) throw new CameraError('unknown', 'Photo failed. Try again.');
     ctx.drawImage(bitmap, 0, 0, w, h);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (!blob) throw new CameraError('unknown', 'Could not encode the photo.');
+    if (!blob) throw new CameraError('unknown', 'Photo failed. Try again.');
     return { data: await toBase64(blob), mediaType: 'image/jpeg', width: w, height: h, bytes: blob.size };
   } finally {
     bitmap.close?.();
@@ -580,8 +580,8 @@ export class IdentifyError extends Error {
  *                 and should show a sign-in prompt on the button instead.
  */
 export async function identifyPhoto(photo, { endpoint, idToken, kind = 'shelf', signal } = {}) {
-  if (!endpoint) throw new IdentifyError('No scan endpoint configured.', 0);
-  if (!idToken) throw new IdentifyError('Sign in to read a shelf photo.', 401);
+  if (!endpoint) throw new IdentifyError('Not set up yet.', 0);
+  if (!idToken) throw new IdentifyError('Sign in to scan a shelf.', 401);
 
   let res;
   try {
@@ -592,7 +592,7 @@ export async function identifyPhoto(photo, { endpoint, idToken, kind = 'shelf', 
       signal,
     });
   } catch {
-    throw new IdentifyError('The scan endpoint did not answer (network). Try again shortly.', 0);
+    throw new IdentifyError('Could not connect. Try again shortly.', 0);
   }
 
   let body = null;
@@ -604,7 +604,7 @@ export async function identifyPhoto(photo, { endpoint, idToken, kind = 'shelf', 
 
   if (!res.ok) {
     throw new IdentifyError(
-      describeHttpFailure(res.status, body, { fallback: 'The scan could not be read' }),
+      describeHttpFailure(res.status, body, { fallback: 'Scan failed. Try again shortly.' }),
       res.status,
     );
   }
@@ -644,7 +644,7 @@ export async function addToCatalog(
   isbn13,
   { endpoint = 'https://library.heygabi.ai/api/scan-jobs/barcode', idToken, jobId = null, allowDuplicate = false, signal } = {},
 ) {
-  if (!idToken) throw new IdentifyError('Sign in to add to the catalog.', 401);
+  if (!idToken) throw new IdentifyError('Sign in to add books.', 401);
 
   let res;
   try {
@@ -655,7 +655,7 @@ export async function addToCatalog(
       signal,
     });
   } catch {
-    throw new IdentifyError('The library did not answer (network). Try again shortly.', 0);
+    throw new IdentifyError('Could not connect. Try again shortly.', 0);
   }
 
   let body = null;
@@ -668,8 +668,7 @@ export async function addToCatalog(
   if (!res.ok) {
     throw new IdentifyError(
       describeHttpFailure(res.status, body, {
-        need: 'the contributor role on the library catalog',
-        fallback: 'Could not add it',
+        need: 'the contributor role',
       }),
       res.status,
     );

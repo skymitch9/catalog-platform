@@ -174,31 +174,26 @@
 <section id="facts-card" hidden aria-labelledby="facts-h">
   <div class="facts-box">
     <h2 id="facts-h" class="facts-h">Server facts</h2>
-    <!-- Trimmed 2026-08-17 (owner's estate-wide trim). This also dropped a
-         first name from a PUBLIC repo, which it should not have carried. The
-         destination fact (saves into the runbook's §0) is kept — it is what
-         tells someone their typing is not going nowhere. -->
-    <p class="facts-sub">Saves straight into the runbook&rsquo;s &sect;0.</p>
     <form id="facts-form" class="facts-form">
       <div class="f-row">
         <label class="f-label" for="f-hardware">Server hardware</label>
-        <input id="f-hardware" name="hardware" maxlength="200" autocomplete="off" placeholder="e.g. Dell OptiPlex 7060, i5-8500, 16GB RAM">
+        <input id="f-hardware" name="hardware" maxlength="200" autocomplete="off">
       </div>
       <div class="f-row">
         <label class="f-label" for="f-os">OS + version</label>
-        <input id="f-os" name="os" maxlength="200" autocomplete="off" placeholder="e.g. Ubuntu Server 24.04 LTS">
+        <input id="f-os" name="os" maxlength="200" autocomplete="off">
       </div>
       <div class="f-row">
         <label class="f-label" for="f-disk">Free disk space</label>
-        <input id="f-disk" name="disk_free" maxlength="100" autocomplete="off" placeholder="e.g. 612 GB free">
+        <input id="f-disk" name="disk_free" maxlength="100" autocomplete="off">
       </div>
       <div class="f-row">
         <label class="f-label" for="f-lib">Library size</label>
-        <input id="f-lib" name="library_size" maxlength="100" autocomplete="off" placeholder="e.g. ~310 GB">
+        <input id="f-lib" name="library_size" maxlength="100" autocomplete="off">
       </div>
       <div class="f-row">
-        <label class="f-label" for="f-notes">Anything odd about this machine?</label>
-        <textarea id="f-notes" name="notes" maxlength="2000" rows="3" placeholder="Optional — dual boot, a flaky drive, a weird BIOS setting, whatever's worth knowing"></textarea>
+        <label class="f-label" for="f-notes">Anything odd? (optional)</label>
+        <textarea id="f-notes" name="notes" maxlength="2000" rows="3"></textarea>
       </div>
       <div class="facts-actions">
         <button id="facts-save" class="btn" type="submit">Save facts</button>

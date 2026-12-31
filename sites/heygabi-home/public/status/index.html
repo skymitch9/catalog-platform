@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>heygabi.ai — estate health</title>
-<meta name="description" content="Every service in the estate — red or green, at a glance.">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 
@@ -97,28 +96,17 @@
     <a href="/status/api/">API</a>
   </nav>
 
-  <!-- ⚠️ SHORTENED 2026-09-07 — grey-paragraph audit item 191. Dropped the
-       green/amber/red gloss: the dots are labelled in words beside every row,
-       so the legend restated what each row already says. Kept the provenance
-       (a row is that service's own claim, not this page's judgement) and the
-       Pipelines pointer, which is the only way to find the run controls. -->
-  <p class="sub">
-    Read from each service's own health endpoint. Run controls are on
-    <a href="/status/pipelines/">Pipelines</a>.
-  </p>
-
   <div class="bar">
     <button id="refresh" class="btn" type="button">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v6h-6"/></svg>
       Refresh
     </button>
-    <span class="auto-note">Refreshes on its own every 60s while this tab is open.</span>
   </div>
 
   <p id="summary" class="sr-only" role="status" aria-live="polite"></p>
 
   <div class="ops-bar">
-    <button id="ops-signin" class="linkbtn" type="button">Sign in for devops</button>
+    <button id="ops-signin" class="linkbtn" type="button">Sign in</button>
     <span id="ops-who" hidden></span>
   </div>
   <p id="ops-note" class="ops-note" hidden></p>
@@ -206,19 +194,13 @@
       <div class="parity-track" role="img" aria-labelledby="parity-state">
         <div id="parity-fill" class="parity-fill" style="width:0%"></div>
       </div>
-      <p id="parity-detail" class="parity-detail">Reading the last report…</p>
-      <!-- ⚠️ Shown only when the last report carried NO `shadow_missing` field.
-           An absent count and a count of zero render the same green card
-           otherwise, which is the trap the drift alarm exists to catch — so the
-           page says which one it is instead of guessing. Filled by status.js
-           from the API's `shadowReported`; hidden whenever it is true. -->
-      <p id="parity-shadow-note" class="parity-detail parity-shadow-note" hidden></p>
+      <p id="parity-detail" class="parity-detail">Loading…</p>
     </div>
 
     <ul class="lever-list">
-      <li><a href="https://shelf.heygabi.ai/">Open the shelf →</a> — the live Audiobookshelf, behind the family Google gate.</li>
-      <li><a href="/runbooks/shelf-justin/">Justin's steps →</a> — what is left to do on the box, in order, plus the Docker-access options. (The old instructions manual is archived — that build is done.)</li>
-      <li><a href="/runbooks/shelf/">Runbook →</a> — the full reference: every prompt, flag, config file, dash field and gotcha.</li>
+      <li><a href="https://shelf.heygabi.ai/">Open the shelf</a></li>
+      <li><a href="/runbooks/shelf-justin/">Justin’s steps</a></li>
+      <li><a href="/runbooks/shelf/">Runbook</a></li>
     </ul>
   </section>
 
@@ -241,8 +223,9 @@
          not lost: the list's content is versioned in docs, and this page is
          devops-gated, so a reader who needs it can read the source. -->
 
-    <details class="cmd-details" open>
-      <summary>The rules (tap to collapse)</summary>
+    <!-- Starts closed (owner, 2026-12-31). -->
+    <details class="cmd-details">
+      <summary>Rules</summary>
       <ol class="cmd-list">
         <li><strong>Read the docs first, every session.</strong> Before planning, before the first edit. Every incident we've had was knowable from a doc that existed and went unread. Say what you read and what was missing.</li>
         <li><strong>One shape for every project's docs:</strong> a one-screen map, a todo (active work only), a done log (append-only — finished work moves <em>whole</em>, never summarised), a known-issues file (accepted defects, with the <em>number</em> that would change the verdict), how-to-operate, how-it-works, archive. A missing piece is a finding; create it before the task you came for.</li>
@@ -273,12 +256,6 @@
        its tests; this page renders the state, it does not decide it. -->
   <section id="backups-section" aria-labelledby="backups-h" hidden>
     <h2 id="backups-h">Backups</h2>
-    <p class="section-note">
-      The private <code>estate-backups</code> R2 bucket, written by
-      <code>backup.yml</code> — daily at 09:12 UTC, and on manual dispatch.
-      Each row is graded on its <em>oldest</em> store, so one stale database
-      cannot hide behind a fresh one.
-    </p>
     <ul id="backups-rows" class="rows"></ul>
 
     <!-- BLOB STORAGE lives here, inside Backups, since 2026-08-18 (owner, on
@@ -301,19 +278,14 @@
          look freshly measured. -->
     <h3 class="step-list-h">Blob storage</h3>
     <div id="storage-fresh" class="freshstrip" data-tone="none">
-      <span class="fresh-age">reading&hellip;</span>
-      <span class="fresh-note">Asking the estate Worker for the last pushed board.</span>
+      <span class="fresh-age">Loading…</span>
+      <span class="fresh-note" hidden></span>
     </div>
     <div id="storage-section">
       <div id="storage-archive"></div>
       <div id="storage-totals"></div>
       <div id="storage-buckets"></div>
     </div>
-    <p class="section-note">
-      Sizes are Cloudflare&rsquo;s own rounded figures and the cost is
-      <em>storage only</em> &mdash; R2 also bills operations, which this cannot
-      see. Egress is free, which is why the estate is on R2 at all.
-    </p>
   </section>
 
 
@@ -328,36 +300,16 @@
        a deploy record are not the same fact. -->
   <section aria-labelledby="dep-h">
     <h2 id="dep-h">Deployed versions</h2>
-    <p class="section-note">
-      What each Worker says it is running, from its own <code>/api/health</code>.
-      ⚠️ This is the <em>live build</em>, not the deploy log — <code>docs/deploys.log</code>
-      (who deployed what, when, and the rollback trail) stays in the repo and is
-      deliberately not published here.
-    </p>
     <ul id="deploy-rows" class="rows"></ul>
   </section>
 
   <section aria-labelledby="idx-h">
     <h2 id="idx-h">Shared index</h2>
-    <!-- The HONESTY MARKER — it stops a fresh-looking age being read as fresh
-         DATA — is the whole of what is left, and it is what was kept.
-         ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 197: the first
-         sentence named the host and called it "one cross-catalog pointer
-         table", which the heading and the rows below already say. -->
-    <p class="section-note">Age = time since that source last pushed.</p>
     <ul id="index-rows" class="rows"></ul>
   </section>
 
   <section aria-labelledby="pipe-h">
     <h2 id="pipe-h">Book pipeline</h2>
-    <!-- "cannot see the next run" is the HONESTY MARKER and it is what stays.
-         ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 198: dropped the
-         provenance clause (the page's own subtitle already says every row is
-         read from the service's endpoint) and the Pipelines pointer, which the
-         nav at the top of this page carries on every one of these five pages. -->
-    <p class="section-note">
-      Ages are from the last recorded run; the next run is not visible here.
-    </p>
     <ul id="pipeline-rows" class="rows"></ul>
   </section>
 
@@ -372,53 +324,17 @@
 
   <section aria-labelledby="site-h">
     <h2 id="site-h">Sites</h2>
-    <!-- HONESTY MARKER, kept nearly whole: this is the sentence that stops a
-         green dot being over-read. -->
-    <p class="section-note">
-      Reachability only — these hosts send no CORS header, so a green dot means
-      "answered a request," not "returned 200."
-    </p>
     <ul id="site-rows" class="rows"></ul>
   </section>
 
-  <!-- ⚠️ THE HONEST PLACEHOLDER, AND IT IS DELIBERATELY A WHOLE SECTION.
-       The owner asked for "logs for the pods/workers/containers". There are
-       no pods and no containers, and a Worker cannot be tailed from a static
-       page at all. The plan on file is a capped D1 ring buffer that each
-       Worker writes structured error/event rows into, which this section then
-       renders newest-first with a timestamp on every block. It is a FOLLOW-UP
-       and has not been built.
-       Saying so in a box is the point: an empty list here would be read as
-       "no errors", which is the single most dangerous thing this page could
-       imply. The deep link goes where the logs actually are today. -->
+  <!-- An empty list here must never read as "no errors": renderEvents() says
+       since when it has been listening instead. -->
   <section id="events-section" aria-labelledby="log-h" hidden>
     <h2 id="log-h">Recent worker events</h2>
-    <!-- ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 201. The
-         noticeboard-not-a-log distinction is the load-bearing half and stays:
-         this list is CAPPED, so an empty one is not proof of no errors, which is
-         the single most dangerous thing this page could imply (see the section
-         comment above). Dropped: what the rows contain (they say so), and where
-         the pipeline's logs live (their own rows above carry that). -->
-    <p class="section-note">
-      A capped noticeboard, not a log &mdash; the full stream is
-      <code>wrangler tail</code>.
-    </p>
     <div id="events-rows"></div>
   </section>
 
   <footer>
-    <p>
-      The rows above the sign-in read <strong>seven</strong> public hosts and
-      send no credentials &mdash; six estate hosts plus Google&rsquo;s Firestore
-      API, which serves the pipeline&rsquo;s own status document. Everything
-      behind the sign-in (backups, blob storage, the runbooks) sends your
-      identity token to <code>auth.heygabi.ai</code> and nowhere else.
-    </p>
-    <p>
-      Not shown: GitHub Actions run status — that needs a token this page cannot
-      hold, so the Run levers on <a href="/status/pipelines/">Pipelines</a> link
-      straight to those pages instead.
-    </p>
     <p><a href="/">← back to the front door</a></p>
   </footer>
 </main>

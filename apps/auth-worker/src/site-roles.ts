@@ -379,8 +379,7 @@ export async function clearSiteRoleOnRevocation(
       cleared: false,
       reason: 'owner_protected',
       previousRole: 'owner',
-      detail:
-        'This account is an estate owner, so its audiobook role was left alone — owner access is the break-glass path and is never removed automatically.',
+      detail: 'Audiobook role kept: this is an owner.',
     };
   }
 
@@ -392,8 +391,7 @@ export async function clearSiteRoleOnRevocation(
         cleared: false,
         reason: 'service_account_unset',
         previousRole: null,
-        detail:
-          'The audiobook role could not be cleared: this Worker has no Firebase service account configured. The estate revocation stands — check the audiobook site’s role for this person by hand.',
+        detail: 'Access revoked, but the audiobook role was not. Remove it by hand.',
       };
     }
 
@@ -406,7 +404,7 @@ export async function clearSiteRoleOnRevocation(
         cleared: false,
         reason: 'no_firebase_user',
         previousRole: null,
-        detail: 'They have no audiobook site account, so there was no audiobook role to remove.',
+        detail: 'They had no audiobook role.',
       };
     }
 
@@ -423,8 +421,7 @@ export async function clearSiteRoleOnRevocation(
         reason: 'firestore_error',
         previousRole: null,
         status: stored.status,
-        detail:
-          'The estate revocation went through, but their audiobook role could not be read (the role store did not answer). Their audiobook role may still be active — retry the revocation or clear it on the audiobook site.',
+        detail: 'Access revoked, but the audiobook role may still work. Revoke again.',
       };
     }
 
@@ -448,8 +445,7 @@ export async function clearSiteRoleOnRevocation(
         cleared: false,
         reason: 'owner_protected',
         previousRole: 'owner',
-        detail:
-          'Their audiobook role is “owner”, which only a direct database edit can change — it was left alone.',
+        detail: 'Audiobook role kept: it is “owner”.',
       };
     }
 
@@ -459,7 +455,7 @@ export async function clearSiteRoleOnRevocation(
         cleared: false,
         reason: 'no_role',
         previousRole: null,
-        detail: 'They held no audiobook role, so there was nothing to remove.',
+        detail: 'They had no audiobook role.',
       };
     }
 
@@ -476,7 +472,7 @@ export async function clearSiteRoleOnRevocation(
         reason: 'firestore_error',
         previousRole: currentRole,
         status: res.status,
-        detail: `The estate revocation went through, but their audiobook “${currentRole}” role could not be removed (the role store refused the write). That role is still active on the audiobook site — retry the revocation.`,
+        detail: `Access revoked, but the audiobook “${currentRole}” role still works. Revoke again.`,
       };
     }
 
@@ -497,7 +493,7 @@ export async function clearSiteRoleOnRevocation(
       cleared: true,
       reason: 'cleared',
       previousRole: currentRole,
-      detail: `Their audiobook “${currentRole}” role was removed as part of the revocation.`,
+      detail: `Audiobook “${currentRole}” role removed too.`,
     };
   } catch (err) {
     // mintAccessToken, lookupUidByEmail and a malformed service account all
@@ -510,8 +506,7 @@ export async function clearSiteRoleOnRevocation(
       cleared: false,
       reason: 'firestore_error',
       previousRole: null,
-      detail:
-        'The estate revocation went through, but the audiobook role store could not be reached, so their audiobook role was not removed. It may still be active — retry the revocation.',
+      detail: 'Access revoked, but the audiobook role may still work. Revoke again.',
     };
   }
 }
@@ -590,8 +585,7 @@ siteRolesRoutes.post('/estate/site-roles', requireApprover(), async (c) => {
     return c.json(
       {
         error: 'no_firebase_user',
-        detail:
-          'No Firebase Auth user for that email — they must sign in to the audiobook site with Google once before a role can bind to their account.',
+        detail: 'They must sign in to the audiobook site once first.',
       },
       404,
     );

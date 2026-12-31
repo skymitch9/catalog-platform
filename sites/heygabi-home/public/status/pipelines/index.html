@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>heygabi.ai — pipelines</title>
-<meta name="description" content="Run and control the estate's pipelines.">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 
@@ -92,32 +91,14 @@
     <a href="/status/api/">API</a>
   </nav>
 
-  <!-- ⚠️ CUT 2026-09-07 — grey-paragraph audit item 207: this subtitle was
-       DUPLICATED thirteen lines below, by the Operations section note that
-       still says "Run controls — devops and approvers only."
-       Where each half went, so nothing here is lost silently:
-         · the gate ("devops and approvers only") → the section note, which is
-           what a signed-in reader sees, plus #ops-note's worded refusal, which
-           is what anyone else sees. Signed out, the button says "Sign in for
-           run controls" and that is the whole story.
-         · "for is it up, see Health" → the nav directly above, on all 5 tabs.
-         · "writes to the home machine; nothing runs in the browser" → each
-           control's own confirm step says what it is about to do, and the
-           interlock note by the step buttons says it where it bites. -->
-
-
   <div class="ops-bar">
-    <button id="ops-signin" class="linkbtn" type="button">Sign in for run controls</button>
+    <button id="ops-signin" class="linkbtn" type="button">Sign in</button>
     <span id="ops-who" hidden></span>
   </div>
   <p id="ops-note" class="ops-note" hidden></p>
 
   <section id="ops-section" aria-labelledby="ops-h" hidden>
     <h2 id="ops-h">Operations</h2>
-    <p class="section-note">
-      Run controls — devops and approvers only.
-    </p>
-
     <!-- The pipeline's own live state, read straight from the public
          pipeline_status/current document. It is here as well as on Health
          because the step buttons INTERLOCK against it: a control that
@@ -126,7 +107,7 @@
     <ul id="pipeline-now-rows" class="rows"></ul>
 
     <div id="ops-controls">
-      <h3 class="step-list-h">Ingestion — pause &amp; resume</h3>
+      <h3 class="step-list-h">Ingestion</h3>
       <!-- ⚠️ CONDENSED 2026-09-01 (owner, after using the shipped card: "this
            all works good, the time selector is a not my favorite and its
            getting to be a lot of menus and buttons, can you reassess and
@@ -136,27 +117,11 @@
            many of them are on screen at once: ONE contextual button, the times
            as one-tap chips instead of a raw picker, and the two standing
            editors behind one counted disclosure. -->
-      <!-- ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 208. The ONE fact
-           the controls cannot state themselves is which pause kind actually
-           holds, and it stays. Everything else was the card describing its own
-           visible affordances:
-             · "One button: Pause when running, Resume when not" — the button's
-               own label says which it is.
-             · the four pause kinds — the question lists them when you tap.
-             · "two gestures commit every change" — the confirm step is the
-               demonstration.
-             · "every time is read as Phoenix time" — NOT LOST: both pickers
-               carry a literal <span class="ing-tz">Phoenix time</span> label
-               beside them (see below), which is where it bites.
-           ⚠️ Do not restate any of it here. -->
-      <p class="section-note step-section-note">
-        Only <em>until I unpause</em> survives a quiet GPU and the 12am window.
-      </p>
       <div id="ingestion-card" class="ing-card">
         <div id="ingestion-status" class="ing-status" data-state="pending">
           <span class="dot" aria-hidden="true"></span>
           <div class="ing-status-body">
-            <p id="ingestion-headline" class="ing-headline">Reading the ingestion control…</p>
+            <p id="ingestion-headline" class="ing-headline">Loading…</p>
             <div id="ingestion-lines" class="ing-lines"></div>
           </div>
         </div>
@@ -185,33 +150,19 @@
             <div id="ingestion-pause-until-block">
               <div class="ing-timer">
                 <label class="ing-label" for="ingestion-pause-until">
-                  Pause until… <span class="ing-tz">Phoenix time</span>
+                  Until <span class="ing-tz">(Phoenix time)</span>
                 </label>
                 <input id="ingestion-pause-until" class="ing-input" type="datetime-local">
                 <span id="ingestion-pause-until-slot"></span>
               </div>
-              <!-- ⚠️ THE PICKED TIME IS A CEILING, NOT A PROMISE (2026-09-01,
-                   owner: "i want any pause thats not the 'until i unpause' to
-                   be unpaused by either next scheduled start or the next gpu
-                   free availability"). Saying "at latest" here is the whole
-                   honesty of this control: a label reading "Pause until 6pm"
-                   over a document a free GPU can clear at 2pm would be the card
-                   lying about the machine. -->
-              <p class="ing-note">
-                <strong>At latest.</strong> This is the longest it can last, not a
-                promise: it also ends as soon as the GPU has been quiet for about four
-                minutes, or when the 12am window opens — whichever comes first. Use
-                <strong>Until I unpause</strong> if it has to survive all three.
-              </p>
+              <!-- The picked time is a ceiling, not a promise: the menu choice
+                   says "at latest" (assets/ingestion-time.js, PAUSE_MENU). -->
             </div>
 
             <div id="ingestion-dont-check-block">
               <div class="ing-timer">
-                <!-- The owner's own phrase, kept as the label rather than
-                     paraphrased into "defer next check": it is the sentence he
-                     will look for. -->
                 <label class="ing-label" for="ingestion-dont-check">
-                  Don’t even check to start until… <span class="ing-tz">Phoenix time</span>
+                  Don’t check until <span class="ing-tz">(Phoenix time)</span>
                 </label>
                 <input id="ingestion-dont-check" class="ing-input" type="datetime-local">
                 <span id="ingestion-dont-check-slot"></span>
@@ -248,20 +199,12 @@
 
           <div class="ing-standing">
             <h4 class="ing-standing-h">Recurring blockers</h4>
-            <p class="ing-note">
-              Standing weekly quiet hours — <em>Mon Tue Wed, 6:30 PM – 10:15 PM</em>,
-              say. A blocker is <strong>absolute while it is in force</strong>: no GPU
-              reading releases it, a pause “for now” does not outrank it, and it beats
-              the scheduled 12am–8am window for any hours they overlap. To block an
-              evening into the next morning set the end <em>earlier</em> than the start
-              (10:00 PM to 2:00 AM). Times are <strong>Phoenix time</strong>.
-            </p>
             <div class="ing-recurring">
               <fieldset id="ingestion-recurring-days" class="ing-days">
                 <legend class="ing-label">Days</legend>
               </fieldset>
               <div class="ing-timer">
-                <label class="ing-label" for="ingestion-recurring-from">From</label>
+                <label class="ing-label" for="ingestion-recurring-from">From (Phoenix time)</label>
                 <input id="ingestion-recurring-from" class="ing-input" type="time">
                 <label class="ing-label" for="ingestion-recurring-until">Until</label>
                 <input id="ingestion-recurring-until" class="ing-input" type="time">
@@ -273,15 +216,8 @@
 
           <div class="ing-standing">
             <h4 class="ing-standing-h">Do not disturb — programs</h4>
-            <p class="ing-note">
-              While any of these is running the machine counts as in use and
-              <strong>nothing new starts</strong> — window or no window, GPU or CPU.
-              A book already being transcribed is never killed. Type the name Windows
-              uses (the image name, like <code>Wow.exe</code>), not the title of the
-              game; the match ignores capitals but is otherwise exact.
-            </p>
             <div class="ing-timer">
-              <label class="ing-label" for="ingestion-process">Program</label>
+              <label class="ing-label" for="ingestion-process">Program file (like Wow.exe)</label>
               <input id="ingestion-process" class="ing-input" type="text"
                      placeholder="Wow.exe" autocomplete="off" spellcheck="false">
               <span id="ingestion-process-add-slot"></span>
@@ -296,24 +232,16 @@
 
       <!-- The nightly ingestion window (blueprint: "nightly-window state
            (Phoenix clock, next window, GPU guard reading)").
-           ⚠️ THE CLOCK IS REAL AND THE GUARD IS NOT — and the card says which
-           is which. Phoenix wall-clock and whether the 12am–8am window is open
-           are computed here from a fixed UTC-7 (Arizona has not observed DST
-           since 1968) and are trustworthy. The GPU guard's reading lives on
-           the home machine and reaches nothing published, so it renders as an
-           explicit "not published" line rather than a hopeful blank. -->
+           The GPU guard's reading lives on the home machine and reaches
+           nothing published, so this card is only the clock. -->
       <h3 class="step-list-h">Nightly window</h3>
       <div id="window-card" class="window-card" data-state="closed">
-        <p id="window-headline" class="window-headline">Reading the clock…</p>
+        <p id="window-headline" class="window-headline">Loading…</p>
         <p id="window-line" class="window-line"></p>
-        <p class="window-line">
-          GPU guard: <strong>not published</strong> — it is read on the home
-          machine before each run and has no public surface yet.
-        </p>
       </div>
 
       <div class="ops-run">
-        <button id="ops-run-pipeline" class="btn" type="button">▶ Run Automated Book Pipeline</button>
+        <button id="ops-run-pipeline" class="btn" type="button">▶ Run pipeline</button>
         <span id="ops-run-msg" class="ops-run-msg"></span>
       </div>
 
@@ -328,16 +256,8 @@
            only the step it executed (start_step_run's whole reason for
            existing). So a step with NO line has simply not been reported on —
            a different fact from "never run" and from "failed" — and the page
-           shows nothing rather than guessing between them. Real per-run history
-           is the "Run history" row below, still honestly marked unbuilt. -->
+           shows nothing rather than guessing between them. -->
       <h3 class="step-list-h">Pipeline steps</h3>
-      <!-- ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 212. The kept half
-           is the HONESTY MARKER the comment above argues for at length: an
-           outcome under a step is one run, not a record. Dropped: "for recovery
-           work" and the confirm rule, which the second tap demonstrates. -->
-      <p class="section-note step-section-note">
-        Outcomes shown are the most recent run only, not a history.
-      </p>
       <ul id="pipeline-steps" class="step-list"></ul>
       <p id="pipeline-steps-msg" class="ops-run-msg"></p>
 
@@ -347,55 +267,19 @@
            and this page cannot trigger, read, or even see them — it holds no
            GitHub token client-side and deliberately never will. They are links
            out, not buttons. -->
-      <h3 class="step-list-h">Run levers — GitHub Actions</h3>
-      <!-- ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 213. Kept: that
-           these are LINKS OUT, and that three rows land on one workflow needing
-           a target choice — the one thing a reader cannot see before tapping.
-           Dropped "this page cannot start, stop or read these runs": the
-           comment above states it for whoever edits, and GitHub's own sign-in
-           states it for whoever taps. -->
-      <p class="section-note step-section-note">
-        Opens the real workflow on GitHub; the three <code>Deploy</code> rows
-        share one — pick the target there.
-      </p>
+      <h3 class="step-list-h">GitHub runs</h3>
       <ul id="lever-rows" class="lever-list"></ul>
 
       <h3 class="step-list-h">Shelf server</h3>
       <div class="ops-run">
-        <button id="ops-force-upload" class="btn quiet" type="button">⇪ Force full upload to shelf server</button>
+        <button id="ops-force-upload" class="btn quiet" type="button">⇪ Upload everything to shelf</button>
         <span id="ops-force-upload-msg" class="ops-run-msg"></span>
       </div>
-      <!-- HONESTY MARKER — kept whole: a button that answers "not configured"
-           must say so before it is pressed. -->
-      <p class="force-upload-note">
-        The shelf server does not exist yet — this reports "not configured"
-        until it does. See <a href="/runbooks/shelf/">the shelf runbook</a>.
-      </p>
       <ul id="shelf-upload-rows" class="rows"></ul>
-
-      <!-- ⚠️ THE HONEST PLACEHOLDER. The blueprint asks for "run history with
-           per-run logs (ingestion, backups, Drive sync, detail sweeps)". Those
-           logs are files on the home machine; nothing publishes them, and the
-           pipeline's Firestore heartbeat carries the CURRENT run only, not a
-           history. An empty list would read as "no runs have happened", which
-           is false and is the exact misreading this box exists to prevent. -->
-      <h3 class="step-list-h">Run history</h3>
-      <p class="empty-say">
-        <strong>Not wired up yet.</strong> Per-run logs (ingestion, backups,
-        Drive sync, detail sweeps) are written on the home machine and are not
-        published anywhere this page can read. What IS live is the current run,
-        in the row at the top of this section, and each workflow's own history
-        behind the Run levers above.
-      </p>
     </div>
   </section>
 
   <footer>
-    <p>
-      Nothing here holds a GitHub token or a Firestore credential: every write
-      goes through <code>auth.heygabi.ai</code> with your own sign-in, and every
-      trigger is a request the home machine picks up on its own schedule.
-    </p>
     <p><a href="/status/">← estate health</a> · <a href="/">front door</a></p>
   </footer>
 </main>

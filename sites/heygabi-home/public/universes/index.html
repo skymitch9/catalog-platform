@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>heygabi.ai — universes</title>
-<meta name="description" content="Every estate universe — the books, audiobooks and games that share one fiction.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f4ed">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b09">
@@ -346,13 +345,6 @@ a.hit-cover:focus-visible { outline: 2px solid var(--et-accent); outline-offset:
   text-transform: uppercase;
   color: var(--et-muted);
 }
-.uni-hint {
-  display: block;
-  margin: .2rem 0 0;
-  color: var(--et-muted);
-  font-size: var(--et-text-small);
-  text-wrap: pretty;
-}
 .uni-input, .uni-textarea {
   width: 100%;
   min-height: 44px;
@@ -516,7 +508,7 @@ footer a { color: var(--et-accent); }
        it was not. The placement
        argument above is unchanged, which is why this is a link HERE rather
        than a link in the footer. -->
-  <p class="sub"><a href="/series">Series, volume by volume &rarr;</a></p>
+  <p class="sub"><a href="/series">Series</a></p>
 
   <!--
     EMBED THE COMPONENT (owner-ordered upgrade #3): the same shared
@@ -533,13 +525,13 @@ footer a { color: var(--et-accent); }
       auth="authed"
       universes
       scan
-      hint="Search across every catalog and format."
+      hint=""
     ></estate-search>
   </section>
 
   <h2 id="browse-h">Browse by universe</h2>
   <p id="uni-who" hidden></p>
-  <button id="uni-signin" class="find-btn" type="button" hidden>Sign in to see contents</button>
+  <button id="uni-signin" class="find-btn" type="button" hidden>Sign in</button>
   <p id="uni-status" hidden></p>
 
   <!--

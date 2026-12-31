@@ -165,7 +165,7 @@ test('🔴 approver gate: an approved NON-approver is REFUSED and never reaches 
   const { res, body } = await probe(requireApprover(), row({ is_approver: 0 }));
   assert.equal(res.status, 403);
   assert.equal(body.error, 'forbidden');
-  assert.match(body.detail ?? '', /requires an approver account/);
+  assert.match(body.detail ?? '', /Needs an approver account/);
   assert.equal(body.reached, undefined, 'the handler ran behind a gate that should have refused');
 });
 
@@ -249,7 +249,7 @@ test('🔴 devops gate: an approved account with neither flag is REFUSED', async
   const { res, body } = await probe(requireDevops(), row());
   assert.equal(res.status, 403);
   assert.equal(body.error, 'forbidden');
-  assert.match(body.detail ?? '', /devops and admins/);
+  assert.match(body.detail ?? '', /Needs the devops role/);
   assert.equal(body.reached, undefined);
 });
 
@@ -279,12 +279,12 @@ test('🔴 member gate: the four causes get FOUR different answers, because the 
   const unknown = await probe(requireApprovedMember(), null);
   assert.equal(unknown.res.status, 403);
   assert.equal(unknown.body.error, 'estate_unknown');
-  assert.match(unknown.body.detail ?? '', /no record of this account/);
+  assert.match(unknown.body.detail ?? '', /Account not found/);
 
   const pending = await probe(requireApprovedMember(), row({ status: 'pending' }));
   assert.equal(pending.res.status, 403);
   assert.equal(pending.body.error, 'estate_pending');
-  assert.match(pending.body.detail ?? '', /awaiting approval/);
+  assert.match(pending.body.detail ?? '', /Waiting for an approver/);
 
   const revoked = await probe(requireApprovedMember(), row({ status: 'revoked' }));
   assert.equal(revoked.res.status, 403);

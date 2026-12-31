@@ -107,7 +107,7 @@ test('no reading at all is never_reported — NOT "usage is fine"', () => {
   const { state, detail } = deriveUsageState(null, NOW);
   assert.equal(state, 'never_reported');
   // The wording matters: the absence of a reading must not read as a low one.
-  assert.match(detail, /not a claim that usage is low|absence of a reading/);
+  assert.match(detail, /No reading/);
 });
 
 test('⚠️ a stale reading is unknown, however calm its numbers were', () => {

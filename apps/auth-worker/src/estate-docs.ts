@@ -628,8 +628,7 @@ function resolveBucket(
       response: c.json(
         {
           error: 'docs_store_unbound',
-          detail:
-            'The estate docs store is not wired up on this Worker — that is our configuration, not your access.',
+          detail: 'Not set up yet.',
           fix: 'add the ESTATE_DOCS r2_buckets binding (bucket estate-docs-gated)',
         },
         503,
@@ -644,10 +643,7 @@ function storeErrorResponse(c: Parameters<MiddlewareHandler<AppBindings>>[0], er
     return c.json(
       {
         error: err.code,
-        detail:
-          err.code === 'snapshot_absent'
-            ? 'No docs snapshot has been published yet, so there is nothing to search. Run the publisher on the home machine (python -m scripts.publish_docs_snapshot).'
-            : `${err.message} The previous snapshot, if any, is what is serving.`,
+        detail: err.code === 'snapshot_absent' ? 'No docs published yet.' : 'Could not read the docs. Try again shortly.',
       },
       503,
     );
@@ -657,8 +653,7 @@ function storeErrorResponse(c: Parameters<MiddlewareHandler<AppBindings>>[0], er
   return c.json(
     {
       error: 'docs_store_unreachable',
-      detail:
-        'The docs store did not answer — that is a problem on our side, not your permissions. Try again in a minute.',
+      detail: 'No answer. Try again shortly.',
     },
     502,
   );
@@ -771,8 +766,7 @@ estateDocsRoutes.get('/estate/docs/section', wordTheRefusal(), docsGate(), async
     return c.json(
       {
         error: 'section_not_found',
-        detail:
-          'That section is not in this snapshot. It may have been renamed or removed since the id was issued — search again.',
+        detail: 'Section not found. Search again.',
         snapshot,
       },
       404,

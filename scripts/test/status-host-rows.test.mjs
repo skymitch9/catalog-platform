@@ -24,9 +24,7 @@ import {
   DEPLOY_REGISTRY_UNKNOWN_DETAIL,
   DEPLOY_ROW_PREFIX,
   DEV_LANE_ROW_ID,
-  NOT_PROBEABLE_API_NOTE,
   NOT_PROBEABLE_DETAIL,
-  NOT_PROBEABLE_NOTE,
   PROBEABLE_ORIGINS,
   SERVICE_UNRECORDED,
   SITE_REGISTRY_ROW_ID,
@@ -83,7 +81,7 @@ describe('siteRowPlan — the row SET is the registry', () => {
     const row = rows.find((r) => r.catalogId === 'library3');
     assert.ok(row, 'a provisioned catalog must get a site row from the registry alone');
     assert.equal(row.id, 'site-library3');
-    assert.equal(row.name, "Jordan's library site — jordan.heygabi.ai");
+    assert.equal(row.name, "Jordan's library — jordan.heygabi.ai");
   });
 
   it('⚠️ …but NOT a probe, because a CSP is served before the registry is read', () => {
@@ -103,13 +101,13 @@ describe('siteRowPlan — the row SET is the registry', () => {
     assert.deepEqual(ids, ['ebooks', 'library2', 'games', 'library', 'audiobook']);
   });
 
-  it('names each row exactly as the hand-written rows did — "<label> site — <host>"', () => {
+  it('names each row "<label> — <host>"', () => {
     const rows = plan();
-    assert.equal(rows.find((r) => r.catalogId === 'library').name, "Skylar's library site — library.heygabi.ai");
-    assert.equal(rows.find((r) => r.catalogId === 'games').name, "Skylar's board games site — boardgames.heygabi.ai");
+    assert.equal(rows.find((r) => r.catalogId === 'library').name, "Skylar's library — library.heygabi.ai");
+    assert.equal(rows.find((r) => r.catalogId === 'games').name, "Skylar's board games — boardgames.heygabi.ai");
     // ⚠️ This row read "Sam's library" until 2026-09-05 — one of the seven
     // disagreeing spellings the registry exists to delete.
-    assert.equal(rows.find((r) => r.catalogId === 'library2').name, "Samantha's library site — padhard.heygabi.ai");
+    assert.equal(rows.find((r) => r.catalogId === 'library2').name, "Samantha's library — padhard.heygabi.ai");
   });
 
   it('probes each catalog’s OWN host root, so rows and fetches cannot drift apart', () => {
@@ -152,7 +150,7 @@ describe('the /dev/ lane — a DEPLOY LANE, not a shelf', () => {
 
   it('takes its NAME from the registry and its URL from this site', () => {
     const lane = plan().find((r) => r.id === DEV_LANE_ROW_ID);
-    assert.equal(lane.name, 'Shared audiobooks site, /dev/ preview lane');
+    assert.equal(lane.name, 'Shared audiobooks preview');
     assert.equal(lane.url, 'https://audiobooks.heygabi.ai/dev/');
     assert.equal(lane.catalogId, null, 'the lane is not a catalog and must never claim to be one');
   });
@@ -166,7 +164,7 @@ describe('the /dev/ lane — a DEPLOY LANE, not a shelf', () => {
     const lane = rows.find((r) => r.id === DEV_LANE_ROW_ID);
     assert.ok(lane, 'the lane exists whether or not the directory names its catalog');
     assert.equal(lane.url, 'https://audiobooks.heygabi.ai/dev/');
-    assert.equal(lane.name, 'Preview lane (/dev/) — audiobooks.heygabi.ai');
+    assert.equal(lane.name, 'Audiobooks preview');
     assert.equal(rows.filter((r) => r.id === DEV_LANE_ROW_ID).length, 1);
   });
 });
@@ -186,7 +184,7 @@ describe('an unreadable directory — NEVER an empty panel', () => {
   }
 
   it('the sentence names an OUTAGE, not a permissions problem, and shows no status code', () => {
-    assert.ok(/could not be read/.test(SITE_REGISTRY_UNKNOWN_DETAIL));
+    assert.equal(SITE_REGISTRY_UNKNOWN_DETAIL, 'Catalog list unavailable.');
     assert.ok(!/\b[45]\d\d\b/.test(SITE_REGISTRY_UNKNOWN_DETAIL), 'a person must never see a bare HTTP status');
   });
 });
@@ -230,9 +228,6 @@ describe('🔴 a host this page may not reach is NOT PROBED, and never reads DOW
     assert.ok(/[Nn]ot checked/.test(NOT_PROBEABLE_DETAIL));
     assert.ok(!/did not answer/i.test(NOT_PROBEABLE_DETAIL));
     assert.ok(!/\b[45]\d\d\b/.test(NOT_PROBEABLE_DETAIL), 'a person must never see a bare HTTP status');
-    // …and it must say the site may be fine, and name the one-line fix.
-    assert.ok(/may be perfectly healthy/.test(NOT_PROBEABLE_NOTE));
-    assert.ok(/_headers/.test(NOT_PROBEABLE_NOTE) && /connect-src/.test(NOT_PROBEABLE_NOTE));
   });
 
   it('🔴 PROBEABLE_ORIGINS matches the CSP actually served — parsed from _headers, not copied', () => {
@@ -283,7 +278,7 @@ describe('status.js — the sites section is wired to the plan and to nothing el
 
   it('renders a blocked row as a worded grey state, never as DOWN', () => {
     assert.ok(live.includes('if (row.blocked) {'));
-    assert.ok(live.includes("updateRow(row.id, 'nodata', NOT_PROBEABLE_DETAIL, NOT_PROBEABLE_NOTE, t);"));
+    assert.ok(live.includes("updateRow(row.id, 'nodata', NOT_PROBEABLE_DETAIL, null, t);"));
   });
 
   it('🔴 the Workers and Deployed-versions row sets are planned too — no id is spelled here', () => {
@@ -315,7 +310,7 @@ describe('status.js — the sites section is wired to the plan and to nothing el
   });
 
   it('renders a blocked API row as a worded grey state, never as DOWN', () => {
-    assert.ok(live.includes("updateRow(id, 'nodata', NOT_PROBEABLE_DETAIL, NOT_PROBEABLE_API_NOTE, now);"));
+    assert.ok(live.includes("updateRow(id, 'nodata', NOT_PROBEABLE_DETAIL, null, now);"));
   });
 });
 
@@ -412,7 +407,7 @@ describe('the Deployed-versions parenthetical is the DEPLOYED name', () => {
   it('⚠️ says the name is NOT RECORDED rather than guessing one', () => {
     const rows = deployRowPlan([{ id: 'x', label: 'A shelf', api_host: 'x.heygabi.ai', service: null }]);
     assert.equal(rows[0].name, `A shelf (${SERVICE_UNRECORDED})`);
-    assert.ok(/not recorded/.test(SERVICE_UNRECORDED));
+    assert.ok(/unknown/.test(SERVICE_UNRECORDED));
   });
 });
 
@@ -420,9 +415,9 @@ describe('🔴 the registry↔Worker join is VERIFIED, not assumed', () => {
   it('a Worker claiming a different catalog is reported, not rendered', () => {
     const said = appDisagreement('library2', { estate: { app: 'library' } });
     assert.ok(said, 'a mismatch must produce a sentence');
-    assert.ok(said.includes('library2') && said.includes('library'));
+    assert.match(said, /disagree/);
     assert.ok(!/\b[45]\d\d\b/.test(said), 'a person must never see a bare HTTP status');
-    assert.ok(/Nothing is broken for anybody/.test(said), 'it must say who is affected — nobody');
+    assert.match(said, /Tell Claude/, 'it must say what to do');
   });
 
   it('agreement is silence', () => {
@@ -451,13 +446,10 @@ describe('an unreadable directory — NEVER a silently shorter panel', () => {
     });
   }
 
-  it('the sentences name an OUTAGE, show no status code, and say the estate’s own Workers were checked', () => {
+  it('the sentences name an OUTAGE, show no status code', () => {
     for (const s of [WORKER_REGISTRY_UNKNOWN_DETAIL, DEPLOY_REGISTRY_UNKNOWN_DETAIL]) {
-      assert.ok(/could not be read/.test(s));
+      assert.equal(s, 'Catalog list unavailable.');
       assert.ok(!/\b[45]\d\d\b/.test(s), 'a person must never see a bare HTTP status');
-      // ⚠️ The half a reader needs: index and auth ARE still checked, so an
-      // unreadable directory must not read as "the whole page gave up".
-      assert.ok(/unaffected/.test(s));
     }
   });
 });
@@ -507,13 +499,5 @@ describe('🔴 the API host the CSP had to learn about — the same rule, a new 
       assert.equal(row.blocked, true);
       assert.equal(row.url, null, 'a fetch this page may not make must never be attempted');
     }
-  });
-
-  it('the Worker note is worded for a WORKER, and still says not-checked rather than down', () => {
-    assert.ok(/[Nn]ot checked/.test(NOT_PROBEABLE_DETAIL));
-    assert.ok(/The Worker may be perfectly healthy/.test(NOT_PROBEABLE_API_NOTE));
-    assert.ok(!/did not answer/i.test(NOT_PROBEABLE_API_NOTE));
-    assert.ok(/_headers/.test(NOT_PROBEABLE_API_NOTE) && /connect-src/.test(NOT_PROBEABLE_API_NOTE));
-    assert.ok(!/\b[45]\d\d\b/.test(NOT_PROBEABLE_API_NOTE), 'a person must never see a bare HTTP status');
   });
 });

@@ -81,7 +81,7 @@ function renderAgents(list, nowMs) {
     // ⚠️ "No agents running" is a GOOD state and must not look like a failure —
     // but it must also be distinguishable from "we could not read the board",
     // which the freshness strip above is what settles.
-    sayEmpty(agentListEl, 'No agents are running right now, according to the last push.');
+    sayEmpty(agentListEl, 'Nothing running.');
     return;
   }
   agentListEl.replaceChildren();
@@ -119,7 +119,7 @@ function sortNewestFirst(events) {
 function renderEvents(list, nowMs) {
   if (!eventListEl) return;
   if (!list.length) {
-    sayEmpty(eventListEl, 'The last push carried no events.');
+    sayEmpty(eventListEl, 'No events.');
     return;
   }
   eventListEl.replaceChildren();
@@ -183,7 +183,7 @@ function renderUsage(usage, nowMs) {
     // ⚠️ A MISSING USAGE BLOCK IS NOT 0%. Rendering three empty meters would
     // read as "plenty of budget", which is the most expensive wrong answer
     // this page could give.
-    const p = el('p', 'empty-say', 'The last push carried no usage figures — the budget is unknown from here, not fine.');
+    const p = el('p', 'empty-say', 'Usage unknown.');
     usageEl.append(p);
     return;
   }
@@ -214,7 +214,7 @@ function renderUsage(usage, nowMs) {
         'usage-sub',
         Number.isFinite(pct)
           ? resetAge || `pause at ${meter.red}%`
-          : 'not in the last push',
+          : 'unknown',
       ),
     );
     grid.append(tile);
@@ -223,7 +223,7 @@ function renderUsage(usage, nowMs) {
 
   const cents = Number(usage.credits_spent_cents);
   if (Number.isFinite(cents)) {
-    usageEl.append(el('p', 'usage-sub', `$${(cents / 100).toFixed(2)} spent against the credit pool.`));
+    usageEl.append(el('p', 'usage-sub', `$${(cents / 100).toFixed(2)} spent`));
   }
 
   // ⚠️ THE READ-AT LINE IS MANDATORY AND IS ITS OWN CLOCK. The board's push
@@ -239,8 +239,8 @@ function renderUsage(usage, nowMs) {
       'p',
       'section-note',
       age
-        ? `Figures read ${age}${str(usage.note) ? ` · ${str(usage.note)}` : ''}`
-        : '⚠️ These figures carry no read-at timestamp, so their age is unknown — treat them as stale until the next reading stamps one.',
+        ? `Read ${age}${str(usage.note) ? ` · ${str(usage.note)}` : ''}`
+        : 'Read time unknown',
     ),
   );
 }
@@ -342,12 +342,12 @@ function renderPrefs() {
   prefsEl.replaceChildren();
 
   if (!prefsState) {
-    prefsEl.append(el('p', 'empty-say', 'Notification preferences could not be read — see the note below.'));
+    // setPrefsNote() says which of the reasons it was.
     return;
   }
   const classes = Array.isArray(prefsState.classes) ? prefsState.classes : [];
   if (!classes.length) {
-    prefsEl.append(el('p', 'empty-say', 'The estate reported no notification classes, so there is nothing to choose between.'));
+    prefsEl.append(el('p', 'empty-say', 'No choices available.'));
     return;
   }
 
@@ -366,23 +366,9 @@ function renderPrefs() {
     label.append(box);
     label.append(el('span', 'prefs-name', cls.label || cls.key));
     li.append(label);
-    // ⚠️ Every toggle says what it MEANS. A switch whose effect a reader has
-    // to guess at gets guessed at wrongly, and this one decides what wakes him.
-    if (cls.detail) li.append(el('p', 'prefs-detail', cls.detail));
     list.append(li);
   }
   prefsEl.append(list);
-
-  // ⚠️ "Nobody has chosen yet" is DIFFERENT from "he chose these", and the
-  // page says which. A default presented as a decision is a decision nobody
-  // made — and here that would mean believing he had opted out of something.
-  const who = str(prefsState.updated_by);
-  const when = ageOf(prefsState.updated_at, Date.now());
-  setPrefsNote(
-    prefsState.configured
-      ? `Set${who ? ` by ${who}` : ''}${when ? ` ${when}` : ''}. The conductor reads this each time it checks in.`
-      : 'Nobody has chosen yet — these are the estate’s defaults: tell me when something breaks, stay quiet otherwise.',
-  );
 }
 
 async function loadPrefs() {
@@ -393,7 +379,7 @@ async function loadPrefs() {
   } catch {
     prefsState = null;
     renderPrefs();
-    setPrefsNote('The auth Worker did not answer, so your notification choices could not be read. Nothing was changed.', 'danger');
+    setPrefsNote('Could not connect. Try again shortly.', 'danger');
     return;
   }
   if (!res.ok) {
@@ -404,8 +390,8 @@ async function loadPrefs() {
     // they already hold.
     setPrefsNote(
       res.status === 401 || res.status === 403
-        ? 'This account is not allowed to change notification settings. An admin can grant devops from /admin.'
-        : `The preferences endpoint answered HTTP ${res.status}, so your choices could not be read.`,
+        ? 'Needs the devops role. Ask an admin.'
+        : 'No answer. Try again shortly.',
       'danger',
     );
     return;
@@ -435,7 +421,7 @@ async function savePref(key, value) {
     prefsState.prefs[key] = previous;
     prefsSaving = false;
     renderPrefs();
-    setPrefsNote('The auth Worker did not answer — nothing was saved, and the switch has been put back.', 'danger');
+    setPrefsNote('Could not connect. Not saved.', 'danger');
     return;
   }
   prefsSaving = false;
@@ -444,12 +430,11 @@ async function savePref(key, value) {
     // position on screen after a failed save is the worst outcome available:
     // he believes he has turned an alert on, and it is off.
     prefsState.prefs[key] = previous;
-    const body = await res.json().catch(() => null);
     renderPrefs();
     setPrefsNote(
       res.status === 401 || res.status === 403
-        ? 'You are not allowed to change these. Nothing was saved and the switch has been put back.'
-        : `${body?.detail || `The estate refused the change (HTTP ${res.status}).`} Nothing was saved and the switch has been put back.`,
+        ? 'Needs the devops role. Not saved.'
+        : 'Not saved. Try again shortly.',
       'danger',
     );
     return;
@@ -479,8 +464,8 @@ async function refreshBoard() {
       // case that gets a written list is the never-pushed one, where there is
       // genuinely nothing behind the failure to preserve.
       if (result.status === 'never') {
-        sayEmpty(agentListEl, 'Nothing has been pushed to the agent board yet, so there is nothing to show — not "no agents".');
-        sayEmpty(eventListEl, 'No events yet — the conductor has not pushed a board.');
+        sayEmpty(agentListEl, 'Nothing sent yet.');
+        sayEmpty(eventListEl, 'No events yet.');
         sayProjectsUnavailable(projectsEl, 'never');
         loadUsage(now);
       }

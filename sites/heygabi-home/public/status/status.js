@@ -82,9 +82,7 @@ import { mountGate } from './lib/gate.js';
 // registry fields the OTHER half still needs are named.
 import {
   DEPLOY_REGISTRY_UNKNOWN_DETAIL,
-  NOT_PROBEABLE_API_NOTE,
   NOT_PROBEABLE_DETAIL,
-  NOT_PROBEABLE_NOTE,
   SITE_REGISTRY_UNKNOWN_DETAIL,
   WORKER_REGISTRY_UNKNOWN_DETAIL,
   appDisagreement,
@@ -94,7 +92,7 @@ import {
   workerRowPlan,
 } from './lib/host-rows.js';
 import { idToken } from '../assets/estate-auth.js';
-import { REGISTRY_DOWN_NOTICE, UNKNOWN_SHELF, loadCatalogs } from '../assets/catalog-registry.js';
+import { UNKNOWN_SHELF, loadCatalogs } from '../assets/catalog-registry.js';
 
 /**
  * THE CATALOGS, from the estate registry — `GET /api/catalogs`.
@@ -188,7 +186,6 @@ const FIRESTORE_STATUS_URL =
  *  ⚠️ The prod copy will 'miss' until the ebook-gate work is PROMOTED — the
  *  file is new on main. A missing heartbeat reads as unknown, not as a stall. */
 const EBOOKS_MANIFEST_DEV_URL = `${AUDIO_ORIGIN}/dev/ebooks_status.json`;
-const EBOOKS_MANIFEST_PROD_URL = `${AUDIO_ORIGIN}/ebooks_status.json`;
 /**
  * Per-source staleness thresholds for the shared index (design:
  * catalog-platform/docs/info/index-worker-design.md §5, §7 step 4).
@@ -214,19 +211,16 @@ const INDEX_CADENCE = {
   audiobook: {
     amberMs: 9 * 3600_000,
     redMs: 17 * 3600_000,
-    note: 'See the Book pipeline section below for the pipeline’s own run status — this row is only its index push, a downstream effect of a successful run, not the run itself.',
     guess: false,
   },
   library: {
     amberMs: 26 * 3600_000,
     redMs: 48 * 3600_000,
-    note: 'GUESS — pushes on edit + a 24h backstop riding request traffic, no cron. A long age can mean "quiet," not "broken."',
     guess: true,
   },
   game: {
     amberMs: 26 * 3600_000,
     redMs: 48 * 3600_000,
-    note: 'GUESS — same push design as library (on-edit + a 24h traffic-riding backstop). Same caveat: quiet ≠ broken.',
     guess: true,
   },
 };
@@ -267,7 +261,8 @@ function indexSourceOrder() {
  */
 function indexCfg(source) {
   const cat = CATALOGS.find((c) => c.push_source === source);
-  const label = `${cat ? cat.label : UNKNOWN_SHELF} → shared search index`;
+  // The host stays: two shelves can share a label (Jamie's books and games).
+  const label = cat ? `${cat.label} — ${cat.host}` : UNKNOWN_SHELF;
   const measured = INDEX_CADENCE[source];
   if (measured) return { label, ...measured };
   return {
@@ -275,10 +270,6 @@ function indexCfg(source) {
     amberMs: Infinity,
     redMs: Infinity,
     guess: true,
-    note:
-      'NO MEASURED CADENCE. This catalog joined the shared index after the freshness thresholds were set, so ' +
-      'its age is shown and deliberately not graded — a colour here would be a judgement nothing has measured. ' +
-      'Green on this row means "the last push succeeded", never "a push happened recently."',
   };
 }
 
@@ -290,8 +281,8 @@ function buildIndexSection() {
     // supposed to carry, and a panel with no rows reads as "nothing to report"
     // — a confident claim we have no basis for. One row, saying which fetch
     // failed and that it is an outage rather than a permissions problem.
-    ul.appendChild(makeRow('idx-registry', 'Shared search index — sources unknown'));
-    updateRow('idx-registry', 'nodata', 'The catalog directory could not be read, so this panel cannot say which sources the index should carry.', REGISTRY_DOWN_NOTICE, Date.now());
+    ul.appendChild(makeRow('idx-registry', 'Search index'));
+    updateRow('idx-registry', 'nodata', 'Catalog list unavailable.', null, Date.now());
     return;
   }
   for (const key of order) {
@@ -321,9 +312,9 @@ const PIPELINE_STALE_RUNNING_MS = 15 * 60_000;
  */
 function buildPipelineSection() {
   const ul = document.getElementById('pipeline-rows');
-  ul.appendChild(makeRow('pipe-audio', 'Audiobook sync pipeline (home PC, every 8h)'));
-  ul.appendChild(makeRow('pipe-ebook', 'Ebook shelf manifest (published by that pipeline)'));
-  ul.appendChild(makeRow('pipe-parity', 'Google Drive sharing vs estate roles (checked every run)'));
+  ul.appendChild(makeRow('pipe-audio', 'Audiobook pipeline'));
+  ul.appendChild(makeRow('pipe-ebook', 'Ebook shelf'));
+  ul.appendChild(makeRow('pipe-parity', 'Drive sharing'));
 }
 
 /**
@@ -347,7 +338,7 @@ function apiPlan() {
 function buildWorkerSection() {
   const ul = document.getElementById('worker-rows');
   // ⚠️ NOT A CATALOG, so not from the registry. See the header.
-  ul.appendChild(makeRow('wk-index', 'Shared search index — index.heygabi.ai'));
+  ul.appendChild(makeRow('wk-index', 'Search index'));
   // 🔴 THE CATALOG API ROWS, PLANNED FROM `api_host` (0022). Three literals
   // stood here until 2026-09-07 — library, games and library2 — and `audiobook`
   // was missing from all of them, because nothing on this page knew the shared
@@ -356,7 +347,7 @@ function buildWorkerSection() {
   for (const row of workerRowPlan(CATALOGS, { unknownShelf: UNKNOWN_SHELF })) {
     ul.appendChild(makeRow(row.id, row.name));
   }
-  ul.appendChild(makeRow('wk-auth', 'Sign-in & membership directory — auth.heygabi.ai'));
+  ul.appendChild(makeRow('wk-auth', 'Sign-in and members'));
   // ⚠️ THE PROBE SUITE'S ROW, ADDED 2026-09-05, AND IT COSTS NO NEW FETCH —
   // it renders `detail.estateProbes` off the SAME `authHealth` this section
   // already reads. That is deliberate: "one fact, one home applies to SURFACES
@@ -367,7 +358,7 @@ function buildWorkerSection() {
   // not because the probes are about that Worker — they check all five, plus
   // both sites and Firestore. The name says what / on what / how often, per the
   // owner's 2026-08-18 instruction quoted above buildPipelineSection().
-  ul.appendChild(makeRow('wk-probes', 'Estate API probe suite (hourly, run by auth.heygabi.ai)'));
+  ul.appendChild(makeRow('wk-probes', 'Hourly checks'));
 }
 
 /**
@@ -428,9 +419,9 @@ function deployRows() {
     // ⚠️ NOT CATALOGS — see the header. These two bracket the registry rows for
     // the same reason the Workers section does: the estate's own services first
     // and last, the household's shelves in the middle.
-    { id: 'dep-index', name: 'Shared search index (catalog-index)' },
+    { id: 'dep-index', name: 'Search index' },
     ...deployRowPlan(CATALOGS, { unknownShelf: UNKNOWN_SHELF }),
-    { id: 'dep-auth', name: 'Sign-in & membership (estate-auth)' },
+    { id: 'dep-auth', name: 'Sign-in and members' },
   ];
 }
 
@@ -451,7 +442,7 @@ function buildDeploySection() {
 function renderDeployRow(id, result, now) {
   if (!rowRegistry.has(id)) return;
   if (!result.reached || !result.httpOk) {
-    updateRow(id, 'danger', `Did not answer (${result.error || `HTTP ${result.status}`}) — running version unknown.`, null, now);
+    updateRow(id, 'danger', 'No answer. Version unknown.', null, now);
     return;
   }
   const body = detailOf(result.body) || {};
@@ -459,13 +450,7 @@ function renderDeployRow(id, result, now) {
   const stamp = (result.body && result.body.time) || body.time;
   const when = stamp && Number.isFinite(Date.parse(stamp)) ? ` · answered ${formatAge(now - Date.parse(stamp))}` : '';
   if (!version) {
-    updateRow(
-      id,
-      'warn',
-      `Healthy, but reports no version${when}.`,
-      'This Worker’s /api/health does not carry a `version` field, so what is live here cannot be named from the outside.',
-      now,
-    );
+    updateRow(id, 'warn', 'Healthy, no version reported.', null, now);
     return;
   }
   updateRow(id, 'ok', `Running v${version}${when}.`, null, now);
@@ -481,7 +466,7 @@ function renderDeployRow(id, result, now) {
  * "DOWN" would send somebody to fix something that is fine.
  */
 function renderBlockedApiRow(id, now) {
-  updateRow(id, 'nodata', NOT_PROBEABLE_DETAIL, NOT_PROBEABLE_API_NOTE, now);
+  updateRow(id, 'nodata', NOT_PROBEABLE_DETAIL, null, now);
 }
 
 function renderDeployRows(health, now) {
@@ -503,7 +488,7 @@ function renderDeployRows(health, now) {
       ? appDisagreement(row.catalogId, detailOf(result.body) || {})
       : null;
     if (mismatch) {
-      updateRow(id, 'danger', 'The directory and this Worker disagree about which catalog this is.', mismatch, now);
+      updateRow(id, 'danger', mismatch, null, now);
       return;
     }
     renderDeployRow(id, result, now);
@@ -513,10 +498,10 @@ function renderDeployRows(health, now) {
   // shelves — a panel that looks complete while three catalogs went unreported.
   // One worded grey row each, naming the failure as an outage.
   if (rowRegistry.has('dep-registry')) {
-    updateRow('dep-registry', 'nodata', DEPLOY_REGISTRY_UNKNOWN_DETAIL, REGISTRY_DOWN_NOTICE, now);
+    updateRow('dep-registry', 'nodata', DEPLOY_REGISTRY_UNKNOWN_DETAIL, null, now);
   }
   if (rowRegistry.has('wk-registry')) {
-    updateRow('wk-registry', 'nodata', WORKER_REGISTRY_UNKNOWN_DETAIL, REGISTRY_DOWN_NOTICE, now);
+    updateRow('wk-registry', 'nodata', WORKER_REGISTRY_UNKNOWN_DETAIL, null, now);
   }
 }
 // ---------------------------------------------------------------------------
@@ -529,7 +514,7 @@ function renderIndexSection(fetchResult, now) {
   const detail = fetchResult.body ? detailOf(fetchResult.body) : null;
   if (!fetchResult.reached || !fetchResult.httpOk || !detail || !detail.sources) {
     for (const key of order) {
-      updateRow(`idx-${key}`, 'danger', `index.heygabi.ai did not answer (${fetchResult.error || `HTTP ${fetchResult.status}`}).`, null, now);
+      updateRow(`idx-${key}`, 'danger', 'No answer.', null, now);
     }
     return;
   }
@@ -545,28 +530,23 @@ function renderIndexSection(fetchResult, now) {
     // out of an absence. The estate's rule is that a measurement's absence is
     // not a zero, and these are four states with four different fixes.
     if (!src) {
-      updateRow(`idx-${key}`, 'danger', `The index worker did not list a “${key}” source at all.`,
-        'It reports one entry per catalog it indexes, so a missing entry means the worker no longer knows ' +
-        `about this source — not that the source is empty. ${cfg.note}`, now);
+      updateRow(`idx-${key}`, 'danger', 'Missing from the index.', null, now);
       continue;
     }
     if (typeof src.rows !== 'number') {
       // Grey: we were told about the source and not told its size. Unknown.
-      updateRow(`idx-${key}`, 'nodata', `${cfg.label}: the index worker reported no row count — unknown, not zero.`, cfg.note, now);
+      updateRow(`idx-${key}`, 'nodata', 'Count unknown.', null, now);
       continue;
     }
     if (!src.pushed_at) {
-      updateRow(`idx-${key}`, 'danger', `${cfg.label}: ${src.rows.toLocaleString()} rows, but no push has ever been recorded.`,
-        `A source with rows and no push timestamp means the index has content nobody can date. ${cfg.note}`, now);
+      updateRow(`idx-${key}`, 'danger', `${src.rows.toLocaleString()} rows, never pushed.`, null, now);
       continue;
     }
     if (src.rows === 0) {
       // The one place a zero IS a verdict, and it is documented upstream:
       // "zero rows from a source means the push failed, never that the
       // collection is empty" — index-worker-design.md §1.
-      updateRow(`idx-${key}`, 'danger', `${cfg.label}: 0 rows.`,
-        `Zero rows from a source means the push failed, never that the catalog is empty ` +
-        `(index-worker-design.md §1). ${cfg.note}`, now);
+      updateRow(`idx-${key}`, 'danger', '0 rows: the push failed.', null, now);
       continue;
     }
 
@@ -576,8 +556,7 @@ function renderIndexSection(fetchResult, now) {
       // ⚠️ Same trap as the pipeline row: NaN loses every threshold comparison
       // below, so an unreadable timestamp would fall through to GREEN. Green
       // must be a finding, not what is left when nothing else matched.
-      updateRow(`idx-${key}`, 'nodata', `${cfg.label}: ${rowsText} rows · push timestamp is unreadable ("${src.pushed_at}").`,
-        `The rows are real; how fresh they are cannot be said from this answer. ${cfg.note}`, now);
+      updateRow(`idx-${key}`, 'nodata', `${rowsText} rows, date unreadable.`, null, now);
       continue;
     }
     const ageMs = now - pushedMs;
@@ -587,21 +566,13 @@ function renderIndexSection(fetchResult, now) {
     // on every catalog-mutating write plus a 24h backstop that rides ordinary
     // request traffic. So an app nobody opened and nobody edited pushes
     // nothing, correctly, and the row aged into amber and then red for a
-    // system doing exactly the right thing. The note said "quiet ≠ broken"
-    // while the dot said otherwise — a row whose colour contradicts its own
-    // note is worse than no row.
+    // system doing exactly the right thing.
     //
     // Same rule as the ebook lane one section down (owner, 2026-08-18): no
     // change is not a bug unless a change was trying to come through. The age
-    // is still printed, and past the backstop ceiling the row SAYS it has been
-    // quiet — it just does not raise an alarm it cannot justify.
+    // is still printed; the row just does not raise an alarm it cannot justify.
     if (cfg.guess) {
-      const quiet = ageMs > cfg.amberMs
-        ? ` Quiet for ${formatAge(ageMs)} — expected when nobody has opened or edited this catalog, since ` +
-          'there is no cron behind its index push. This row cannot tell quiet from broken, so it does not ' +
-          'pretend to: green here means "the last push succeeded", not "a push happened recently."'
-        : '';
-      updateRow(`idx-${key}`, 'ok', `${rowsText} rows · pushed ${formatAge(ageMs)}`, cfg.note + quiet, now);
+      updateRow(`idx-${key}`, 'ok', `${rowsText} rows · pushed ${formatAge(ageMs)}`, null, now);
       continue;
     }
 
@@ -610,13 +581,19 @@ function renderIndexSection(fetchResult, now) {
     // 0-upload run still published "index 1246 rows"). A missed window here is
     // therefore a real miss, and the owner specified these thresholds.
     const state = ageMs > cfg.redMs ? 'danger' : ageMs > cfg.amberMs ? 'warn' : 'ok';
-    updateRow(`idx-${key}`, state, `${rowsText} rows · pushed ${formatAge(ageMs)}`, cfg.note, now);
+    updateRow(`idx-${key}`, state, `${rowsText} rows · pushed ${formatAge(ageMs)}`, null, now);
   }
+}
+
+/** A push source as a person knows it, never the raw id. */
+function shelfName(source) {
+  const cat = CATALOGS.find((c) => c.push_source === source);
+  return cat ? cat.label : UNKNOWN_SHELF;
 }
 
 function renderIndexWorkerRow(fetchResult, now) {
   if (!fetchResult.reached || !fetchResult.httpOk || !fetchResult.body) {
-    updateRow('wk-index', 'danger', `Did not answer (${fetchResult.error || `HTTP ${fetchResult.status}`}).`, null, now);
+    updateRow('wk-index', 'danger', 'No answer.', null, now);
     return;
   }
   const sources = detailOf(fetchResult.body).sources || {};
@@ -636,28 +613,23 @@ function renderIndexWorkerRow(fetchResult, now) {
   const missing = known.filter((k) => !present.includes(k));
   const total = present.reduce((sum, k) => sum + sources[k].rows, 0);
   const ok = fetchResult.body.ok !== false;
-  const counted = `${total.toLocaleString()} rows across ${present.length} of ${known.length} sources`;
+  const counted = `${total.toLocaleString()} rows, ${present.length} of ${known.length} sources`;
   updateRow(
     'wk-index',
     !ok || missing.length ? 'danger' : 'ok',
-    missing.length
-      ? `Reachable · ${counted} — no row count for ${missing.join(', ')}.`
-      : `Reachable · ${counted}.`,
-    missing.length
-      ? 'The total below is only what was reported. A source the worker did not count is unknown, not zero — ' +
-        'see its own row above for what that means.'
-      : null,
+    missing.length ? `${counted}. No count for ${missing.map(shelfName).join(', ')}.` : counted,
+    null,
     now,
   );
 }
 
 function renderWorkerHealthRow(id, name, fetchResult, now, detailFn) {
   if (!fetchResult.reached) {
-    updateRow(id, 'danger', `${name} did not answer (${fetchResult.error}).`, null, now);
+    updateRow(id, 'danger', 'No answer.', null, now);
     return;
   }
   if (!fetchResult.body) {
-    updateRow(id, 'danger', `${name} answered HTTP ${fetchResult.status} with no readable body.`, null, now);
+    updateRow(id, 'danger', 'Answered, but unreadable.', null, now);
     return;
   }
   // `ok` is deliberately read off the raw body, not detailOf(): every worker
@@ -729,18 +701,14 @@ function renderEstateProbesRow(fetchResult, now) {
     // unreachable is already said by `wk-auth` above, and this row must not
     // imply the probes are fine because it could not ask.
     updateRow('wk-probes', 'nodata',
-      'Cannot say — auth.heygabi.ai did not answer, so the last probe run could not be read.',
-      'This row is fed by the auth Worker’s own /api/health. See its row above.', now);
+      'Unknown: no answer.', null, now);
     return;
   }
 
   const p = detailOf(fetchResult.body).estateProbes;
   if (!p) {
     updateRow('wk-probes', 'nodata',
-      'No probe run has been recorded yet.',
-      '⚠️ This is not “0 of 145 passed”. The suite runs hourly at :19 past; a Worker deployed ' +
-      'within the last hour, or one deployed ahead of migration 0021, has nothing to report and ' +
-      'is perfectly healthy. Run it by hand any time with `npm run probe:estate`.', now);
+      'No run yet.', null, now);
     return;
   }
 
@@ -749,44 +717,33 @@ function renderEstateProbesRow(fetchResult, now) {
     : '?';
   const age = typeof p.age_ms === 'number' ? p.age_ms : null;
   const stale = age !== null && age > PROBES_CADENCE_MS * 2;
-  const veryStale = age !== null && age > PROBES_CADENCE_MS * 4;
-  const staleNote = age === null ? ''
-    : veryStale ? ` — ⚠️ last run ${formatAge(age)}, so the hourly cron is NOT landing`
-    : stale ? ` — last run ${formatAge(age)}, one run missed`
-    : '';
+  const lateNote = stale ? ` · late, last run ${formatAge(age)}` : '';
 
   if (p.error) {
     updateRow('wk-probes', 'warn',
-      `The probe runner itself failed at ${when}${staleNote}.`,
-      `⚠️ This is not the estate failing a check — the suite could not ask the question at all, ` +
-      `so nothing is known either way. Reported: ${p.error}`, now);
+      `Checker failed ${age === null ? 'last run' : formatAge(age)}.`, p.error, now);
     return;
   }
 
   const counts = `${p.passed}/${p.total} passed`;
   const first = Array.isArray(p.failures) && p.failures[0]
-    ? ` First: ${p.failures[0].area}:${p.failures[0].id} — ${p.failures[0].assertion}.`
-    : '';
+    ? `${p.failures[0].area}:${p.failures[0].id} — ${p.failures[0].assertion}`
+    : null;
 
   if (p.failed > 0) {
     updateRow('wk-probes', 'danger',
-      `${p.failed} of ${p.total} checks FAILING · ${when}${staleNote}`,
-      `⚠️ A failing probe is a finding about production, not a bug in the suite — do not loosen ` +
-      `an assertion to make it pass.${first} Reproduce with \`npm run probe:estate\`.`, now);
+      `${p.failed} of ${p.total} FAILING · ${when}${lateNote}`, first, now);
     return;
   }
 
   if (p.truncated) {
     updateRow('wk-probes', 'warn',
-      `${counts}, but only ${p.areas_run} of ${p.areas_total} areas ran · ${when}${staleNote}`,
-      '⚠️ The run hit its wall-clock budget and the remaining areas were NEVER ASKED. Their ' +
-      'result is unknown, and unknown is not a pass — this is usually a slow or unreachable host.', now);
+      `${counts}, ${p.areas_total - p.areas_run} areas not checked · ${when}${lateNote}`, null, now);
     return;
   }
 
   updateRow('wk-probes', stale ? 'warn' : 'ok',
-    `${counts} · ${when}${staleNote}`,
-    stale ? 'The checks that ran were green; the concern is that they ran too long ago.' : null, now);
+    `${counts} · ${when}${lateNote}`, null, now);
 }
 
 /**
@@ -797,21 +754,18 @@ function renderEstateProbesRow(fetchResult, now) {
  */
 function renderPipelineAudioRow(fetchResult, now) {
   if (!fetchResult.reached) {
-    updateRow('pipe-audio', 'danger', `Did not answer (${fetchResult.error}).`,
-      'firestore.googleapis.com unreachable — cannot read the pipeline heartbeat.', now);
+    updateRow('pipe-audio', 'danger', 'No answer.', null, now);
     return;
   }
   if (fetchResult.status === 404) {
     // Grey, not amber (2026-08-18): "no run has ever been recorded" is an
     // absence of information, not a run that tried something and failed. The
     // owner's rule reserves amber for the latter.
-    updateRow('pipe-audio', 'nodata', 'No runs recorded yet.',
-      'pipeline_status/current has never been written — either a fresh clone or the home machine has no service-account credentials configured. ' +
-      'This says nothing about whether the pipeline is running; it says this page has never been told.', now);
+    updateRow('pipe-audio', 'nodata', 'No runs yet.', null, now);
     return;
   }
   if (!fetchResult.httpOk || !fetchResult.body || !fetchResult.body.fields) {
-    updateRow('pipe-audio', 'danger', `Firestore answered HTTP ${fetchResult.status} with no readable status doc.`, null, now);
+    updateRow('pipe-audio', 'danger', 'Unreadable status.', null, now);
     return;
   }
 
@@ -824,8 +778,7 @@ function renderPipelineAudioRow(fetchResult, now) {
 
   if (status.state === 'running' && !stale) {
     const step = status.stepLabel ? ` · ${status.stepLabel}` : '';
-    updateRow('pipe-audio', 'ok', `RUNNING${step} · started ${formatAge(now - startedAt)}`,
-      '8h Task Scheduler cadence (00/08/16 local) — mid-run, so the freshness check below does not apply yet.', now);
+    updateRow('pipe-audio', 'ok', `RUNNING${step} · started ${formatAge(now - startedAt)}`, null, now);
     return;
   }
 
@@ -847,25 +800,15 @@ function renderPipelineAudioRow(fetchResult, now) {
 
   const summary = status.summary || {};
   const bits = [];
-  if (summary.idle) bits.push('nothing new to upload');
+  if (summary.idle) bits.push('nothing new');
   if (summary.uploaded) bits.push(`${summary.uploaded} uploaded`);
   if (summary.books) bits.push(`${summary.books} books`);
   const summaryText = bits.length ? ` · ${bits.join(' · ')}` : '';
 
-  let nextText = '';
-  if (Number.isFinite(anchor)) {
-    const dueAt = anchor + PIPELINE_CADENCE_MS;
-    const clock = new Date(dueAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    nextText = dueAt > now
-      ? ` Next run expected ~${clock} (cadence estimate only — this page cannot see Task Scheduler).`
-      : ` Next run is overdue by this cadence estimate — Task Scheduler itself is not visible to this page, so confirm on the machine before assuming a miss.`;
-  }
-
   updateRow(
     'pipe-audio', state,
     `${outcome} · ${formatAge(ageMs)}${summaryText}`,
-    `${stale ? 'No heartbeat for over 15 minutes on a run marked running — it may have been interrupted. ' : ''}` +
-      `Amber past 9h, red past 17h since last finish, same thresholds as the index row above.${nextText}`,
+    stale ? 'No sign of life for 15 minutes.' : null,
     now,
   );
 }
@@ -960,15 +903,14 @@ function renderPipelineAudioRow(fetchResult, now) {
  * the measured mechanism (STEP 5.8 only runs when a run uploads something, so a
  * quiet run leaves the heartbeat legitimately hours older than the build).
  */
-function renderPipelineEbookRow(devResult, prodResult, pipelineResult, now) {
+function renderPipelineEbookRow(devResult, pipelineResult, now) {
   if (!devResult.reached || !devResult.httpOk || !devResult.body) {
-    updateRow('pipe-ebook', 'danger', `Did not answer (${devResult.error || `HTTP ${devResult.status}`}).`, null, now);
+    updateRow('pipe-ebook', 'danger', 'No answer.', null, now);
     return;
   }
   const verdict = ebookLaneVerdict({
     heartbeat: devResult.body,
     pipeStatus: pipelineResult?.body?.fields ? fsMap(pipelineResult.body.fields) : null,
-    prodStampMs: prodResult?.body ? Date.parse(prodResult.body.generated_at || '') : NaN,
     now,
     formatAge,
   });
@@ -1001,8 +943,7 @@ function renderDriveParityRow(fetchResult, now) {
     // Deliberately NOT 'danger': the pipeline row above already reports the
     // unreachable/absent status doc, and two red rows for one outage reads as
     // two outages. Here it is simply an absence of data.
-    updateRow('pipe-parity', 'nodata', 'Cannot read the pipeline status doc.',
-      'Same source as the pipeline row above — see its state for why.', now);
+    updateRow('pipe-parity', 'nodata', 'Cannot read pipeline status.', null, now);
     return;
   }
 
@@ -1019,58 +960,39 @@ function renderDriveParityRow(fetchResult, now) {
   const finishedAt = Date.parse(status.finishedAt || '');
   const updatedAt = Date.parse(status.updatedAt || '');
   const anchor = Number.isFinite(finishedAt) ? finishedAt : updatedAt;
-  const age = Number.isFinite(anchor) ? ` · checked ${formatAge(now - anchor)}` : '';
+  const age = Number.isFinite(anchor) ? ` · ${formatAge(now - anchor)}` : '';
 
   if (!state) {
-    updateRow('pipe-parity', 'nodata', `The last pipeline run reported no parity result${age}.`,
-      'STEP 8 records summary.driveParityState on every cycle, including idle ones. ' +
-      'A run with no result at all is either older than 2026-08-17 or a run shape that ' +
-      'skips STEP 8 by design (--rebuild-only, a single-step run).', now);
+    updateRow('pipe-parity', 'nodata', `No result last run${age}`, null, now);
     return;
   }
 
   if (state === 'in-sync') {
-    updateRow('pipe-parity', 'ok', `In sync — Drive matches roles${age}.`,
-      `Reported: ${detail}. Roles are the source of truth and Drive is downstream; ` +
-      'the reverse direction (Drive → role) is reported only and never applied — granting ' +
-      'a site role stays a human act in the admin UI.', now);
+    updateRow('pipe-parity', 'ok', `In sync${age}`, null, now);
     return;
   }
 
   if (state === 'applied') {
     // Green, not amber. Drift found and CORRECTED is the system working: the
     // whole point of auto-apply is that a demotion lands inside its own tick.
-    updateRow('pipe-parity', 'ok', `Drift corrected — ${detail}${age}.`,
-      'Green because this is the step doing its job: Drive permissions were changed to ' +
-      'match the estate roles. Who changed is in the pipeline log on the home machine, ' +
-      'deliberately not here — this doc is world-readable, so it carries counts only.', now);
+    updateRow('pipe-parity', 'ok', `Corrected: ${detail}${age}`, null, now);
     return;
   }
 
   if (state === 'fuse-tripped') {
     updateRow('pipe-parity', 'warn',
-      `⚠️ FUSE TRIPPED — ${detail}. Nothing was applied.`,
-      'Parity wanted to change more people in one tick than the cap allows, so it applied ' +
-      'NOTHING and stopped for a human. Real drift is one person at a time; a large plan is ' +
-      'usually one bad read of Drive, the estate directory or Firestore — not many ' +
-      'coincidences. Review it on the home machine: ' +
-      'python scripts/drive_role_parity.py --apply-to-drive (writes nothing).', now);
+      'Too many changes at once. Nothing applied.',
+      'Check: python scripts/drive_role_parity.py --apply-to-drive', now);
     return;
   }
 
   if (state === 'skipped') {
-    updateRow('pipe-parity', 'skipped', `Not reconciled this cycle — ${detail}${age}.`,
-      'Grey, not red: nothing is wrong with anyone\'s access, the step simply could not run. ' +
-      'The usual cause is a missing Drive token on the pipeline machine — run ' +
-      'python scripts/drive_auth.py there once. Permissions stand unchanged meanwhile.', now);
+    updateRow('pipe-parity', 'skipped', `Did not run: ${detail}${age}`, null, now);
     return;
   }
 
   if (state === 'failed') {
-    updateRow('pipe-parity', 'warn', `Parity FAILED — ${detail}${age}.`,
-      'Amber, not red: a failed reconciliation changes nothing, so the previous permission ' +
-      'state stands, which is the safe direction. The next 8-hourly cycle retries. ' +
-      'Persisting for more than a day is worth investigating on the home machine.', now);
+    updateRow('pipe-parity', 'warn', `Failed: ${detail}${age}`, null, now);
     return;
   }
 
@@ -1078,13 +1000,11 @@ function renderDriveParityRow(fetchResult, now) {
   // vocabulary lives in audiobook_catalog (_report_parity_summary), and a new
   // word appearing here should read as "this page has not been taught it yet",
   // never as a verdict this page made up.
-  updateRow('pipe-parity', 'nodata', `Unrecognised parity state "${state}"${age}.`,
-    `Reported detail: ${detail}. The state vocabulary is set by audiobook_catalog's ` +
-    'sync_to_drive.py; this page renders what it is given rather than guessing.', now);
+  updateRow('pipe-parity', 'nodata', `Unknown result “${state}”`, null, now);
 }
 
 function renderSiteRow(id, name, reached, now) {
-  updateRow(id, reached ? 'ok' : 'danger', reached ? 'Reachable.' : 'Did not answer within 8s.', null, now);
+  updateRow(id, reached ? 'ok' : 'danger', reached ? 'Reachable.' : 'No answer.', null, now);
 }
 
 let refreshing = false;
@@ -1115,7 +1035,7 @@ async function refreshAll() {
     [indexHealth, authHealth],
     apiResults,
     siteResults,
-    [pipelineStatus, ebooksDev, ebooksProd],
+    [pipelineStatus, ebooksDev],
   ] =
     await Promise.all([
       Promise.all([
@@ -1127,7 +1047,6 @@ async function refreshAll() {
       Promise.all([
         fetchJSON(FIRESTORE_STATUS_URL),
         fetchJSON(EBOOKS_MANIFEST_DEV_URL),
-        fetchJSON(EBOOKS_MANIFEST_PROD_URL),
       ]),
     ]);
 
@@ -1136,7 +1055,7 @@ async function refreshAll() {
   renderIndexSection(indexHealth, t);
   renderIndexWorkerRow(indexHealth, t);
   renderPipelineAudioRow(pipelineStatus, t);
-  renderPipelineEbookRow(ebooksDev, ebooksProd, pipelineStatus, t);
+  renderPipelineEbookRow(ebooksDev, pipelineStatus, t);
   renderDriveParityRow(pipelineStatus, t);
 
   // ⚠️ THE PIPELINE-STEP INTERLOCK USED TO BE FED FROM HERE and is not any
@@ -1164,7 +1083,7 @@ async function refreshAll() {
       ? appDisagreement(row.catalogId, detailOf(result.body) || {})
       : null;
     if (mismatch) {
-      updateRow(id, 'danger', 'The directory and this Worker disagree about which catalog this is.', mismatch, t);
+      updateRow(id, 'danger', mismatch, null, t);
       return;
     }
     renderWorkerHealthRow(id, row.label, result, t, catalogWorkerDetail);
@@ -1181,7 +1100,7 @@ async function refreshAll() {
       // The whole section stood in for by one worded row: the directory could
       // not be read, so this page does not know what the estate's sites ARE.
       // Grey and in words — never an empty list, and never a bare status.
-      updateRow(row.id, 'nodata', SITE_REGISTRY_UNKNOWN_DETAIL, REGISTRY_DOWN_NOTICE, t);
+      updateRow(row.id, 'nodata', SITE_REGISTRY_UNKNOWN_DETAIL, null, t);
       return;
     }
     if (row.blocked) {
@@ -1192,7 +1111,7 @@ async function refreshAll() {
       // `HEAD /` with 200. A permission failure wearing an outage's clothes is
       // the estate's own rule inverted, and it sends somebody to fix a site
       // that is fine.
-      updateRow(row.id, 'nodata', NOT_PROBEABLE_DETAIL, NOT_PROBEABLE_NOTE, t);
+      updateRow(row.id, 'nodata', NOT_PROBEABLE_DETAIL, null, t);
       return;
     }
     renderSiteRow(row.id, row.name, siteResults[i], t);
@@ -1264,40 +1183,10 @@ async function refreshAll() {
 // times the words survived the change they described. It now names a page
 // instead of a direction — the Run levers left this page entirely in the
 // 2026-08-18 split — and states the cadence that actually exists.
-const BACKUP_MANUAL_NOTE =
-  'Backups run daily at 09:12 UTC, plus manual dispatch — so a long age here means the ' +
-  'scheduled run is not landing, not merely that nobody pressed a button. Trigger one from ' +
-  'the "Backup" row under Run levers on the Pipelines page (/status/pipelines/).';
-
-/**
- * What each backup group actually IS — owner instruction 2026-08-18: "lets also
- * rename all the jobs/checks/workers/etc to be a bit more descriptive. like d1
- * db export 5 stores expand that to make a bit more sense."
- *
- * The server owns the LABEL (backups.ts's BACKUP_KIND_LABELS, which names the
- * thing); these sentences add the other two questions a row has to answer cold:
- * what is inside it, and where does it go. The cadence is in
- * BACKUP_MANUAL_NOTE, which rides every non-green row, so it is not repeated
- * here.
- *
- * ⚠️ NO COUNTS AND NO STORE LISTS IN THESE WORDS. The row already prints the
- * measured "(N stores)", and the store list is being edited in this repo by
- * other work right now — a sentence that enumerated them would be wrong by
- * drift within the week, which is precisely how "Cover buckets" came to
- * describe a group containing no covers.
- */
-const BACKUP_KIND_NOTES = {
-  d1: 'The SQL databases behind the catalogs — the two libraries, board games, the shared search index ' +
-    'and the estate directory — dumped and stored in the estate-backups R2 bucket.',
-  firestore: 'Every document in the audiobook-catalog Firestore project (reviews, roles, pipeline status), ' +
-    'exported whole into the estate-backups R2 bucket.',
-  r2: 'Archives of the other R2 buckets: the cover images for each catalog, plus the gated ebook manifest ' +
-    'and estate-document buckets, which are otherwise republished only from the owner’s own machine.',
-};
 
 function buildBackupsSection() {
   const ul = document.getElementById('backups-rows');
-  ul.appendChild(makeRow('backup-age', 'All estate backups — every store, daily 09:12 UTC'));
+  ul.appendChild(makeRow('backup-age', 'All backups'));
   // The per-kind rows below it are created on first response, since their
   // labels and their number come from the Worker (one list of stores, in
   // backups.ts) rather than a second copy kept here.
@@ -1332,8 +1221,7 @@ function renderBackupGroup(id, group, now) {
   if (id !== 'backup-age') {
     setRowName(
       id,
-      stores === null ? `${group.label} (store count not reported)`
-        : stores === 1 ? group.label
+      stores === null || stores === 1 ? group.label
         : `${group.label} (${stores} stores)`,
     );
   }
@@ -1341,35 +1229,19 @@ function renderBackupGroup(id, group, now) {
   let detail;
   if (group.never && group.never.length) {
     // Never captured is not "stale" — say the true thing: no copy exists.
-    detail =
-      `No backup exists for ${group.never.join(', ')}` +
-      (group.oldest ? ` · the rest were last backed up ${formatAge(now - Date.parse(group.oldest))}.` : '.');
+    detail = `No backup for ${group.never.join(', ')}.`;
   } else if (!group.oldest) {
-    detail = 'No backup has ever been captured.';
+    detail = 'No backup yet.';
   } else {
     const oldestAge = formatAge(now - Date.parse(group.oldest));
-    const copies = `${group.count} ${group.count === 1 ? 'copy' : 'copies'} kept`;
-    const storeWord = stores === null ? 'the stores in this group' : `${stores} stores`;
-    if (stores === 1) {
-      detail = `Last backup ${oldestAge} · ${copies}.`;
-    } else if (group.newest === group.oldest) {
-      // Every store landed in the same run — no "oldest" worth singling out.
-      detail = `All ${storeWord} backed up ${oldestAge} · ${copies}.`;
-    } else {
-      detail =
-        `Oldest of ${storeWord} ${oldestAge} (${group.oldest_store || 'store not named'})` +
-        ` · newest ${formatAge(now - Date.parse(group.newest))} · ${copies}.`;
-    }
+    const copies = `${group.count} ${group.count === 1 ? 'copy' : 'copies'}`;
+    const oldest = stores !== 1 && group.newest !== group.oldest && group.oldest_store
+      ? `Oldest: ${group.oldest_store}, ${oldestAge}`
+      : oldestAge;
+    detail = `${oldest} · ${copies}`;
   }
 
-  // What this group IS rides on EVERY row including the green ones (owner,
-  // 2026-08-18: the labels must make sense cold), while the cadence caveat
-  // rides on the roll-up and on anything that is not green — so no amber or red
-  // can be read as "broken" without the sentence saying it might just be a run
-  // that has not landed.
-  const what = BACKUP_KIND_NOTES[group.kind] || null;
-  const cadence = id === 'backup-age' || group.state !== 'ok' ? BACKUP_MANUAL_NOTE : null;
-  updateRow(id, group.state, detail, [what, cadence].filter(Boolean).join(' ') || null, now);
+  updateRow(id, group.state, detail, null, now);
 }
 
 /**
@@ -1391,52 +1263,24 @@ const parityRowEl = document.getElementById('parity-row');
 const parityStateEl = document.getElementById('parity-state');
 const parityFillEl = document.getElementById('parity-fill');
 const parityDetailEl = document.getElementById('parity-detail');
-const parityShadowNoteEl = document.getElementById('parity-shadow-note');
-
-/**
- * ⚠️ The words for "the shadow-tree count is ABSENT from the last report".
- *
- * `deriveState` raises `shelf_behind` only on `shadow_missing > 0`, so a
- * reporter that never sends the field renders as the same green "100% —
- * complete copy" as one that sends 0. Measured 2026-08-25: the card was green
- * and whether the field was being sent was unknowable from this page. The state
- * machine is deliberately unchanged — an absent count is not evidence of drift
- * — so the honesty lives here, in a muted line beside the number.
- */
-const SHADOW_UNREPORTED =
-  'shadow tree: not reported — add the §4 reporter field. ' +
-  'Until then this card cannot tell "no books adrift" from "nobody counted".';
 
 /** State -> the short words in the corner. Only in_parity is a good answer. */
 const PARITY_WORDS = {
-  in_parity: '100% — complete copy',
+  in_parity: '100%',
   behind: 'behind',
   cannot_fit: 'will not fit',
   // ⚠️ Files are all on disk (rclone reads 100%) but some are NOT in
   // Audiobookshelf's shadow tree, so ABS shows them Missing. Warned, never
   // green — see deriveState's shelf_behind branch in shelf-parity.ts.
-  shelf_behind: 'ABS: books missing',
+  shelf_behind: 'books missing',
   unknown: 'unknown',
   never_reported: 'never reported',
 };
 
-function setParity(state, detail, report, shadowReported) {
+function setParity(state, detail, report) {
   if (!parityRowEl) return;
   parityRowEl.dataset.state = state;
   parityStateEl.textContent = PARITY_WORDS[state] || state;
-
-  // ⚠️ Only ever shown beside a REAL report. On a never_reported / unreadable /
-  // unauthorized card there is nothing to have reported the field in, and the
-  // card already says what is wrong in words — a second "not reported" line
-  // there reads as a second fault. `shadowReported === false` and not
-  // `!shadowReported`: an older auth Worker that does not send the key at all
-  // must leave the note hidden rather than accuse a reporter of a gap this page
-  // cannot actually see (deploy skew, the /status/api 404 branch's lesson).
-  if (parityShadowNoteEl) {
-    const show = Boolean(report) && shadowReported === false;
-    parityShadowNoteEl.textContent = show ? SHADOW_UNREPORTED : '';
-    parityShadowNoteEl.hidden = !show;
-  }
 
   // ⚠️ The bar is EMPTIED for unknown/never_reported rather than left at
   // its last width. A bar frozen at 100% beside the word "unknown" is read as
@@ -1450,12 +1294,14 @@ function setParity(state, detail, report, shadowReported) {
 
   let line = detail || '';
   if (report && report.total > 0 && state !== 'never_reported') {
-    const when = new Date(report.received_at);
-    const stamp = Number.isNaN(when.getTime()) ? report.received_at : when.toLocaleString();
+    const age = formatAge(Date.now() - Date.parse(report.received_at));
     line = `${report.matched.toLocaleString()} of ${report.total.toLocaleString()} files` +
            (report.missing ? ` · ${report.missing.toLocaleString()} missing` : '') +
            (report.differing ? ` · ${report.differing.toLocaleString()} wrong size` : '') +
-           ` · checked ${stamp}. ${line}`;
+           ` · ${age}` +
+           // The numbers already say "in_parity" and "behind"; the other states
+           // carry a fact they do not.
+           (detail && state !== 'in_parity' && state !== 'behind' ? `. ${detail}` : '');
   }
   parityDetailEl.textContent = line;
 }
@@ -1473,33 +1319,30 @@ async function loadParity() {
   try {
     res = await fetch(`${AUTH_ORIGIN}/api/estate/shelf/parity`, { headers: { Authorization: `Bearer ${token}` } });
   } catch {
-    setParity('unknown', 'The auth Worker did not answer (network), so parity could not be read.', null);
+    setParity('unknown', 'Could not connect.', null);
     return;
   }
   if (res.status === 401 || res.status === 403) {
-    setParity('unknown', 'Not authorized to read the parity report.', null);
+    setParity('unknown', 'Needs the devops role.', null);
     return;
   }
   if (res.status === 404) {
     // Deploy skew: this page is newer than the Worker serving it.
-    setParity('unknown', 'This estate’s auth Worker does not serve a parity report yet.', null);
+    setParity('unknown', 'Not set up yet.', null);
     return;
   }
   if (!res.ok) {
-    setParity('unknown', 'The parity endpoint did not answer, so this number is not current.', null);
+    setParity('unknown', 'No answer.', null);
     return;
   }
   let body;
   try {
     body = await res.json();
   } catch {
-    setParity('unknown', 'The parity answer was unreadable.', null);
+    setParity('unknown', 'Unreadable answer.', null);
     return;
   }
-  // ⚠️ `body.shadowReported` is passed through as-is, INCLUDING `undefined`.
-  // undefined means "this Worker predates the field" and must not be collapsed
-  // into false — see setParity.
-  setParity(body.state || 'unknown', body.detail || '', body.report || null, body.shadowReported);
+  setParity(body.state || 'unknown', body.detail || '', body.report || null);
 }
 
 // ⚠️ The Claude budget block was removed on 2026-08-21, the day it shipped:
@@ -1515,24 +1358,24 @@ async function loadBackups() {
   try {
     res = await fetch(`${AUTH_ORIGIN}/api/estate/backups`, { headers: { Authorization: `Bearer ${token}` } });
   } catch {
-    failBackupRows('The auth Worker did not answer (network) — backup age unknown.', BACKUP_MANUAL_NOTE, now);
+    failBackupRows('Could not connect. Backups unknown.', null, now);
     return;
   }
   if (res.status === 401 || res.status === 403) {
     // Should not happen once the gate has said yes (same token, same gate
     // tier as /me), but never show a stale row silently if it does.
-    failBackupRows('Not authorized to read backup metadata — backup age unknown.', null, now);
+    failBackupRows('Needs the devops role.', null, now);
     return;
   }
   if (!res.ok) {
-    failBackupRows(`The backups endpoint answered HTTP ${res.status} — backup age unknown.`, BACKUP_MANUAL_NOTE, now);
+    failBackupRows('No answer. Backups unknown.', null, now);
     return;
   }
   let body;
   try {
     body = await res.json();
   } catch {
-    failBackupRows('The backups answer was unreadable — backup age unknown.', BACKUP_MANUAL_NOTE, now);
+    failBackupRows('Unreadable answer. Backups unknown.', null, now);
     return;
   }
 
@@ -1545,10 +1388,9 @@ async function loadBackups() {
     const newestOverall = body.newest_overall ? Date.parse(body.newest_overall) : NaN;
     failBackupRows(
       Number.isFinite(newestOverall)
-        ? `Newest backup anywhere in the bucket ${formatAge(now - newestOverall)} — but per-store ages are unavailable.`
-        : 'Backup ages are unavailable.',
-      'The auth Worker answered without per-store grading, so a single stale store cannot be ruled out. ' +
-      'Deploy auth-worker (Pipelines → Run levers → Deploy — auth-worker) to restore these rows.',
+        ? `Newest backup ${formatAge(now - newestOverall)}; the rest unknown.`
+        : 'Backups unknown.',
+      null,
       now,
       'warn',
     );
@@ -1658,8 +1500,7 @@ function renderStorage(board) {
     storageBucketsEl.replaceChildren();
     storageBucketsEl.append(
       el('p', 'empty-say',
-        'The last board carried no storage section. That means scripts/push-storage-board.mjs has not run — ' +
-        'it says nothing about what is in the buckets.'),
+        'Storage not measured yet.'),
     );
     return;
   }
@@ -1707,14 +1548,14 @@ function renderStorage(board) {
   const head = el('div', 'complete-headline');
   head.dataset.tone = totals.tone;
   head.append(el('span', 'complete-count', totals.headline));
-  head.append(el('span', 'complete-label', 'across every estate bucket'));
+  head.append(el('span', 'complete-label', 'all buckets'));
   storageTotalsEl.append(head);
   storageTotalsEl.append(el('p', 'section-note', totals.detail));
 
   const buckets = Array.isArray(section.buckets) ? section.buckets : [];
   storageBucketsEl.replaceChildren();
   if (!buckets.length) {
-    storageBucketsEl.append(el('p', 'empty-say', 'The storage section carried no buckets.'));
+    storageBucketsEl.append(el('p', 'empty-say', 'No buckets reported.'));
     return;
   }
   const list = el('ul', 'rows');
@@ -1778,12 +1619,11 @@ function renderEvents(payload, now) {
   eventsRowsEl.replaceChildren();
 
   if (!payload) {
-    eventsRowsEl.append(el('p', 'empty-say', 'The event ring could not be read, so what the Workers have reported is unknown from here.'));
+    eventsRowsEl.append(el('p', 'empty-say', 'Events unavailable.'));
     return;
   }
   if (payload.error) {
-    // A migration that has not run is a real, fixable state and says so.
-    eventsRowsEl.append(el('p', 'empty-say', `${payload.detail || payload.error}${payload.fix ? ` Fix: ${payload.fix}` : ''}`));
+    eventsRowsEl.append(el('p', 'empty-say', payload.error === 'worker_events_table_missing' ? 'Not set up yet.' : 'Events unavailable.'));
     return;
   }
 
@@ -1795,10 +1635,8 @@ function renderEvents(payload, now) {
         'p',
         'empty-say',
         Number.isFinite(sinceMs)
-          ? `No events recorded since ${new Date(sinceMs).toLocaleString()} (${formatAge(now - sinceMs)}). ` +
-            'That is not the same as "no errors" — it means no Worker has reported one to this ring in that time.'
-          : 'The ring is live and no Worker has written to it yet. That is not "no errors": it means nothing has reported, ' +
-            'and a Worker that has not been wired up cannot report at all.',
+          ? `None reported since ${new Date(sinceMs).toLocaleString()}.`
+          : 'None reported yet.',
       ),
     );
     return;
@@ -1851,7 +1689,7 @@ function renderEvents(payload, now) {
   eventsRowsEl.append(list);
   eventsRowsEl.append(
     el('p', 'section-note',
-      `Newest first \u00b7 ${events.length} shown \u00b7 the ring keeps the last ${payload.per_worker_cap ?? '?'} per Worker.`),
+      `Last ${events.length}`),
   );
 }
 

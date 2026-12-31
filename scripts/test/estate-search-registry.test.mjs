@@ -135,7 +135,7 @@ describe('🔴 the scope note — the sentence the same constant suppressed', ()
     assert.ok(p, 'a 3-of-5 member was told nothing at all before today');
     assert.equal(
       p.textContent,
-      "Searching Shared audiobooks, Skylar's library and Skylar's board games only. Sign in to search every shelf.",
+      "Searching Shared audiobooks, Skylar's library and Skylar's board games only.",
     );
   });
 
@@ -144,10 +144,25 @@ describe('🔴 the scope note — the sentence the same constant suppressed', ()
     assert.equal(el._scopeNote(FIVE.map((c) => c.id)), null);
   });
 
-  it('drops the sign-in invitation once somebody is signed in', () => {
+  it('an empty search names the shelves it looked on, unless it looked on all of them', () => {
     const el = withRegistry(FIVE);
-    el._currentUser = { uid: 'u1' };
-    assert.ok(!el._scopeNote(DEFAULT_GRANT).textContent.includes('Sign in'));
+    const said = (scope) => {
+      let text = '';
+      Object.assign(el, { _clearResults() {}, _setStatus(t) { text = t; } });
+      el._renderSearch({ books: [], games: [], universes: [], query: 'zzz', scope });
+      return text;
+    };
+    assert.equal(said(['audiobook']), 'Nothing found for “zzz” in Shared audiobooks.');
+    assert.equal(said(FIVE.map((c) => c.id)), 'Nothing found for “zzz”.');
+  });
+
+  it('decision 7: every result list says some hits are wanted, not owned', () => {
+    assert.equal(withRegistry(FIVE)._caveatLine().textContent, 'Some are wanted, not owned.');
+    const src = readFileSync(SEARCH_JS, 'utf8');
+    for (const fn of ['_renderSearch(data) {', '_renderUniverse(data) {', '_renderShelfReading(reading) {']) {
+      const at = src.indexOf(`    ${fn}`);
+      assert.ok(at > 0 && src.slice(at, src.indexOf('\n    }\n', at)).includes('this._caveatLine('), fn);
+    }
   });
 
   it('names an unknown shelf in WORDS — never the database id', () => {
@@ -188,8 +203,8 @@ describe('🔴 the hit line — whose shelf, then what format', () => {
 
   it('says so, in words, when the directory could not be read', () => {
     const said = withRegistry([])._registryCaveat().textContent;
-    assert.ok(said.includes('outage'), said);
-    assert.ok(said.includes('not a permissions problem'), said);
+    assert.match(said, /unavailable/);
+    assert.doesNotMatch(said, /sign in|access|permission/i);
     assert.ok(!/\b\d{3}\b/.test(said), `a person must never see a bare status: ${said}`);
     assert.equal(withRegistry(FIVE)._registryCaveat(), null, 'a healthy read draws no caveat');
   });

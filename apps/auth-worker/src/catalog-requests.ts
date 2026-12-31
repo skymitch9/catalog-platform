@@ -173,9 +173,7 @@ export function toWire(row: CatalogRequestRow, forApprover: boolean, viewerEmail
  */
 const TABLE_MISSING = {
   error: 'catalog_request_table_missing',
-  detail:
-    'The catalog-request table does not exist in this database — the Worker shipped ahead of its ' +
-    'migration. Nothing is broken and nothing was lost; no request has been recorded.',
+  detail: 'Not set up yet.',
   fix: 'npm run db:migrate (from apps/auth-worker) applies 0018_catalog_requests.sql remotely',
 } as const;
 
@@ -232,7 +230,7 @@ async function availability(db: D1Database, input: unknown, excludeId?: number):
       // ⚠️ It names the ADDRESS and nothing about who holds it. A refusal that
       // said "Amber asked for that" would leak the queue to every member with a
       // form and a word list.
-      detail: `${verdict.name}.heygabi.ai is already in use — pick another.`,
+      detail: `${verdict.name}.heygabi.ai is taken. Pick another.`,
     };
   }
   return {
@@ -279,16 +277,14 @@ const SUBMIT_KEYS = new Set(['kind', 'desired_subdomain', 'display_name', 'extra
 
 export function parseSubmitBody(body: unknown): ParsedSubmit | ParseError {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return { error: 'not_an_object', detail: 'Send a JSON object describing the catalog you want.' };
+    return { error: 'not_an_object', detail: 'Not sent. Reload and try again.' };
   }
   const obj = body as Record<string, unknown>;
   for (const k of Object.keys(obj)) {
     if (!SUBMIT_KEYS.has(k)) {
       return {
         error: 'unknown_field',
-        detail:
-          `“${k}” is not a field this request understands. Known: ${[...SUBMIT_KEYS].join(', ')}. ` +
-          'Your identity is taken from the sign-in, never from the body — there is no email field.',
+        detail: 'Not sent. Reload and try again.',
       };
     }
   }
@@ -302,10 +298,7 @@ export function parseSubmitBody(body: unknown): ParsedSubmit | ParseError {
   if (!isCatalogKind(obj.kind)) {
     return {
       error: 'bad_kind',
-      detail:
-        `A catalog request has to say which kind it is — ${CATALOG_KINDS.join(' or ')}. ` +
-        'That comes from which card the “+” was pressed on, so a request without it is a request ' +
-        'nobody can provision.',
+      detail: 'Pick books or games.',
     };
   }
 
@@ -318,24 +311,24 @@ export function parseSubmitBody(body: unknown): ParsedSubmit | ParseError {
   if (!displayName) {
     return {
       error: 'no_display_name',
-      detail: 'Give the catalog a name — it is what shows on heygabi.ai beside the address.',
+      detail: 'Add a name.',
     };
   }
   if (displayName.length > DISPLAY_NAME_MAX) {
     return {
       error: 'display_name_too_long',
-      detail: `That name is longer than the ${DISPLAY_NAME_MAX} characters the field holds.`,
+      detail: `Name too long. ${DISPLAY_NAME_MAX} characters at most.`,
     };
   }
 
   let extra: Record<string, unknown> | null = null;
   if (obj.extra !== undefined && obj.extra !== null) {
     if (typeof obj.extra !== 'object' || Array.isArray(obj.extra)) {
-      return { error: 'bad_extra', detail: '“extra” must be a JSON object, or left out.' };
+      return { error: 'bad_extra', detail: 'Not sent. Reload and try again.' };
     }
     const serialised = JSON.stringify(obj.extra);
     if (serialised.length > EXTRA_MAX) {
-      return { error: 'extra_too_big', detail: 'That request carries more extra detail than the field holds.' };
+      return { error: 'extra_too_big', detail: 'Not sent. Too much text.' };
     }
     extra = obj.extra as Record<string, unknown>;
   }
@@ -389,9 +382,7 @@ function refuseIfNotApproved(c: Context<AppBindings>, actor: EstateUserRow) {
     return c.json(
       {
         error: 'estate_revoked',
-        detail:
-          'Your estate access was revoked, so a catalog cannot be requested from this account. ' +
-          'Ask the owner if that was not meant.',
+        detail: 'Your access was revoked. Ask an admin.',
       },
       403,
     );
@@ -399,9 +390,7 @@ function refuseIfNotApproved(c: Context<AppBindings>, actor: EstateUserRow) {
   return c.json(
     {
       error: 'estate_pending',
-      detail:
-        'Your estate membership is still awaiting approval, and a catalog can only be asked for by an ' +
-        'approved member. The owner sees your name on /admin; there is nothing more for you to do.',
+      detail: 'Waiting for an approver to let you in.',
     },
     403,
   );
@@ -432,7 +421,7 @@ catalogRequestRoutes.get('/estate/catalogs/availability', requireApprovedMember(
     return c.json(
       {
         error: 'availability_unreadable',
-        detail: 'Couldn’t reach the estate directory — that’s an outage, not a permissions problem. Try again.',
+        detail: 'No answer. Try again shortly.',
       },
       502,
     );
@@ -455,7 +444,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests', requireApprovedMember(), 
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'invalid_json', detail: 'That body is not valid JSON.' }, 400);
+    return c.json({ error: 'invalid_json', detail: 'Not sent. Reload and try again.' }, 400);
   }
   const parsed = parseSubmitBody(body);
   if ('error' in parsed) return c.json(parsed, 400);
@@ -493,13 +482,11 @@ catalogRequestRoutes.post('/estate/catalogs/requests', requireApprovedMember(), 
           error: 'already_requested',
           request_id: open.id,
           status: open.status,
-          detail:
-            open.status === 'live'
-              ? `You already have a ${parsed.kind} catalog — request #${open.id} is live.`
+          detail: open.status === 'live'
+              ? `You already have a ${parsed.kind} catalog.`
               : open.status === 'accepted'
-                ? `Your ${parsed.kind} catalog request is accepted and being set up — request #${open.id}. ` +
-                  'It is not live yet; standing one up is a manual job.'
-                : `You already asked for a ${parsed.kind} catalog — request #${open.id}, still waiting on a decision.`,
+                ? `Your ${parsed.kind} catalog is being set up.`
+                : `You already asked for a ${parsed.kind} catalog. Still waiting.`,
         },
         409,
       );
@@ -575,16 +562,14 @@ catalogRequestRoutes.post('/estate/catalogs/requests', requireApprovedMember(), 
         ...(warnings.length ? { warnings } : {}),
         // ⚠️ SAID AT THE MOMENT OF ASKING, not discovered later. The requester
         // must not walk away believing a catalog now exists, or is minutes away.
-        detail:
-          'Asked. The owner reviews every request, and even a yes is not immediate — standing up a catalog ' +
-          'is a manual job across several consoles, so there is a wait between “accepted” and “live”.',
+        detail: 'Sent. Skylar decides.',
       },
       201,
     );
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
     return c.json(
-      { error: 'request_write_failed', detail: 'The estate directory refused the write — nothing was recorded.' },
+      { error: 'request_write_failed', detail: 'Not sent. Try again shortly.' },
       502,
     );
   }
@@ -622,7 +607,7 @@ catalogRequestRoutes.get('/estate/catalogs/requests', requireApprovedMember(), a
     return c.json(
       {
         error: 'requests_unreadable',
-        detail: 'Couldn’t reach the estate directory — that’s an outage, not a permissions problem.',
+        detail: 'No answer. Try again shortly.',
       },
       502,
     );
@@ -649,18 +634,18 @@ catalogRequestRoutes.get('/estate/catalogs/requests', requireApprovedMember(), a
  */
 catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprover(), async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'That is not a request id.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'Request not found. Reload.' }, 400);
 
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'invalid_json', detail: 'That body is not valid JSON.' }, 400);
+    return c.json({ error: 'invalid_json', detail: 'Not sent. Reload and try again.' }, 400);
   }
   const obj = (body ?? {}) as Record<string, unknown>;
   const decision = obj.decision;
   if (decision !== 'accept' && decision !== 'decline') {
-    return c.json({ error: 'bad_decision', detail: 'A decision is either “accept” or “decline”.' }, 400);
+    return c.json({ error: 'bad_decision', detail: 'Pick accept or decline.' }, 400);
   }
 
   // ⚠️ THE OWNER'S OWN SEALED KEY (§6.4 row 2) TRAVELS ON THE ACCEPT, and it is
@@ -676,9 +661,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprove
       return c.json(
         {
           error: 'sealed_key_on_decline',
-          detail:
-            'A decline cannot carry a key — declining a request throws away any key attached to it. ' +
-            'Nothing changed. Decide it without the key, or accept it.',
+          detail: 'Nothing changed. Remove the key to decline.',
         },
         400,
       );
@@ -694,9 +677,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprove
     return c.json(
       {
         error: 'no_reason',
-        detail:
-          `A decline needs a reason of at least ${REASON_MIN} characters — the requester is shown it ` +
-          'verbatim, and their “+” comes back so they can ask again. A bare no starts an argument.',
+        detail: `Add a reason, at least ${REASON_MIN} characters.`,
       },
       400,
     );
@@ -707,7 +688,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprove
     const existing = await c.env.DB.prepare(`SELECT ${SELECT_COLS} FROM catalog_request WHERE id = ?1`)
       .bind(id)
       .first<CatalogRequestRow>();
-    if (!existing) return c.json({ error: 'not_found', detail: `There is no catalog request #${id}.` }, 404);
+    if (!existing) return c.json({ error: 'not_found', detail: 'Request not found. Reload.' }, 404);
     // ⚠️ A DECISION IS NEVER UN-MADE. Not into pending, not into the other
     // decision — an accepted request whose provisioning has begun cannot be
     // declined out from under the person doing it, and a declined one is
@@ -717,7 +698,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprove
         {
           error: 'not_pending',
           status: existing.status,
-          detail: `Catalog request #${id} is already ${existing.status} — it is not waiting on a decision.`,
+          detail: `Already ${existing.status}. Reload.`,
         },
         409,
       );
@@ -742,11 +723,11 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprove
     if (obj.display_name !== undefined) {
       const edited = typeof obj.display_name === 'string' ? obj.display_name.trim() : '';
       if (!edited) {
-        return c.json({ error: 'no_display_name', detail: 'A catalog needs a name to show on heygabi.ai.' }, 400);
+        return c.json({ error: 'no_display_name', detail: 'Add a name.' }, 400);
       }
       if (edited.length > DISPLAY_NAME_MAX) {
         return c.json(
-          { error: 'display_name_too_long', detail: `That name is longer than the ${DISPLAY_NAME_MAX} characters the field holds.` },
+          { error: 'display_name_too_long', detail: `Name too long. ${DISPLAY_NAME_MAX} characters at most.` },
           400,
         );
       }
@@ -817,15 +798,11 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprove
       desired_subdomain: subdomain,
       display_name: displayName,
       decided_at: now,
-      detail:
-        decision === 'accept'
-          ? `Accepted as ${subdomain}.heygabi.ai. Nothing has been created — accepting sets a status and ` +
-            'hands over the provisioning runbook; the catalog exists when those steps have been run by hand.'
-          : 'Declined, with the reason recorded. The requester sees it, and their “+” comes back so they can ask again.',
+      detail: decision === 'accept' ? `Accepted as ${subdomain}.heygabi.ai. Now build it.` : 'Declined. They see the reason.',
     });
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
-    return c.json({ error: 'decide_failed', detail: 'The estate directory refused the write — nothing changed.' }, 502);
+    return c.json({ error: 'decide_failed', detail: 'Not saved. Try again shortly.' }, 502);
   }
 });
 
@@ -874,13 +851,13 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/decide', requireApprove
  */
 catalogRequestRoutes.post('/estate/catalogs/requests/:id/live', requireDevops(), async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'That is not a request id.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'Request not found. Reload.' }, 400);
 
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'invalid_json', detail: 'That body is not valid JSON.' }, 400);
+    return c.json({ error: 'invalid_json', detail: 'Not sent. Reload and try again.' }, 400);
   }
   const obj = (body ?? {}) as Record<string, unknown>;
   const instance = typeof obj.provisioned_instance === 'string' ? obj.provisioned_instance.trim() : '';
@@ -1027,7 +1004,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/live', requireDevops(),
         display_name: string;
         requester_display_name: string | null;
       }>();
-    if (!existing) return c.json({ error: 'not_found', detail: `There is no catalog request #${id}.` }, 404);
+    if (!existing) return c.json({ error: 'not_found', detail: 'Request not found. Reload.' }, 404);
     if (existing.status !== 'accepted') {
       return c.json(
         {
@@ -1123,7 +1100,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/live', requireDevops(),
     });
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
-    return c.json({ error: 'live_failed', detail: 'The estate directory refused the write — nothing changed.' }, 502);
+    return c.json({ error: 'live_failed', detail: 'Not saved. Try again shortly.' }, 502);
   }
 });
 
@@ -1141,21 +1118,19 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/live', requireDevops(),
  */
 catalogRequestRoutes.post('/estate/catalogs/requests/:id/withdraw', requireApprovedMember(), async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'That is not a request id.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'Request not found. Reload.' }, 400);
   const actor = c.get('actor');
   const email = actor.email.trim().toLowerCase();
   try {
     const existing = await c.env.DB.prepare('SELECT id, status, requester_email FROM catalog_request WHERE id = ?1')
       .bind(id)
       .first<{ id: number; status: string; requester_email: string }>();
-    if (!existing) return c.json({ error: 'not_found', detail: `There is no catalog request #${id}.` }, 404);
+    if (!existing) return c.json({ error: 'not_found', detail: 'Request not found. Reload.' }, 404);
     if (existing.requester_email !== email) {
       return c.json(
         {
           error: 'not_yours',
-          detail:
-            'Only the person who asked can withdraw a request. If you are deciding it, decline it with a ' +
-            'reason instead — that leaves a record; a withdrawal by somebody else would not.',
+          detail: 'Only the person who asked can withdraw. Decline it instead.',
         },
         403,
       );
@@ -1165,10 +1140,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/withdraw', requireAppro
         {
           error: 'not_pending',
           status: existing.status,
-          detail:
-            existing.status === 'accepted'
-              ? `Catalog request #${id} has already been accepted and is being set up — ask the owner to stop.`
-              : `Catalog request #${id} is already ${existing.status}, so there is nothing to withdraw.`,
+          detail: existing.status === 'accepted' ? 'Already being set up. Ask the owner to stop it.' : `Already ${existing.status}. Reload.`,
         },
         409,
       );
@@ -1193,7 +1165,7 @@ catalogRequestRoutes.post('/estate/catalogs/requests/:id/withdraw', requireAppro
     return c.json({ ok: true, id, status: 'cancelled', reader_key_set: false, owner_key_set: false });
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
-    return c.json({ error: 'withdraw_failed', detail: 'The estate directory refused the write — nothing changed.' }, 502);
+    return c.json({ error: 'withdraw_failed', detail: 'Not saved. Try again shortly.' }, 502);
   }
 });
 

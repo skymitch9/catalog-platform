@@ -63,7 +63,7 @@ function setFactsMeta(facts) {
     const when = Number.isNaN(parsed.getTime())
       ? facts.submitted_at
       : parsed.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    factsMetaEl.textContent = `Last saved by ${facts.submitted_by} on ${when}.`;
+    factsMetaEl.textContent = `Saved by ${facts.submitted_by}, ${when}`;
     factsMetaEl.hidden = false;
   } else {
     factsMetaEl.textContent = '';
@@ -83,13 +83,13 @@ async function loadFacts() {
       headers: { authorization: `Bearer ${token}` },
     });
   } catch (e) {
-    setFactsStatus('Could not load the saved facts (network). Your edits below still save.', true);
+    setFactsStatus('Saved values not loaded. You can still save.', true);
     return;
   }
   if (!res.ok) {
     // §1e: never a bare HTTP status alone. The form still works for a fresh
     // save even if the pre-fill failed to load.
-    setFactsStatus('Could not load the saved facts. Your edits below still save.', true);
+    setFactsStatus('Saved values not loaded. You can still save.', true);
     return;
   }
   let data;
@@ -109,7 +109,7 @@ async function saveFacts(ev) {
   ev.preventDefault();
   const token = await idToken();
   if (!token) {
-    setFactsStatus('Sign-in lapsed — sign in again, then save.', true);
+    setFactsStatus('Signed out. Sign in again.', true);
     return;
   }
 
@@ -128,14 +128,14 @@ async function saveFacts(ev) {
     });
   } catch (e) {
     factsSaveBtn.disabled = false;
-    setFactsStatus('Could not reach the save service (network). Try again shortly.', true);
+    setFactsStatus('Could not connect. Try again shortly.', true);
     return;
   }
 
   factsSaveBtn.disabled = false;
 
   if (res.status === 401 || res.status === 403) {
-    setFactsStatus('Only devops accounts can save these facts.', true);
+    setFactsStatus(res.status === 401 ? 'Signed out. Sign in again.' : 'Needs the devops role. Ask Skylar.', true);
     return;
   }
   if (res.status === 400) {
@@ -145,12 +145,12 @@ async function saveFacts(ev) {
     } catch (e) {
       // fall through with no detail
     }
-    setFactsStatus(detail ? `That didn't save — ${detail}.` : "That didn't save — check the fields and try again.", true);
+    setFactsStatus(detail ? `Not saved: ${detail}.` : 'Not saved. Check the boxes.', true);
     return;
   }
   if (!res.ok) {
     // §1e: never a bare HTTP status alone.
-    setFactsStatus('The save didn’t go through. Try again shortly.', true);
+    setFactsStatus('Not saved. Try again shortly.', true);
     return;
   }
 
@@ -158,7 +158,7 @@ async function saveFacts(ev) {
   try {
     data = await res.json();
   } catch (e) {
-    setFactsStatus('Saved, but the confirmation was unreadable — reload to check.', true);
+    setFactsStatus('Saved. Reload to check.', true);
     return;
   }
   setFactsStatus('Saved.', false);
@@ -178,7 +178,7 @@ function resetDoc() {
 async function loadDoc() {
   const token = await idToken();
   if (!token) {
-    setGateStatus('Sign-in lapsed — sign in again.');
+    setGateStatus('Signed out. Sign in again.');
     return;
   }
 
@@ -191,23 +191,20 @@ async function loadDoc() {
     });
   } catch (e) {
     if (location.origin !== CANONICAL_ORIGIN) {
-      setGateStatus(
-        `The auth Worker did not answer. This API only accepts calls from ${CANONICAL_ORIGIN} — ` +
-        `this page is running on ${location.origin}.`,
-      );
+      setGateStatus('Open this page at heygabi.ai.');
     } else {
-      setGateStatus('The auth Worker did not answer (network). Try again shortly.');
+      setGateStatus('Could not connect. Try again shortly.');
     }
     return;
   }
 
   if (res.status === 401 || res.status === 403) {
-    setGateStatus('This page is for the estate’s devops and admins. If you were sent this link, ask Skylar to grant your account the devops role.');
+    setGateStatus(res.status === 401 ? 'Signed out. Sign in again.' : 'Needs the devops role. Ask Skylar.');
     return;
   }
   if (!res.ok) {
     // §1e: never a bare HTTP status alone.
-    setGateStatus('The document did not load. Try again shortly.');
+    setGateStatus('Could not load. Try again shortly.');
     return;
   }
 
@@ -215,11 +212,11 @@ async function loadDoc() {
   try {
     data = await res.json();
   } catch (e) {
-    setGateStatus('The answer was unreadable. Try again shortly.');
+    setGateStatus('Could not load. Try again shortly.');
     return;
   }
   if (typeof data.html !== 'string' || !data.html) {
-    setGateStatus('The answer was empty. Try again shortly.');
+    setGateStatus('Could not load. Try again shortly.');
     return;
   }
 
@@ -259,7 +256,7 @@ function renderAuthState() {
     out.addEventListener('click', async () => {
       await signOutUser();
       resetDoc();
-      setGateStatus('Sign in to read this page.');
+      setGateStatus('Sign in to read this.');
     });
     whoEl.append(`${currentUser.displayName || currentUser.email} · `, out);
     whoEl.hidden = false;
@@ -267,7 +264,7 @@ function renderAuthState() {
     whoEl.hidden = true;
     whoEl.innerHTML = '';
     if (docLoaded) resetDoc();
-    setGateStatus('Sign in to read this page.');
+    setGateStatus('Sign in to read this.');
   }
 }
 

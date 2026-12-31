@@ -51,7 +51,7 @@ export const BOARD_RED_MS = 60 * 60_000;
  */
 export async function fetchBoard(token) {
   if (!token) {
-    return { status: 'failed', board: null, pushedAt: null, pushedBy: null, detail: 'Sign-in lapsed — sign in again to read the board.' };
+    return { status: 'failed', board: null, pushedAt: null, pushedBy: null, detail: 'Signed out. Sign in again.' };
   }
   let res;
   try {
@@ -60,7 +60,7 @@ export async function fetchBoard(token) {
       cache: 'no-store',
     });
   } catch {
-    return { status: 'failed', board: null, pushedAt: null, pushedBy: null, detail: 'The auth Worker did not answer (network).' };
+    return { status: 'failed', board: null, pushedAt: null, pushedBy: null, detail: 'Could not connect. Try again shortly.' };
   }
 
   let body = null;
@@ -76,9 +76,7 @@ export async function fetchBoard(token) {
       board: null,
       pushedAt: null,
       pushedBy: null,
-      detail:
-        body?.detail ||
-        'This account is not allowed to read the agent board. An admin can grant devops from /admin.',
+      detail: body?.detail || 'Needs the devops role. Ask an admin.',
     };
   }
   if (res.status === 503) {
@@ -87,7 +85,7 @@ export async function fetchBoard(token) {
       board: null,
       pushedAt: null,
       pushedBy: null,
-      detail: `${body?.detail || 'The agent board is not configured yet.'}${body?.fix ? ` Fix: ${body.fix}` : ''}`,
+      detail: 'Not set up yet.',
     };
   }
   if (!res.ok) {
@@ -96,7 +94,7 @@ export async function fetchBoard(token) {
       board: null,
       pushedAt: null,
       pushedBy: null,
-      detail: body?.detail || `The agent board endpoint answered HTTP ${res.status}.`,
+      detail: 'No answer. Try again shortly.',
     };
   }
   if (!body || body.exists !== true) {
@@ -105,7 +103,7 @@ export async function fetchBoard(token) {
       board: null,
       pushedAt: null,
       pushedBy: null,
-      detail: 'Nothing has been pushed to the agent board yet.',
+      detail: 'Nothing sent yet.',
     };
   }
   if (body.board === null || typeof body.board !== 'object') {
@@ -116,7 +114,7 @@ export async function fetchBoard(token) {
       board: null,
       pushedAt: body.pushed_at ?? null,
       pushedBy: body.pushed_by ?? null,
-      detail: 'A push landed but its contents could not be read. Push the board again.',
+      detail: 'Unreadable. Push it again.',
     };
   }
   return {
@@ -175,6 +173,12 @@ export function sectionFreshness(result, sections) {
   };
 }
 
+/** Write the strip's note, or take its box away when there is nothing to say. */
+function say(noteEl, text) {
+  noteEl.textContent = text;
+  noteEl.hidden = !text;
+}
+
 /**
  * Paint the freshness strip. PURE-ish: it only writes into the two elements it
  * is handed, so both pages get an identical sentence for an identical state.
@@ -199,40 +203,14 @@ export function renderFreshness(strip, result, lastGoodPushedAt, nowMs = Date.no
     strip.dataset.tone = tone;
     ageEl.textContent = Number.isFinite(ms) ? `as of ${formatAge(ms)}` : 'as of an unknown time';
 
-    const bits = [];
-    if (result.pushedBy) bits.push(`Last written to by ${result.pushedBy}.`);
-    if (sections && !fresh.fellBack) {
-      // Name the section the age belongs to, and say when it is NOT the whole
-      // board — otherwise "as of 4h ago" beside a board pushed 2 minutes ago
-      // looks like a bug rather than the point.
-      bits.push(
-        `This age is the “${fresh.key}” section's own — the oldest of ${sections.join(', ')} on this page — ` +
-        'not the age of the last push to the shared board.',
-      );
-      if (fresh.missing.length) {
-        bits.push(`No separate timestamp arrived for ${fresh.missing.join(', ')}; ${fresh.missing.length === 1 ? 'that section is' : 'those sections are'} not covered by the age above.`);
-      }
-    } else if (sections) {
-      // ⚠️ Pre-0013 rows, or a Worker that has not been deployed yet. Falling
-      // back is fine; letting the reader believe it is a per-section age is not.
-      bits.push(
-        'This board carries no per-section timestamps, so the age above is the age of the WHOLE board — ' +
-        'any one section on this page may be considerably older than it. Deploy auth-worker and push again to separate them.',
-      );
-    }
-    bits.push(
-      tone === 'ok'
-        ? 'This page only ever shows what was last published to it.'
-        : 'Nothing has refreshed this recently. What is below is the last thing published, not a live reading.',
-    );
-    noteEl.textContent = bits.join(' ');
+    say(noteEl, '');
     return;
   }
 
   if (result.status === 'never') {
     strip.dataset.tone = 'none';
     ageEl.textContent = 'never pushed';
-    noteEl.textContent = result.detail;
+    say(noteEl, result.detail);
     return;
   }
 
@@ -240,11 +218,7 @@ export function renderFreshness(strip, result, lastGoodPushedAt, nowMs = Date.no
   strip.dataset.tone = 'danger';
   const staleMs = lastGoodPushedAt ? nowMs - Date.parse(lastGoodPushedAt) : NaN;
   ageEl.textContent = 'reading FAILED';
-  noteEl.textContent =
-    `${result.detail} ` +
-    (Number.isFinite(staleMs)
-      ? `What is below is the board pushed ${formatAge(staleMs)} and is NOT current.`
-      : 'Nothing below has been read successfully.');
+  say(noteEl, `${result.detail} ${Number.isFinite(staleMs) ? `Not current: from ${formatAge(staleMs)}.` : 'Nothing to show.'}`);
 }
 
 /** `board.section` when it is an array, else []. Never throws on a board shape

@@ -145,17 +145,17 @@ describe('words — the seven disagreeing maps, replaced', () => {
   });
 
   it('designates who owns each shelf, and says "shared" rather than an empty name', () => {
-    assert.equal(mod.designation(mod.catalogById(FIVE, 'library')), 'Skylar’s · physical copies');
-    assert.equal(mod.designation(mod.catalogById(FIVE, 'games')), 'Skylar’s · physical copies');
-    assert.equal(mod.designation(mod.catalogById(FIVE, 'library2')), 'Samantha’s · physical copies');
-    assert.equal(mod.designation(mod.catalogById(FIVE, 'audiobook')), 'Shared across the estate · digital');
-    assert.equal(mod.designation(mod.catalogById(FIVE, 'ebooks')), 'Shared across the estate · digital');
+    assert.equal(mod.designation(mod.catalogById(FIVE, 'library')), 'Skylar’s');
+    assert.equal(mod.designation(mod.catalogById(FIVE, 'games')), 'Skylar’s');
+    assert.equal(mod.designation(mod.catalogById(FIVE, 'library2')), 'Samantha’s');
+    assert.equal(mod.designation(mod.catalogById(FIVE, 'audiobook')), 'Shared');
+    assert.equal(mod.designation(mod.catalogById(FIVE, 'ebooks')), 'Shared');
   });
 
   it('never invents a holder for a private catalog whose owner is not recorded', () => {
     const nameless = { id: 'library9', push_source: 'library9', kind: 'books', label: 'A shelf', owner: null, holding: 'physical', shared: false, host: 'x.heygabi.ai' };
     const said = mod.designation(nameless);
-    assert.ok(said.includes('not recorded'), said);
+    assert.ok(said.includes('unknown'), said);
     assert.ok(!said.includes('undefined') && !said.includes('null'), said);
   });
 
@@ -171,7 +171,7 @@ describe('words — the seven disagreeing maps, replaced', () => {
     const library3 = { id: 'library3', push_source: 'library3', kind: 'books', label: "Justin's library", owner: 'Justin', holding: 'physical', shared: false, host: 'l3.heygabi.ai' };
     const six = [...FIVE, library3];
     assert.equal(mod.labelForEntry(six, 'library3'), "Justin's library");
-    assert.equal(mod.designation(library3), 'Justin’s · physical copies');
+    assert.equal(mod.designation(library3), 'Justin’s');
     assert.equal(mod.formatSuffix(library3, 'paperback'), 'paperback');
     assert.equal(mod.scopeIsEverything(six, FIVE.map((c) => c.id)), false, 'a sixth catalog makes the old five no longer everything');
   });
@@ -232,8 +232,8 @@ describe('loadCatalogs — the fetch, and its honest failures', () => {
       assert.equal(r.ok, false, `${reason} should not be ok`);
       assert.equal(r.reason, reason);
       assert.equal(r.catalogs, undefined, 'a failure must never hand back a guessed catalog list');
-      assert.ok(r.detail.includes('outage'), r.detail);
-      assert.ok(r.detail.includes('not a permissions problem'), r.detail);
+      assert.match(r.detail, /unavailable/);
+      assert.doesNotMatch(r.detail, /sign in|access|permission/i);
       assert.ok(!/\b\d{3}\b/.test(r.detail), `a person must never see a bare status: ${r.detail}`);
     }
   });

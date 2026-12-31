@@ -146,23 +146,22 @@ test('pipelineBusyReason: a finished run (success/partial/failed/skipped) -> not
   }
 });
 
-test('pipelineBusyReason: running -> busy, names the trigger and start time', () => {
+test('pipelineBusyReason: running -> busy, and says to wait', () => {
   const reason = pipelineBusyReason(
     fsDoc({ state: 'running', trigger: 'manual-step:upload', startedAt: '2026-08-16T10:00:00Z' }),
   );
   assert.ok(reason);
   assert.match(reason!, /running/);
-  assert.match(reason!, /manual-step:upload/);
-  assert.match(reason!, /2026-08-16T10:00:00Z/);
+  assert.match(reason!, /Try again when it finishes/);
 });
 
 test('pipelineBusyReason: deferred and blocked are also busy', () => {
-  assert.ok(pipelineBusyReason(fsDoc({ state: 'deferred', trigger: 'scheduled', updatedAt: 't' })));
+  const waiting = pipelineBusyReason(fsDoc({ state: 'deferred', trigger: 'scheduled', updatedAt: 't' }));
+  assert.match(waiting!, /waiting/, 'a run that has not started is not called running');
   assert.ok(pipelineBusyReason(fsDoc({ state: 'blocked', trigger: 'manual', startedAt: 't' })));
 });
 
 test('pipelineBusyReason: missing trigger/timestamp fields still produce a reason, never throw', () => {
   const reason = pipelineBusyReason(fsDoc({ state: 'running' }));
   assert.ok(reason);
-  assert.match(reason!, /unknown/); // trigger falls back to "unknown"
 });

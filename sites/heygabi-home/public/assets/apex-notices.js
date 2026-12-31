@@ -56,10 +56,8 @@
 
 const AUTH_ORIGIN = 'https://auth.heygabi.ai';
 
-const OUTAGE =
-  'Couldn’t reach the estate directory — that’s an outage, not a permissions problem. ' +
-  'Try again in a minute.';
-const LAPSED = 'Your sign-in has lapsed — sign in again, then try once more.';
+const OUTAGE = 'Could not connect. Try again shortly.';
+const LAPSED = 'Signed out. Sign in again.';
 
 /**
  * The one canonical "who am I" seam on this site (see the header). Absent on
@@ -360,9 +358,7 @@ export function renderPanel() {
     // whoever is debugging.
     const empty = document.createElement('p');
     empty.className = 'nx-empty';
-    empty.textContent =
-      'Nothing yet. When a verse you asked for is approved, declined, or finally lands, ' +
-      'it turns up here.';
+    empty.textContent = 'Nothing yet.';
     panel.appendChild(empty);
   } else {
     const list = document.createElement('div');
@@ -418,7 +414,7 @@ function noticeRow(n) {
     const a = document.createElement('a');
     a.className = 'nx-link';
     a.href = href;
-    a.textContent = 'Open the universes page';
+    a.textContent = 'See universes';
     actions.appendChild(a);
   }
   if (!n.read_at && n.id != null) actions.appendChild(markReadButton(n, actions));
@@ -448,7 +444,7 @@ function markReadButton(n, actions) {
     });
     btn.disabled = false;
     if (answer.kind !== 'answered' || !answer.ok) {
-      sayHere(actions, said(answer, 'That notice could not be marked read — nothing changed.'));
+      sayHere(actions, said(answer, 'Not saved. Try again.'));
       return;
     }
     // ⚠️ The row is updated from the SERVER'S answer, never from optimism: the
@@ -478,7 +474,7 @@ function markAllButton() {
     });
     btn.disabled = false;
     if (answer.kind !== 'answered' || !answer.ok) {
-      sayHere(wrap, said(answer, 'Those notices could not be marked read — nothing changed.'));
+      sayHere(wrap, said(answer, 'Not saved. Try again.'));
       return;
     }
     const at = answer.body.read_at || new Date().toISOString();
@@ -491,7 +487,7 @@ function markAllButton() {
 }
 
 /* ------------------------------------------------------------------------ *
- * The opt-out (§8.5's second refusal, said out loud)
+ * The opt-out: off means the notice is never written (§8.5)
  * ------------------------------------------------------------------------ */
 
 async function loadPrefs() {
@@ -504,7 +500,7 @@ async function loadPrefs() {
     // "we do not know", the toggle says so, and nothing pretends to be a
     // setting it never read.
     prefs = undefined;
-    prefsFailure = said(answer, 'Your notice settings could not be read just now.');
+    prefsFailure = said(answer, 'Settings unavailable. Try again.');
   }
   if (dialog && dialog.open) renderPanel();
 }
@@ -516,12 +512,12 @@ function prefsBlock() {
   if (prefs === null) {
     const p = document.createElement('p');
     p.className = 'nx-note';
-    p.textContent = 'Reading your notice settings…';
+    p.textContent = 'Loading…';
     box.appendChild(p);
     return box;
   }
   if (prefs === undefined) {
-    sayHere(box, prefsFailure || 'Your notice settings could not be read just now.');
+    sayHere(box, prefsFailure || 'Settings unavailable. Try again.');
     return box;
   }
   // ⚠️ A Worker that named no classes gets NO switches drawn and no sentence
@@ -529,9 +525,8 @@ function prefsBlock() {
   // control that promises something it cannot do.
   if (!classes.length) return box;
 
-  // The class list is the WORKER'S (MEMBER_NOTICE_CLASSES); its `label` and
-  // `detail` are rendered rather than restated, so adding a class server-side
-  // needs no change here.
+  // The class list and each `label` are the WORKER'S (MEMBER_NOTICE_CLASSES),
+  // so adding a class server-side needs no change here.
   for (const cls of classes) {
     const row = document.createElement('label');
     row.className = 'nx-pref';
@@ -545,26 +540,10 @@ function prefsBlock() {
     label.className = 'nx-pref-label';
     label.textContent = String(cls.label ?? cls.key);
     text.appendChild(label);
-    if (cls.detail) {
-      const detail = document.createElement('span');
-      detail.className = 'nx-pref-detail';
-      detail.textContent = String(cls.detail);
-      text.appendChild(detail);
-    }
     row.append(input, text);
     box.appendChild(row);
   }
 
-  // 🔴 §8.5's second refusal, in the one place a person can act on it: an
-  // opt-out means the notice is NEVER WRITTEN, not that it is stored and
-  // hidden. Somebody who reads "off" as "hide these" would switch it off, come
-  // back later, and find nothing waiting — and be right to feel misled.
-  const honesty = document.createElement('p');
-  honesty.className = 'nx-note nx-honesty';
-  honesty.textContent =
-    'Switching one off means the estate stops writing that notice at all — it does not hide ' +
-    'the ones already here, and it never changes what happens to your request.';
-  box.appendChild(honesty);
   return box;
 }
 
@@ -585,7 +564,7 @@ async function savePrefs(key, on, box, input) {
     // Put the switch back where it was; a control that looks changed and is not
     // is worse than one that refused out loud.
     input.checked = prefs[key] !== false;
-    sayHere(box, said(answer, 'That setting could not be saved — nothing changed.'));
+    sayHere(box, said(answer, 'Not saved. Try again.'));
     return;
   }
   prefs = answer.body.prefs && typeof answer.body.prefs === 'object' ? answer.body.prefs : next;

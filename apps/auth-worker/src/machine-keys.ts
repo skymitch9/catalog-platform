@@ -123,8 +123,8 @@ export const KEY_REGISTRY: KeyDef[] = [
     id: 'shelf-parity',
     label: "Shelf parity reporter — Justin's box",
     tag: 'SENDS a number TO us · installed on the shelf server',
-    body: "⚠️ Not to be confused with the OTHER shelf key. THIS one lives on JUSTIN'S BOX and SENDS us a number: 03-shelf-parity.sh posts how many books match Drive, which is what fills the parity bar on /status. It reads nothing from the estate.",
-    blast: 'A leaked one can report a false number and nothing else. It cannot read the library, cannot pass the Google gate, and is accepted on no other route.',
+    body: "Justin's box reports how many books match Drive.",
+    blast: 'Someone could report a false number. Nothing else.',
     livesAt: '/srv/shelf/.parity.env on the shelf server (hardware outside the estate)',
     mode: 'self-service',
     prefix: 'shelfpar_',
@@ -133,9 +133,7 @@ export const KEY_REGISTRY: KeyDef[] = [
     installHow: `On the shelf server:
   echo 'SHELF_PARITY_TOKEN=<the value>' | sudo tee /srv/shelf/.parity.env
   sudo chmod 600 /srv/shelf/.parity.env
-Then check it landed without printing it:
-  sudo test -s /srv/shelf/.parity.env && echo 'token file present'
-Run ./03-shelf-parity.sh once, then reload this page — Last used should show a moment ago.`,
+  ./03-shelf-parity.sh`,
     origin: 'Minted on this page — 32 bytes of CSPRNG as base64url, stored only as a SHA-256 hash. The original was hand-minted and DM’d; that one is the legacy fallback and should be deleted once a minted key shows a Last used.',
     rotateHow: 'Generate above → paste into /srv/shelf/.parity.env on the shelf server → chmod 600. The old key keeps working 24 h, so nothing goes dark if the paste goes wrong.',
   },
@@ -143,18 +141,15 @@ Run ./03-shelf-parity.sh once, then reload this page — Last used should show a
     id: 'shelf-config',
     label: 'Shelf connection reader — the pipeline PC',
     tag: "READS four settings FROM us · installed on the owner's PC",
-    body: "⚠️ Not to be confused with the OTHER shelf key. THIS one lives on the OWNER'S PIPELINE PC and READS four settings from us — the host, path, ssh user and port Justin typed into the connection form — so sync_to_server.py can push new books to his box without anyone relaying those values by hand. It writes nothing.",
-    blast: "A leaked one can READ a tailnet hostname, a unix username, a path and a port. It writes nothing and is accepted on no other route. ⚠️ Worth being honest about what that is: those four are CONFIG, not credentials - knowing them gets you nowhere without the SSH private key, which lives only on the pipeline PC and is not in this estate at all. It is still a disclosure, which is why the route is gated rather than public.",
+    body: 'The pipeline PC reads the shelf address.',
+    blast: "Shows the shelf's address and username. Nothing else.",
     livesAt: "the pipeline PC's environment (SHELF_CONFIG_TOKEN), beside the SSH key it pairs with",
     mode: 'self-service',
     prefix: 'shelfcfg_',
     kvKey: 'shelf:config:token',
-    installHow: `On the pipeline PC (the owner's machine):
-  setx SHELF_CONFIG_TOKEN "<the value>"      # new shells only
-Then check the pipeline can read the config, without printing it:
-  python scripts/sync_to_server.py --dry-run
-"not configured" means the four values are still blank in the form; an auth
-error means the token did not land.`,
+    installHow: `On the pipeline PC:
+  setx SHELF_CONFIG_TOKEN "<the part after TOKEN=>"
+  python scripts/sync_to_server.py --dry-run`,
     origin: 'Minted on this page - 32 bytes of CSPRNG as base64url, stored only as a SHA-256 hash. There is no legacy value: this key was born self-service.',
     rotateHow: 'Generate above, then setx SHELF_CONFIG_TOKEN on the pipeline PC. The old key keeps working 24 h, so a bad paste does not strand the push.',
   },
@@ -162,17 +157,15 @@ error means the token did not land.`,
     id: 'claude-usage',
     label: 'Claude usage reporter',
     tag: 'writes four percentages, one route',
-    body: 'Used by a Claude session to post what it just read off claude.ai/settings/usage, so /status can show where the budget stands without anyone asking.',
-    blast: 'A leaked one can post a FALSE budget reading and nothing else. It reads nothing, grants nothing, and is accepted on no other route. ⚠️ It is still a TRUST surface: a wrong number here gets believed and a run gets started that should not have been.',
+    body: 'Sends Claude usage to /status.',
+    blast: 'Someone could report false usage. Nothing else.',
     livesAt: 'the reporting session’s environment on the owner’s machine (CLAUDE_USAGE_TOKEN)',
     mode: 'self-service',
     prefix: 'clu_',
     kvKey: 'claude:usage:token',
-    installHow: `Put it in the environment the reporter reads, on the owner's machine:
-  setx CLAUDE_USAGE_TOKEN "<the value>"      # new shells only
-Then post one reading and reload this page — Last used should show a moment ago:
-  node scripts/report-claude-usage.mjs --session 2 --weekly 93 --fable 94 --credits 63
-⚠️ There is no legacy fallback for this key: until it is installed, nothing can report.`,
+    installHow: `On the owner's PC:
+  setx CLAUDE_USAGE_TOKEN "<the part after TOKEN=>"
+  node scripts/report-claude-usage.mjs --session 2 --weekly 93 --fable 94 --credits 63`,
     origin: 'Minted on this page — 32 bytes of CSPRNG as base64url, stored only as a SHA-256 hash. It has no hand-minted predecessor; this key was self-service from the day it shipped.',
     rotateHow: 'Generate above → set CLAUDE_USAGE_TOKEN in the reporting session’s environment within the 24 h grace window. Nothing else holds it, so a rotation here cannot strand another service.',
   },
@@ -180,16 +173,15 @@ Then post one reading and reload this page — Last used should show a moment ag
     id: 'worker-events',
     label: 'Service event log',
     tag: 'appends to a log',
-    body: 'Lets the estate’s Workers append their own errors and notable events to the shared ring the status pages read.',
-    blast: 'A leaked one can write noise into the event ring — a trust problem for the log, not a disclosure. It reads nothing.',
+    body: 'Lets services log events.',
+    blast: 'Someone could add junk to the log.',
     livesAt: 'the other Workers’ secrets; custody note in docs/access/keys/',
     mode: 'self-service',
     prefix: 'evt_',
     kvKey: 'estate:events:token',
     legacyEnv: 'ESTATE_EVENTS_TOKEN',
-    installHow: `Set it on every Worker that pushes events — auth-worker, index-worker and audiobook-worker — from each app directory:
-  npx wrangler secret put ESTATE_EVENTS_TOKEN
-⚠️ Use the file-redirect transport, never a PowerShell pipe: a piped secret picks up an invisible BOM and the stored value is wrong while looking perfect. Finish all three inside the 24 h grace window.`,
+    installHow: `In auth-worker, index-worker and audiobook-worker:
+  npx wrangler secret put ESTATE_EVENTS_TOKEN < <file>   # a file, never a pipe`,
     origin: 'Minted on this page. The legacy value predates it and was conductor-minted with `openssl rand -hex 32`; a custody copy is docs/access/keys/estate-events-token.txt.',
     rotateHow: 'Generate above → update the sibling Workers that push events (wrangler secret put in each) within the 24 h grace window.',
   },
@@ -197,8 +189,8 @@ Then post one reading and reload this page — Last used should show a moment ag
     id: 'pipeline-trigger',
     label: 'Book pipeline trigger',
     tag: 'starts a run on the home machine',
-    body: 'The bearer the home watcher checks before acting on a run request from /status/pipelines.',
-    blast: '⚠️ A leaked one can START PIPELINE RUNS on the home machine — GPU time and real writes to the catalogue. It still cannot read anything back through this Worker.',
+    body: 'Starts pipeline runs.',
+    blast: 'Someone could start runs on the home PC.',
     livesAt: 'the watcher’s .env on the home machine',
     mode: 'paired',
     legacyEnv: 'PIPELINE_TRIGGER_TOKEN',
@@ -212,14 +204,16 @@ Then post one reading and reload this page — Last used should show a moment ag
     id: 'conductor',
     label: 'Agent board publisher',
     tag: 'rewrites the agent board',
-    body: 'Used by the conductor session to push the agent-board snapshot that /status/agents renders.',
-    blast: '⚠️ A leaked one can REWRITE THE AGENT BOARD — i.e. make the estate’s picture of what Claude is doing say anything at all. The board is a trust surface; treat this as the largest of the three the estate can mint here.',
+    body: 'Writes the agent board.',
+    blast: 'Someone could put anything on the board.',
     livesAt: 'the conductor’s environment on the owner’s machine',
     mode: 'self-service',
     prefix: 'cond_',
     kvKey: 'estate:conductor:token',
     legacyEnv: 'ESTATE_CONDUCTOR_TOKEN',
-    installHow: `Put it in the conductor's environment on the owner's machine (the value scripts/push-agent-board.mjs reads), then push the board once and reload this page — Last used should show a moment ago. Finish inside the 24 h grace window.`,
+    installHow: `On the owner's PC:
+  setx ESTATE_CONDUCTOR_TOKEN "<the value>"
+  node scripts/push-agent-board.mjs --check`,
     origin: 'Minted on this page. The legacy value was conductor-minted with `openssl rand -hex 32`; custody copy at docs/access/keys/estate-conductor-token.txt.',
     rotateHow: 'Generate above → update the conductor’s environment on the owner’s machine within the 24 h grace window.',
   },
@@ -227,22 +221,17 @@ Then post one reading and reload this page — Last used should show a moment ag
     id: 'drive-directory-read',
     label: 'Drive directory reader — the audiobook pipeline',
     tag: "READS every member's address and status FROM us",
-    body: "Lets the audiobook pipeline's Drive check (STEP 8, drive_role_parity.py) read who is approved, pending or revoked, without a Cloudflare login on the machine that runs it. One address, GET /api/machine/drive-directory. It writes nothing.",
-    blast: "⚠️ A leaked one shows EVERY member's e-mail address and status (approved, pending or revoked) to whoever holds it, and keeps showing the current list until it is revoked. It shows no names and no roles. It can change nothing and is accepted on no other route.",
+    body: 'Lets the pipeline read who is a member.',
+    blast: "Shows EVERY member's e-mail address. It can change nothing.",
     livesAt: "the audiobook pipeline's environment (ESTATE_DIRECTORY_KEY), on the machine that runs STEP 8",
     mode: 'self-service',
     prefix: 'drivedir_',
     kvKey: 'drive:directory:token',
-    installHow: `In the environment of the machine that runs the audiobook pipeline, set both:
+    installHow: `On the pipeline PC:
   ESTATE_DIRECTORY_URL=https://auth.heygabi.ai/api/machine/drive-directory
-  ESTATE_DIRECTORY_KEY=<the value>
-⚠️ The line shown when it is generated starts TOKEN=; install only the part after it.
-Then check it landed, without printing it (this reports and changes nothing):
+  ESTATE_DIRECTORY_KEY=<the part after TOKEN=>
   python scripts/drive_role_parity.py
-"UNREADABLE" beside Estate directory means it did not, and says why. A row count
-proves it only on a machine WITHOUT a wrangler login: where there is one, names
-that never reached the script mean the old path, which prints a count too.
-⚠️ Last used stays "never" for this key: its uses are not recorded here.`,
+  # Last used stays "never" for this key`,
     origin: 'Minted on this page — 32 bytes of CSPRNG as base64url, stored only as a SHA-256 hash. It has no hand-minted predecessor.',
     rotateHow: 'Generate above, then set ESTATE_DIRECTORY_KEY where the pipeline runs within the 24 h grace window. Nothing else holds it. If it may have leaked, tick "Kill the old key immediately": a grace window is a day of continued reading.',
   },
@@ -250,8 +239,8 @@ that never reached the script mean the old path, which prints a count too.
     id: 'app-tokens',
     label: 'Sister service keys (×5)',
     tag: 'library · games · index · audiobook · discord-docs',
-    body: 'One shared bearer per sibling service, so each can call the estate’s APIs as itself.',
-    blast: 'Scoped to one calling service each. A leak lets someone impersonate that service to this Worker.',
+    body: 'One per service.',
+    blast: 'Someone could act as that service.',
     livesAt: '⚠️ BOTH SIDES — here as ESTATE_APP_TOKEN_*, and in the calling Worker’s own secrets',
     mode: 'paired',
     manualWhy: 'These ARE inbound-verified, so the grace window would technically work — the honest blocker is coordination, not mechanism. Each value also lives in a sibling Worker’s secrets, so five keys means five other services to redeploy inside the window, and a rotation somebody starts and does not finish leaves an integration that fails the moment the grace expires. Worth doing per-service, deliberately, not from one button that rotates all five.',
@@ -263,8 +252,8 @@ that never reached the script mean the old path, which prints a count too.
     id: 'shelf-eval-signer',
     label: 'Shelf access answer signer',
     tag: 'signs allow/deny for the shelf login',
-    body: 'An RSA-2048 private key (JWK, kid shelf-eval-2026-10) the auth Worker uses to sign its Cloudflare Access External Evaluation answers for the audiobook shelf. Access checks each answer against the public key at https://auth.heygabi.ai/api/access/shelf/keys.',
-    blast: '⚠️ A holder can sign an "allow" that Access would accept — but only by also answering Access in this Worker’s place (the evaluate URL is this Worker on Cloudflare’s own edge). It grants nothing in D1, Firebase or Google; the static break-glass policy and the email login still apply.',
+    body: 'Signs shelf login answers.',
+    blast: 'Could help fake a shelf login.',
     livesAt: 'ACCESS_EVAL_SIGNING_JWK, a Worker secret on estate-auth only',
     mode: 'manual',
     manualWhy: 'Nothing else holds a copy and nothing needs one: the public half is derived from it at runtime, so rotating is generate-a-keypair + one secret put, with no far side to coordinate. A button would add a mint path for a key that needs none.',
@@ -276,8 +265,8 @@ that never reached the script mean the old path, which prints a count too.
     id: 'token-signer',
     label: 'Sign-in token signer',
     tag: 'Google-issued · impersonation-capable',
-    body: 'A service-account KEY for the estate-token-minter account, used to sign the short-lived Firebase custom tokens the SSO convenience layer issues.',
-    blast: '⚠️ Possessing this value IS the capability: it can sign a token for ANY uid and produce a normal Firebase session as any estate member, including the owner. It grants no Google Cloud IAM permission and is not a Firestore-admin credential — a custom-token session is an ordinary user session, still subject to Firestore rules.',
+    body: 'Signs people in.',
+    blast: 'Someone could sign in as anyone, including you.',
     livesAt: 'TOKEN_SIGNER_KEY, a Worker secret',
     mode: 'manual',
     manualWhy: 'Google issues it, not this Worker — there is nothing for a button here to mint. It is NOT dangerous to rotate: Google lets a service account hold two valid keys at once, so the overlap is native and there is no outage window.',
@@ -289,8 +278,8 @@ that never reached the script mean the old path, which prints a count too.
     id: 'firebase-sa',
     label: 'Firebase admin credential',
     tag: 'Google-issued · not ours to mint',
-    body: 'The service-account credential this Worker uses to reach Firebase.',
-    blast: '⚠️ Full programmatic access to the Firebase project under that account’s roles. The widest credential in the estate.',
+    body: 'Full Firebase access.',
+    blast: 'Full access to Firebase. The worst one.',
     livesAt: 'FIREBASE_SERVICE_ACCOUNT, a Worker secret; issued by Google',
     mode: 'manual',
     manualWhy: 'Google issues and revokes it, not this Worker. There is nothing for a button here to do — minting a replacement happens in the Google Cloud console, and the old key must be DELETED there or rotation has only added a second working credential.',
@@ -525,8 +514,8 @@ export function staleRevoke(slot: 'current' | 'previous', seen: string | null) {
   return {
     error: 'key_changed',
     detail: seen
-      ? `The ${slot} key is no longer ${seen}…, so nothing was revoked. Reload the page and choose again.`
-      : 'The request did not say which key you saw, so nothing was revoked. Reload the page and choose again.',
+      ? `Not the ${slot} key any more, so nothing was revoked. Reload.`
+      : 'Reload and choose again. Nothing was revoked.',
     fix: 'reload the page',
   };
 }

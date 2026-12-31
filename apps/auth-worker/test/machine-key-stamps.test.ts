@@ -547,8 +547,8 @@ test('⚠️ the second click on "revoke current" is refused, and the promoted k
     const again = await revoke(d, 'current', seen); // the same button, pressed twice
     assert.equal(again.status, 409);
     assert.equal(again.body.error, 'key_changed');
-    assert.match(again.body.detail, /nothing was revoked/);
-    assert.match(again.body.detail, /Reload the page/);
+    assert.match(again.body.detail, /nothing was revoked/i);
+    assert.match(again.body.detail, /Reload/);
     assert.doesNotMatch(again.body.detail, /\b409\b/);
     assert.equal(raw(d), before, 'a refused revoke changed the record');
     assert.deepEqual(kv.writes, []);
@@ -581,7 +581,7 @@ test('⚠️ a revoke that names no key is refused for current and previous', as
   for (const slot of ['current', 'previous']) {
     const r = await call('POST', `/api/estate/keys/${SHELF.id}/revoke`, { slot });
     assert.equal(r.status, 409, slot);
-    assert.match(r.body.detail, /did not say which key/);
+    assert.match(r.body.detail, /Nothing was revoked/);
   }
   assert.equal(await verdict(SHELF, old), 'previous');
   assert.equal(await verdict(SHELF, cur), 'current');

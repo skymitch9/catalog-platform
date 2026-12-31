@@ -538,7 +538,7 @@ test('🔴 the ORDINAL names a provisioner will mint are reserved before anyone 
     assert.equal((v as { reason: string }).reason, 'reserved');
     // The refusal names the address and says why, never a bare "taken".
     assert.match((v as { detail: string }).detail, new RegExp(`^${name}\\.heygabi\\.ai `));
-    assert.match((v as { detail: string }).detail, /pick another/);
+    assert.match((v as { detail: string }).detail, /Pick another/);
   }
 });
 
@@ -632,7 +632,6 @@ test('an UNKNOWN kind is a 400 too — the vocabulary is closed, not merely sugg
 test('⚠️ an unknown field is REFUSED, not silently dropped — and there is no email field', () => {
   const r = parseSubmitBody({ ...GOOD, requester_email: 'someone@else.com' });
   assert.equal((r as { error: string }).error, 'unknown_field');
-  assert.match((r as { detail: string }).detail, /taken from the sign-in/);
 });
 
 test('a display name is required and bounded', () => {
@@ -681,7 +680,7 @@ test('⚠️ pending and revoked get DIFFERENT sentences — the fixes are diffe
   assert.equal(p.status, 403);
   const pb = (await p.json()) as { error: string; detail: string };
   assert.equal(pb.error, 'estate_pending');
-  assert.match(pb.detail, /awaiting approval/);
+  assert.match(pb.detail, /Waiting for an approver/);
 
   const r = await post(db, REVOKED, '/estate/catalogs/requests', GOOD);
   assert.equal(r.status, 403);
@@ -712,14 +711,14 @@ test('🔴 the OWNER break-glass still gets in, even with a wrong directory row'
 // Submitting
 // ---------------------------------------------------------------------------
 
-test('an approved member files a request, and is told a yes is not immediate', async () => {
+test('an approved member files a request, and is told who decides', async () => {
   const db = new FakeDB();
   const res = await post(db, MEMBER, '/estate/catalogs/requests', GOOD);
   assert.equal(res.status, 201);
   const body = (await res.json()) as { id: number; kind: string; status: string; detail: string };
   assert.equal(body.status, 'pending');
   assert.equal(body.kind, 'books');
-  assert.match(body.detail, /between “accepted” and “live”/);
+  assert.match(body.detail, /decides/);
   assert.equal(db.requests.length, 1);
 });
 
@@ -829,7 +828,7 @@ test('availability answers free / reserved / shape / taken, each in words', asyn
   const taken = await read('amber');
   assert.equal(taken.available, false);
   assert.equal(taken.reason, 'taken');
-  assert.match(taken.detail, /amber\.heygabi\.ai is already in use/);
+  assert.match(taken.detail, /amber\.heygabi\.ai is taken/);
 });
 
 test('availability is members-only', async () => {
@@ -959,11 +958,10 @@ test('🔴 signed OUT at an approver door: a SENTENCE, never a bare status', asy
   assert.equal(body.error, 'unauthenticated');
   assert.equal(typeof body.detail, 'string', 'a bare {error} is what this test exists to prevent');
   assert.ok(body.detail!.length > 0, 'an empty detail is a bare status wearing a field name');
-  // Three clauses, per the estate rule: what happened (not signed in), what it
-  // needs (an approver account), how to get it (sign in / ask the owner).
-  assert.match(body.detail!, /not signed in/i);
-  assert.match(body.detail!, /approver/i);
-  assert.match(body.detail!, /heygabi\.ai/);
+  // What happened, and what to do. ⚠️ It must not read as a role problem: a
+  // signed-out approver has nothing to ask for.
+  assert.match(body.detail!, /Signed out\. Sign in/);
+  assert.doesNotMatch(body.detail!, /approver|role/i);
   assert.equal(db.requests[0]?.status, 'pending', 'nothing was decided');
 });
 
@@ -985,14 +983,14 @@ test('🔴 a decline without a reason is refused AT THE ROUTE, not just in the f
   assert.equal(db.requests[0]?.status, 'pending', 'nothing was decided');
 });
 
-test('an accept sets a status and says outright that it created nothing', async () => {
+test('an accept sets a status and says the catalog still has to be built', async () => {
   const db = new FakeDB();
   const id = await file(db, MEMBER);
   const res = await post(db, OWNER, `/estate/catalogs/requests/${id}/decide`, { decision: 'accept' });
   assert.equal(res.status, 200);
   const body = (await res.json()) as { status: string; detail: string };
   assert.equal(body.status, 'accepted');
-  assert.match(body.detail, /Nothing has been created/);
+  assert.match(body.detail, /Now build it/);
   assert.equal(db.requests[0]?.status, 'accepted');
   assert.equal(db.requests[0]?.decided_by, 1, 'decided_by is the actor’s estate_user id');
 });
@@ -1069,11 +1067,11 @@ test('🔴 a decision is never un-made — not into pending, not into the other 
   assert.equal(db.requests[0]?.status, 'accepted', 'an accept being provisioned cannot be pulled out from under it');
 });
 
-test('a decision on a request that does not exist is a 404 naming the id', async () => {
+test('a decision on a request that does not exist is a worded 404', async () => {
   const db = new FakeDB();
   const res = await post(db, OWNER, '/estate/catalogs/requests/99/decide', { decision: 'accept' });
   assert.equal(res.status, 404);
-  assert.match(((await res.json()) as { detail: string }).detail, /#99/);
+  assert.match(((await res.json()) as { detail: string }).detail, /not found/);
 });
 
 test('the decline reason is recorded verbatim, and the row is KEPT', async () => {
@@ -1447,7 +1445,7 @@ test('⚠️ an ACCEPTED request cannot be withdrawn — real work has begun on 
   assert.equal(res.status, 409);
   const body = (await res.json()) as { error: string; detail: string };
   assert.equal(body.error, 'not_pending');
-  assert.match(body.detail, /ask the owner to stop/);
+  assert.match(body.detail, /Ask the owner to stop/);
 });
 
 // ---------------------------------------------------------------------------
@@ -1519,7 +1517,7 @@ test('⚠️ a Worker ahead of its migration SAYS SO, and the read still renders
 
   const write = await post(db, MEMBER, '/estate/catalogs/requests', GOOD);
   assert.equal(write.status, 503, 'a write must NOT look like it succeeded');
-  assert.match(((await write.json()) as { detail: string }).detail, /no request has been recorded/);
+  assert.match(((await write.json()) as { detail: string }).detail, /Not set up yet/);
 });
 
 test('every route answers the migration-lag case rather than a bare 500', async () => {
@@ -1554,7 +1552,7 @@ test('the envelope contract is checked exactly, and every refusal is a sentence'
   for (const bad of [{ v: '1' }, { v: 2 }, { v: null }]) {
     const r = parseSealedEnvelope(envelope(bad));
     assert.equal((r as { error: string }).error, 'bad_sealed_key', `v=${JSON.stringify(bad)} must refuse`);
-    assert.match((r as { detail: string }).detail, /version/);
+    assert.match((r as { detail: string }).detail, /Nothing was saved/);
   }
 
   // The algorithm is matched literally — there is no fallback and no "close
@@ -1562,7 +1560,6 @@ test('the envelope contract is checked exactly, and every refusal is a sentence'
   // provisioner, so accepting it would store a key nobody can ever use.
   const alg = parseSealedEnvelope(envelope({ alg: 'RSA-OAEP-256+A128GCM' }));
   assert.equal((alg as { error: string }).error, 'bad_sealed_key');
-  assert.match((alg as { detail: string }).detail, new RegExp(SEALED_ALG.replace(/\+/g, '\\+')));
 
   // Every string field is required and must be text.
   for (const field of ['kid', 'alg', 'ek', 'iv', 'ct']) {
@@ -1584,7 +1581,6 @@ test('the envelope contract is checked exactly, and every refusal is a sentence'
   // ⚠️ REFUSES, NEVER STRIPS — the standing rule for every write door.
   const extraField = parseSealedEnvelope(envelope({ note: 'hello' }));
   assert.equal((extraField as { error: string }).error, 'bad_sealed_key');
-  assert.match((extraField as { detail: string }).detail, /not part of a sealed key envelope/);
 
   // Not an object at all.
   for (const bad of [null, 'sk-ant-oops', 42, ['ek']]) {
@@ -1599,18 +1595,16 @@ test('🔴 base64 is checked by SHAPE AND DECODE — atob alone is too lenient',
   for (const bad of ['not base64!!', 'AAAA=AAA', 'A', 'AAA-AAA_', '你好世界']) {
     const r = parseSealedEnvelope(envelope({ ct: bad }));
     assert.equal((r as { error: string }).error, 'bad_sealed_key', `ct=${bad} must refuse`);
-    assert.match((r as { detail: string }).detail, /base64/);
+    assert.match((r as { detail: string }).detail, /paste it again/);
   }
-  // And it says WHICH field, because "invalid" sends a person to the owner
-  // with nothing to act on.
-  assert.match((parseSealedEnvelope(envelope({ iv: '!!' })) as { detail: string }).detail, /iv/);
+  assert.equal((parseSealedEnvelope(envelope({ iv: '!!' })) as { error: string }).error, 'bad_sealed_key');
 });
 
-test('an oversize envelope is refused with the measured size, not a bare 400', () => {
+test('an oversize envelope is refused in words, not a bare 400', () => {
   const huge = envelope({ ct: 'A'.repeat(SEALED_MAX_BYTES + 4) });
   const r = parseSealedEnvelope(huge);
   assert.equal((r as { error: string }).error, 'sealed_key_too_big');
-  assert.match((r as { detail: string }).detail, new RegExp(String(SEALED_MAX_BYTES)));
+  assert.match((r as { detail: string }).detail, /too long to be a key/);
 });
 
 test('a valid envelope is stored as reader/<id>.json and the boolean follows it', async () => {
@@ -1645,7 +1639,7 @@ test('🔴 a malformed envelope files NO REQUEST and stores NOTHING', async () =
   const { status, body } = await fileWithKey(db, r2, MEMBER, { ...GOOD, sealed_key: envelope({ alg: 'nope' }) });
   assert.equal(status, 400);
   assert.equal((body as { error: string }).error, 'bad_sealed_key');
-  assert.match((body as { detail: string }).detail, /Nothing was stored/);
+  assert.match((body as { detail: string }).detail, /Nothing was saved/);
   assert.equal(db.requests.length, 0, 'no row');
   assert.equal(r2.puts.length, 0, 'no object');
 });
@@ -1672,9 +1666,8 @@ test('🔴 NO KEY STORE + A KEY = A REFUSAL IN WORDS, and no row at all', async 
   const { status, body } = await fileWithKey(db, null, MEMBER);
   assert.equal(status, 503);
   assert.equal((body as { error: string }).error, 'key_store_unconfigured');
-  assert.match((body as { detail: string }).detail, /was NOT stored/);
-  assert.match((body as { detail: string }).detail, /Submit again without a key/);
-  assert.match((body as { detail: string }).detail, /CATALOG_KEYS/, 'it names what the owner has to fix');
+  assert.match((body as { detail: string }).detail, /Nothing was saved/);
+  assert.match((body as { detail: string }).detail, /Try without a key/);
   assert.equal(db.requests.length, 0, 'nothing was filed — try again, do not withdraw');
 });
 

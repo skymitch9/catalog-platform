@@ -81,7 +81,7 @@ export const MEMBER_NOTICE_CLASSES = [
   {
     key: 'verse_decided',
     label: 'A verse I asked for is decided',
-    detail: 'The owner approves, declines, or a build finally lands the universe you requested.',
+    detail: 'You hear when it is approved, declined or built.',
     default: true,
   },
 ] as const;
@@ -370,10 +370,7 @@ export function notify(c: Context<AppBindings>, userId: number | null | undefine
 
 const TABLE_MISSING = {
   error: 'estate_notification_table_missing',
-  detail:
-    'The notices table does not exist in this database — the Worker shipped ahead of its migration. Nothing is ' +
-    'broken and nothing was lost; no notice has been recorded, and every decision is still visible on the page ' +
-    'it concerns.',
+  detail: 'Not set up yet.',
   fix: 'npm run db:migrate (from apps/auth-worker) applies 0019_estate_notification.sql remotely',
 } as const;
 
@@ -422,7 +419,7 @@ notificationRoutes.get('/estate/notifications', requireApprovedMember(), async (
     // and a page whose Worker is ahead of its migration look identical to a
     // person, and only one of them is worth a word.
     if (tableMissing(err)) return c.json({ ...TABLE_MISSING, notices: [], unread: 0, classes: MEMBER_NOTICE_CLASSES }, 200);
-    return c.json({ error: 'notices_unreadable', detail: 'The estate directory did not answer.' }, 502);
+    return c.json({ error: 'notices_unreadable', detail: 'No answer. Try again shortly.' }, 502);
   }
 });
 
@@ -443,7 +440,7 @@ notificationRoutes.post('/estate/notifications/:id/read', requireApprovedMember(
     const row = await c.env.DB.prepare('SELECT id, read_at FROM estate_notification WHERE id = ?1 AND user_id = ?2')
       .bind(id, actor.id)
       .first<{ id: number; read_at: string | null }>();
-    if (!row) return c.json({ error: 'not_found', detail: `There is no notice #${id} addressed to you.` }, 404);
+    if (!row) return c.json({ error: 'not_found', detail: 'Notice not found. Reload.' }, 404);
     if (row.read_at) return c.json({ ok: true, id, read_at: row.read_at });
     await c.env.DB.prepare('UPDATE estate_notification SET read_at = ?1 WHERE id = ?2 AND user_id = ?3')
       .bind(now, id, actor.id)
@@ -451,7 +448,7 @@ notificationRoutes.post('/estate/notifications/:id/read', requireApprovedMember(
     return c.json({ ok: true, id, read_at: now });
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
-    return c.json({ error: 'read_failed', detail: 'The estate directory refused the write — nothing changed.' }, 502);
+    return c.json({ error: 'read_failed', detail: 'Not saved. Try again shortly.' }, 502);
   }
 });
 
@@ -466,7 +463,7 @@ notificationRoutes.post('/estate/notifications/read-all', requireApprovedMember(
     return c.json({ ok: true, read_at: now });
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
-    return c.json({ error: 'read_failed', detail: 'The estate directory refused the write — nothing changed.' }, 502);
+    return c.json({ error: 'read_failed', detail: 'Not saved. Try again shortly.' }, 502);
   }
 });
 
@@ -514,16 +511,14 @@ notificationRoutes.post('/estate/notifications/prefs', requireApprovedMember(), 
       return c.json(
         {
           error: 'estate_prefs_table_missing',
-          detail:
-            'The preferences table does not exist in this database — the Worker shipped ahead of its migration. ' +
-            'Nothing is broken and nothing was lost; the estate is using its defaults, which is notices ON.',
+          detail: 'Not set up yet.',
           fix: 'npm run db:migrate (from apps/auth-worker) applies 0014_estate_prefs.sql remotely',
         },
         503,
       );
     }
     return c.json(
-      { error: 'prefs_write_failed', detail: 'The estate directory refused the write — nothing was stored.' },
+      { error: 'prefs_write_failed', detail: 'Not saved. Try again shortly.' },
       502,
     );
   }

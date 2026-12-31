@@ -67,6 +67,13 @@ afterEach(() => {
   dom.restore();
 });
 
+/** Both taps on a merge button. */
+async function merge(el, label) {
+  const b = el.button(label);
+  b.click();
+  await b.click();
+}
+
 /** Build a card with a recording resolve(), and hand back both. */
 function card(over = {}, answer = { data: { resolved_as: 'merged', rows_repointed: 3, surviving_display: 'A Good Girl’s Guide to Murder' } }) {
   const calls = [];
@@ -104,9 +111,33 @@ describe('the request shape', () => {
     assert.equal(safePendingPath('/api/series/pending'), '/api/series/pending');
   });
 
+  it('🔴 one tap sends nothing, two taps merge (a merge has no undo)', async () => {
+    const { el, calls } = card();
+    const keep = el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)');
+    keep.click();
+    assert.equal(calls.length, 0);
+    assert.equal(keep.textContent, 'Merge? Can’t be undone.');
+    assert.match(keep.getAttribute('aria-label'), /Can’t be undone/, 'a screen reader hears the same question');
+    await keep.click();
+    assert.equal(calls.length, 1);
+  });
+
+  it('arming the other name relaxes the first, so only one button ever asks', () => {
+    const { el, calls } = card();
+    const [a, b] = el.byClass('ser-pending-keep');
+    a.click();
+    b.click();
+    assert.ok(a.textContent.startsWith('Keep “'), a.textContent);
+    assert.equal(b.textContent, 'Merge? Can’t be undone.');
+    assert.equal(calls.length, 0);
+    a.click(); // and a tap on the relaxed one arms it again, it does not merge
+    assert.equal(calls.length, 0);
+    el.button('Keep both').click(); // stand down, so no timer outlives the test
+  });
+
   it('“Keep this name” POSTs merge with THAT name’s slug as `into`', async () => {
     const { el, calls } = card();
-    await el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)').click();
+    await merge(el, 'Keep “A Good Girl’s Guide to Murder” (3 entries)');
     assert.equal(calls.length, 1);
     assert.equal(calls[0].fold, 'good girl s guide to murder 2');
     assert.deepEqual(calls[0].body, { action: 'merge', into: 'good-girl-s-guide-to-murder' });
@@ -126,13 +157,13 @@ describe('the request shape', () => {
       closest_entries: 0,
       sources: ['library'],
     });
-    await el.button('Keep “Skyward” (4 entries)').click();
+    await merge(el, 'Keep “Skyward” (4 entries)');
     assert.deepEqual(calls[0].body, { action: 'merge', into: 'skyward' });
   });
 
-  it('“they are different series” POSTs separate and names no slug at all', async () => {
+  it('“Keep both” POSTs separate and names no slug at all', async () => {
     const { el, calls } = card({}, { data: { resolved_as: 'separate', detail: 'they stay two series.' } });
-    await el.button('They are different series').click();
+    await el.button('Keep both').click();
     assert.deepEqual(calls[0].body, { action: 'separate' });
     assert.equal('into' in calls[0].body, false, 'separate takes no target — sending one would invent a decision');
   });
@@ -209,10 +240,10 @@ describe('a decision that lands', () => {
   it('removes the row and reports what actually moved', async () => {
     const { el, resolved } = card();
     assert.equal(el.parentElement, dom.body);
-    await el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)').click();
+    await merge(el, 'Keep “A Good Girl’s Guide to Murder” (3 entries)');
     assert.equal(el.parentElement, null, 'the resolved row leaves the queue');
     assert.equal(resolved.length, 1);
-    assert.ok(resolved[0].sentence.includes('3 entries now read'), resolved[0].sentence);
+    assert.equal(resolved[0].sentence, 'Merged into “A Good Girl’s Guide to Murder”.');
   });
 
   it('🔴 the row is removed only AFTER the write landed, never before', async () => {
@@ -221,28 +252,19 @@ describe('a decision that lands', () => {
       seen = el.parentElement; // observed mid-flight
       return { data: { resolved_as: 'merged', rows_repointed: 3 } };
     });
-    await el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)').click();
+    await merge(el, 'Keep “A Good Girl’s Guide to Murder” (3 entries)');
     assert.equal(seen, dom.body, 'a queue shown shorter than it is would be a lie, not optimism');
     assert.equal(el.parentElement, null);
   });
 
-  it('a merge that moved NOTHING says so rather than claiming entries moved', () => {
-    const s = resolvedNote({ resolved_as: 'merged', rows_repointed: 0, surviving_display: 'Asphodel' });
-    assert.ok(s.includes('0 entries'), s);
-    assert.ok(s.includes('only closed the question'), s);
-  });
-
-  it('separate reports the Worker’s own sentence, never a merge one', () => {
-    const s = resolvedNote({ resolved_as: 'separate', detail: '“A” and “B” stay two series.' });
-    assert.ok(s.includes('stay two series'), s);
-    assert.ok(!s.toLowerCase().includes('merged'), s);
+  it('separate never reads as a merge', () => {
+    assert.equal(resolvedNote({ resolved_as: 'separate' }), 'Kept apart.');
   });
 
   it('the card’s count sentence decrements, and says the queue is empty at zero', () => {
-    assert.ok(queueSentence(6).startsWith('6 near misses are waiting'));
-    assert.ok(queueSentence(1).startsWith('1 near miss is waiting'));
-    assert.ok(queueSentence(6).includes('Nothing was merged'), 'a bare count reads as a fault; no fault has occurred');
-    assert.equal(queueSentence(0), 'Nothing is waiting any more — every near miss has been decided.');
+    assert.equal(queueSentence(6), '6 name matches to decide');
+    assert.equal(queueSentence(1), '1 name match to decide');
+    assert.equal(queueSentence(0), 'Nothing waiting.');
   });
 });
 
@@ -253,39 +275,39 @@ describe('a decision that lands', () => {
 describe('a decision that is refused', () => {
   it('🔴 an OUTAGE is not dressed as a permissions problem', async () => {
     const { el } = card({}, { error: 'The index did not answer (network). Try again shortly.' });
-    await el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)').click();
+    await merge(el, 'Keep “A Good Girl’s Guide to Murder” (3 entries)');
     const said = el.byClass('ser-pending-meta').map((p) => p.textContent).join(' ');
-    assert.ok(said.includes('connection problem, not a permissions one'), said);
-    assert.ok(!/approver/i.test(said), 'mislabelling an outage sends people asking for access they already have');
+    assert.ok(said.includes('Could not connect. Nothing changed.'), said);
+    assert.ok(!/Skylar|access|sign in/i.test(said), 'mislabelling an outage sends people asking for access they already have');
   });
 
   it('🔴 a PERMISSION refusal names the standing it needs, and never as an outage', () => {
     const s = resolveFailureNote({ status: 403, code: 'approver_only' });
-    assert.ok(s.includes('Resolving is for approvers'), s);
-    assert.ok(!/try again shortly/i.test(s), 'retrying will never fix standing');
+    assert.ok(s.includes('Only Skylar can merge'), s);
+    assert.ok(!/try again|connect/i.test(s), 'retrying will never fix standing');
   });
 
   it('a 409 already_resolved tells the person somebody else decided it', () => {
     const s = resolveFailureNote({ status: 409, code: 'already_resolved' });
-    assert.ok(s.includes('already decided'), s);
-    assert.ok(s.includes('never asked twice'), s);
+    assert.equal(s, 'Already decided. Reload.');
   });
 
-  it('🔴 no refusal ever shows a bare HTTP status on its own', () => {
+  it('🔴 no refusal shows a status or a code, and every one says what happened', () => {
     for (const c of ['approver_only', 'already_resolved', 'unknown_pending', 'invalid_target', 'unknown_series', 'unauthenticated', 'estate_unreachable', null, 'something_new']) {
       const s = resolveFailureNote({ status: 500, code: c });
-      assert.ok(s.length > 40, `${c}: ${s}`);
-      assert.ok(s.trim().split(/\s+/).length >= 8 && s.trim().endsWith('.'), `${c}: not a sentence — ${s}`);
-      // A status MAY appear as a diagnostic inside the sentence (errorNote's
-      // own `(${errCode})` idiom) — what it may never do is BE the message.
-      assert.ok(!/^\s*\d/.test(s), `${c}: a bare status reached a person — ${s}`);
-      assert.ok(s.startsWith('Nothing was decided') || s.startsWith('Somebody already') || s.startsWith('That queue entry') || s.startsWith('The index did not'), `${c}: ${s}`);
+      assert.ok(s.endsWith('.') && s.split(' ').length >= 3, `${c}: not a sentence: ${s}`);
+      assert.ok(!/\d|_/.test(s), `${c}: a status or a code reached a person: ${s}`);
+      assert.match(s, /Nothing changed|Already decided/, `${c}: does not say whether anything was written`);
     }
+  });
+
+  it('🔴 an unreachable directory is neither a refusal nor a lost connection', () => {
+    assert.equal(resolveFailureNote({ code: 'estate_unreachable' }), 'Could not check your access. Nothing changed.');
   });
 
   it('the row STAYS and the buttons come back, so a refusal is retryable', async () => {
     const { el, resolved } = card({}, { status: 503, code: 'estate_unreachable' });
-    await el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)').click();
+    await merge(el, 'Keep “A Good Girl’s Guide to Murder” (3 entries)');
     assert.equal(el.parentElement, dom.body, 'a refused decision must not remove the row');
     assert.equal(resolved.length, 0, 'and must not decrement the count');
     assert.deepEqual(el.byTag('button').map((b) => b.disabled), [false, false, false]);
@@ -295,9 +317,9 @@ describe('a decision that is refused', () => {
     const { el } = card({}, () => {
       throw new Error('boom');
     });
-    await el.button('They are different series').click();
+    await el.button('Keep both').click();
     const said = el.byClass('ser-pending-meta').map((p) => p.textContent).join(' ');
-    assert.ok(said.includes('connection problem'), said);
+    assert.ok(said.includes('Could not connect'), said);
     assert.ok(!said.includes('boom'), 'an exception message is not a sentence for a person');
   });
 
@@ -310,16 +332,16 @@ describe('a decision that is refused', () => {
       await gate;
       return { data: { resolved_as: 'merged', rows_repointed: 3 } };
     });
-    const first = el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)').click();
-    el.button('Keep “A Good Girl’s Guide to Murder 2” (0 entries)').click();
+    const keep = el.button('Keep “A Good Girl’s Guide to Murder” (3 entries)');
+    keep.click();
+    const first = keep.click();
+    el.button('Keep both').click();
     release();
     await first;
     assert.equal(calls.length, 1, 'two POSTs would take two decisions on one row');
   });
 
-  it('the non-approver line says what it needs and how, and offers no control', () => {
-    assert.ok(NOT_APPROVER_NOTE.includes('approvers'));
-    assert.ok(NOT_APPROVER_NOTE.includes('estate owner'), 'a refusal owes the person WHO can act');
-    assert.ok(NOT_APPROVER_NOTE.includes('stays visible'), 'and must not read as "you lost access to the page"');
+  it('the non-approver line says who can act', () => {
+    assert.equal(NOT_APPROVER_NOTE, 'Only Skylar can merge series.');
   });
 });

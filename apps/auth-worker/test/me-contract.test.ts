@@ -163,8 +163,7 @@ test('🔴 a signed-OUT POST /estate/hello answers a SENTENCE too', async () => 
   assert.equal(body.error, 'unauthenticated');
   assert.equal(typeof body.detail, 'string', 'a bare {error} is what this test exists to prevent');
   assert.ok(body.detail!.length > 0, 'an empty detail is a bare status wearing a field name');
-  assert.match(body.detail!, /not signed in/i);
-  assert.match(body.detail!, /heygabi\.ai/);
+  assert.match(body.detail!, /Signed out\. Sign in/);
   // ⚠️ It must not leak the machine vocabulary of its app-token neighbour —
   // a person reading "bearer" or a secret NAME here would go looking for a
   // credential they are not supposed to have.

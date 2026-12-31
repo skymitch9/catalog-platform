@@ -148,70 +148,49 @@
 <section id="facts-card" hidden aria-labelledby="facts-h">
   <div class="facts-box">
     <h2 id="facts-h" class="facts-h">Server facts</h2>
-    <!-- Trimmed 2026-08-17 (owner's estate-wide trim). This also dropped a
-         first name from a PUBLIC repo, which it should not have carried. The
-         destination fact (saves into the runbook's §0) is kept — it is what
-         tells someone their typing is not going nowhere. -->
-    <p class="facts-sub">Saves straight into the runbook&rsquo;s &sect;0.</p>
     <form id="facts-form" class="facts-form">
       <div class="f-row">
         <label class="f-label" for="f-hardware">Server hardware</label>
-        <input id="f-hardware" name="hardware" maxlength="200" autocomplete="off" placeholder="e.g. Dell OptiPlex 7060, i5-8500, 16GB RAM">
+        <input id="f-hardware" name="hardware" maxlength="200" autocomplete="off">
       </div>
       <div class="f-row">
         <label class="f-label" for="f-os">OS + version</label>
-        <input id="f-os" name="os" maxlength="200" autocomplete="off" placeholder="e.g. Ubuntu Server 24.04 LTS">
+        <input id="f-os" name="os" maxlength="200" autocomplete="off">
       </div>
       <div class="f-row">
         <label class="f-label" for="f-disk">Free disk space</label>
-        <input id="f-disk" name="disk_free" maxlength="100" autocomplete="off" placeholder="e.g. 612 GB free">
+        <input id="f-disk" name="disk_free" maxlength="100" autocomplete="off">
       </div>
       <div class="f-row">
         <label class="f-label" for="f-lib">Library size</label>
-        <input id="f-lib" name="library_size" maxlength="100" autocomplete="off" placeholder="e.g. ~310 GB">
+        <input id="f-lib" name="library_size" maxlength="100" autocomplete="off">
       </div>
       <div class="f-row">
-        <label class="f-label" for="f-notes">Anything odd about this machine?</label>
-        <textarea id="f-notes" name="notes" maxlength="2000" rows="3" placeholder="Optional — dual boot, a flaky drive, a weird BIOS setting, whatever's worth knowing"></textarea>
+        <label class="f-label" for="f-notes">Anything odd? (optional)</label>
+        <textarea id="f-notes" name="notes" maxlength="2000" rows="3"></textarea>
       </div>
       <hr class="f-sep">
-      <h3 class="facts-h" style="font-size:1rem;margin:1.25rem 0 .25rem">Connect the shelf to the pipeline</h3>
-      <p class="facts-sub">
-        These four let Skylar&rsquo;s pipeline push new books straight to your box,
-        instead of you waiting on a Drive pull &mdash; and instead of anyone
-        having to message you when something goes missing.
-        <strong>Do the three steps on your runbook page first</strong>
-        (<a href="/runbooks/shelf-justin/">Justin&rsquo;s steps</a> &sect;4);
-        these boxes are the last thing, once <code>shelfsync</code> and Tailscale exist.
-        Leave them blank until then &mdash; a half-filled form is treated as not
-        filled in, never as a guess.
-      </p>
+      <h3 class="facts-h" style="font-size:1rem;margin:1.25rem 0 .25rem">Shelf connection</h3>
+      <p class="facts-sub">After <a href="/runbooks/shelf-justin/">Justin&rsquo;s steps</a> &sect;4</p>
       <div class="f-row">
         <label class="f-label" for="f-shelf-host">Tailscale hostname</label>
-        <input id="f-shelf-host" name="shelf_host" maxlength="253" autocomplete="off" spellcheck="false" placeholder="e.g. napling.tail1234.ts.net">
-        <p class="facts-sub">Run <code>tailscale status</code> &mdash; it is the name shown for this box. An IP works too. No <code>https://</code>.</p>
+        <input id="f-shelf-host" name="shelf_host" maxlength="253" autocomplete="off" spellcheck="false" placeholder="name.tail1234.ts.net">
       </div>
       <div class="f-row">
         <label class="f-label" for="f-shelf-path">Library folder</label>
         <input id="f-shelf-path" name="shelf_path" maxlength="400" autocomplete="off" spellcheck="false" placeholder="/media/napling/books">
-        <p class="facts-sub">The real library, <strong>not</strong> the <code>abs</code> shadow tree. Must start with <code>/</code>.</p>
+        <p class="facts-sub">Not the abs folder</p>
       </div>
       <div class="f-row">
         <label class="f-label" for="f-shelf-user">SSH username</label>
         <input id="f-shelf-user" name="shelf_user" maxlength="32" autocomplete="off" spellcheck="false" placeholder="shelfsync">
-        <p class="facts-sub">The user you created in &sect;4 &mdash; lowercase, no spaces. Not your own login, and never <code>root</code>.</p>
+        <p class="facts-sub">The shelfsync user, not root</p>
       </div>
       <div class="f-row">
         <label class="f-label" for="f-shelf-port">SSH port</label>
         <input id="f-shelf-port" name="shelf_ssh_port" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="22">
-        <p class="facts-sub">Leave as <code>22</code> unless you changed it.</p>
       </div>
-      <p class="facts-sub">
-        <strong>Nothing secret goes in this form.</strong> A hostname, a username, a
-        folder and a port are not passwords &mdash; the key that actually opens
-        anything stays on Skylar&rsquo;s machine and is never typed here.
-        Never paste a password or a private key into these boxes.
-      </p>
+      <p class="facts-sub"><strong>Never paste a password or private key here.</strong></p>
       <div class="facts-actions">
         <button id="facts-save" class="btn" type="submit">Save facts</button>
         <span id="facts-status" class="facts-status" role="status" aria-live="polite"></span>

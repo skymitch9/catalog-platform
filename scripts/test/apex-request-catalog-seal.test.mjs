@@ -123,11 +123,9 @@ describe('the key field is rendered only when the browser can seal', () => {
       const keys = keyField(t.dialog);
       assert.equal(keys.length, 1, 'exactly one key field');
       const text = t.dialog.textContent;
-      assert.match(text, /Your Anthropic API key \(optional\)/);
-      // The three facts §6 requires a person to be told, in words.
-      assert.match(text, /sealed in your browser/);
-      assert.match(text, /the owner can never read it/);
-      assert.match(text, /runs on the owner’s key/);
+      assert.match(text, /Your Anthropic key \(optional\)/);
+      // Owner decision 4, 2026-12-31: who can read it and who pays, exactly.
+      assert.ok(text.includes('Skylar can’t read it. It pays for your lookups; blank, Skylar pays.'));
     } finally {
       t.restore();
     }
@@ -161,7 +159,7 @@ describe('an empty key field', () => {
       keyField(t.dialog)[0].value = '   '; // whitespace is empty
       await t.dialog.button('Review').click();
       // The review restates the truth for the blank case.
-      assert.match(t.dialog.textContent, /None — your catalog will run on the owner’s key/);
+      assert.match(t.dialog.textContent, /None: uses Skylar’s key/);
       await t.dialog.button('Submit request').click();
 
       const body = t.fetchStub.bodyOf('POST', '/api/estate/catalogs/requests');
@@ -187,7 +185,7 @@ describe('a filled key field', () => {
       //    from this panel entirely, but the node object must be empty too).
       assert.equal(key.value, '', 'the plaintext was left in the input');
       // 2. the review restates ATTACHED, never the value.
-      assert.match(t.dialog.textContent, /Attached and sealed in this browser/);
+      assert.match(t.dialog.textContent, /Added, sealed/);
       assert.ok(!t.dialog.textContent.includes(CANARY), 'the key reached the review panel');
 
       await t.dialog.button('Submit request').click();
@@ -220,7 +218,7 @@ describe('a filled key field', () => {
 
       assert.ok(t.dialog.button('Review'), 'still on the form — the review step was not reached');
       const outcome = t.dialog.byClass('rc-outcome')[0];
-      assert.match(outcome.textContent, /limit is 512/);
+      assert.match(outcome.textContent, /Too long for a key/);
       assert.match(outcome.textContent, /nothing was sent/);
       assert.equal(
         t.fetchStub.calls.filter((c) => c.method === 'POST').length,
@@ -244,8 +242,7 @@ describe('a filled key field', () => {
       assert.match(pill.textContent, /Requested — pending review/);
       assert.match(pill.textContent, /key provided/);
       assert.ok(!pill.textContent.includes(CANARY));
-      // And the "asked" panel says what happens next, in words.
-      assert.match(t.dialog.textContent, /Your key is attached, sealed/);
+      assert.doesNotMatch(t.dialog.textContent, /not saved/);
     } finally {
       t.restore();
     }
@@ -269,11 +266,10 @@ describe('🔴 an old server that drops the key', () => {
       await t.dialog.button('Submit request').click();
 
       const text = t.dialog.textContent;
-      assert.match(text, /Your request was filed, but the key was not stored/);
-      assert.ok(!/Your key is attached, sealed/.test(text), 'the success sentence must not also appear');
+      assert.match(text, /Sent, but your key was not saved/);
       // ⚠️ And it is not dressed as a failure of THEIRS or as a permissions
       // problem — the request landed and they are told what to do about it.
-      assert.match(text, /Mention it when he reviews the request/);
+      assert.match(text, /Tell Skylar/);
       assert.ok(!t.dom.body.textContent.includes(CANARY));
 
       // The pill must NOT claim a key.
@@ -293,7 +289,7 @@ describe('🔴 an old server that drops the key', () => {
       keyField(t.dialog)[0].value = CANARY;
       await t.dialog.button('Review').click();
       await t.dialog.button('Submit request').click();
-      assert.match(t.dialog.textContent, /the key was not stored/);
+      assert.match(t.dialog.textContent, /your key was not saved/);
     } finally {
       t.restore();
     }
@@ -335,12 +331,12 @@ describe('a Back from the review step', () => {
       t.dialog.button('Back').click();
 
       const text = t.dialog.textContent;
-      assert.match(text, /A key is attached and already sealed — it cannot be shown/);
+      assert.match(text, /Key added\. Type to replace it\./);
       assert.ok(!text.includes(CANARY));
       assert.equal(keyField(t.dialog)[0].value, '', 'the field must come back empty');
 
-      t.dialog.button('Remove the attached key').click();
-      assert.match(t.dialog.textContent, /Removed\. Your catalog will run on the owner’s key\./);
+      t.dialog.button('Remove key').click();
+      assert.match(t.dialog.textContent, /Key removed\./);
 
       await t.dialog.button('Review').click();
       await t.dialog.button('Submit request').click();

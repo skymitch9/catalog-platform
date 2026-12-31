@@ -117,7 +117,7 @@ export async function fetchJSON(url) {
     return { reached: true, httpOk: res.ok, status: res.status, body };
   } catch (err) {
     const timedOut = err && err.name === 'AbortError';
-    return { reached: false, error: timedOut ? 'timed out' : 'network error (offline, or CORS)' };
+    return { reached: false, error: timedOut ? 'timed out' : 'no connection' };
   } finally {
     clearTimeout(timer);
   }
@@ -266,7 +266,7 @@ export function setRowLog(id, log) {
   const count = Array.isArray(log.lines) ? log.lines.length : 0;
   summary.textContent = log.error
     ? `Log: ${log.error}`
-    : `Recent log — last ${count} line${count === 1 ? '' : 's'}, ${ageText}`;
+    : `Log, ${ageText}`;
   details.append(summary);
 
   const meta = document.createElement('p');
@@ -285,7 +285,7 @@ export function setRowLog(id, log) {
     const p = document.createElement('p');
     p.className = 'empty-say';
     // ⚠️ "The log is empty" and "we could not read it" are different sentences.
-    p.textContent = 'The tail carried no lines — the log exists but has nothing recent in it.';
+    p.textContent = 'Log is empty.';
     details.append(p);
   }
 

@@ -52,7 +52,6 @@ import {
   REGISTRY_DOWN_NOTICE,
   catalogForEntry,
   formatSuffix,
-  labelForCatalog,
   labelForEntry,
   loadCatalogs,
 } from '../assets/catalog-registry.js';
@@ -94,7 +93,7 @@ const INDEX_ORIGIN = 'https://index.heygabi.ai';
  *
  * `[]` until the registry lands and `[]` if it could not be read; every
  * renderer degrades to a worded unknown rather than to a database id, and
- * `scopeSentence()` says the directory is unreachable instead of listing five
+ * `registryNote()` says the directory is unreachable instead of listing five
  * unnamed shelves.
  */
 let CATALOGS = [];
@@ -196,12 +195,6 @@ function sourceLabel(source, format) {
   return labelForEntry(CATALOGS, source, format);
 }
 
-/** A scope/visibility id, in words (`games`, not `game` — the two vocabularies
- *  differ in exactly that one place and the registry carries both). */
-function catalogLabel(catalog) {
-  return labelForCatalog(CATALOGS, catalog);
-}
-
 /** "Skylar's library (hardcover)" / "Shared audiobooks" — WHO holds it, in
  *  which format, in one phrase, with the format dropped when the shelf's own
  *  name already implies it. */
@@ -270,36 +263,18 @@ function volumesFrom(data) {
  * is the owner's own example and the most valuable gap the page can show.
  * Starts lower only if the series itself numbers from 0 or below (prequels).
  *
- * Returns `{ gaps, suppressed, reason }`. `suppressed` is not a failure: it
- * is the honest refusal for numbering the page cannot interpret (see
- * GAP_MAX_INDEX / GAP_MAX_ROWS), and the caller prints `reason`.
+ * Returns none for numbering the page cannot interpret (GAP_MAX_INDEX /
+ * GAP_MAX_ROWS): it lists what is held and guesses at nothing.
  */
 function gapPlan(indices) {
-  if (indices.length === 0) return { gaps: [], suppressed: false, reason: '' };
+  if (indices.length === 0) return [];
   const lo = Math.min(1, Math.floor(Math.min(...indices)));
   const hi = Math.floor(Math.max(...indices));
-  if (hi > GAP_MAX_INDEX) {
-    return {
-      gaps: [],
-      suppressed: true,
-      reason:
-        `The numbering here runs to ${hi}, which is high enough that it is probably ` +
-        'not a volume count — so nothing is guessed about missing numbers. Only what the estate holds is listed.',
-    };
-  }
+  if (hi > GAP_MAX_INDEX) return [];
   const present = new Set(indices.map((n) => Math.floor(n)));
   const gaps = [];
   for (let n = lo; n <= hi; n += 1) if (!present.has(n)) gaps.push(n);
-  if (gaps.length > GAP_MAX_ROWS) {
-    return {
-      gaps: [],
-      suppressed: true,
-      reason:
-        `${gaps.length} of the numbers between ${lo} and ${hi} are absent — too sparse to read as a shelf ` +
-        'with holes in it, so nothing is guessed. Only what the estate holds is listed.',
-    };
-  }
-  return { gaps, suppressed: false, reason: '' };
+  return gaps.length > GAP_MAX_ROWS ? [] : gaps;
 }
 
 // ---------------------------------------------------------------------------
@@ -459,7 +434,7 @@ function volumeRow(index, entries, seriesSources) {
   if (missing.length) {
     const gap = document.createElement('span');
     gap.className = 'vol-missed';
-    gap.textContent = `Not in ${joinWords(missing.map(sourceLabel))}.`;
+    gap.textContent = `Not in ${joinWords(missing.map(sourceLabel))}`;
     body.appendChild(gap);
   }
 
@@ -484,13 +459,8 @@ function gapRow(index) {
 
   const title = document.createElement('span');
   title.className = 'hit-title';
-  title.textContent = `Book ${fmtIndex(index)} — nobody in the estate has this one`;
+  title.textContent = `Book ${fmtIndex(index)}: not on your shelves`;
   body.appendChild(title);
-
-  const meta = document.createElement('span');
-  meta.className = 'vol-missed';
-  meta.textContent = 'Not on any shelf you can see, in any format.';
-  body.appendChild(meta);
 
   li.appendChild(body);
   return li;
@@ -509,14 +479,14 @@ function renderSeriesBody(body, data) {
 
   if (data.reason === 'no_catalogs_visible') {
     body.appendChild(
-      noteP('Your account currently has no catalogs visible. An approver can restore them.'),
+      noteP('No catalogs open to you. Ask an approver.'),
     );
     return;
   }
 
   const { numbered, unnumbered, sources } = volumesFrom(data);
   if (numbered.size === 0 && unnumbered.length === 0) {
-    body.appendChild(noteP('Nothing in this series is on a shelf you can see right now.'));
+    body.appendChild(noteP('Nothing here.'));
     return;
   }
 
@@ -527,27 +497,19 @@ function renderSeriesBody(body, data) {
   // beside every result is what made it four.
 
   const indices = [...numbered.keys()].sort((a, b) => a - b);
-  const plan = gapPlan(indices);
+  const gaps = gapPlan(indices);
 
   if (indices.length) {
     const ul = document.createElement('ul');
     ul.className = 'hits';
-    const keys = [...indices, ...plan.gaps].sort((a, b) => a - b);
+    const keys = [...indices, ...gaps].sort((a, b) => a - b);
     for (const key of keys) {
       const entries = numbered.get(key);
       if (entries) ul.appendChild(volumeRow(key, entries, sources));
       else ul.appendChild(gapRow(key));
     }
     body.appendChild(ul);
-    if (plan.suppressed) body.appendChild(noteP(plan.reason));
-    else if (plan.gaps.length) {
-      body.appendChild(
-        noteP(
-          `${plural(plan.gaps.length, 'number is', 'numbers are')} missing between ` +
-            `${fmtIndex(Math.min(...keys))} and ${fmtIndex(Math.max(...keys))} — the dashed rows above.`,
-        ),
-      );
-    }
+    if (gaps.length) body.appendChild(noteP(`${gaps.length} missing`));
   }
 
   // Unnumbered last: a companion volume, a box set or a dice bag with no
@@ -576,20 +538,20 @@ function renderSeriesBody(body, data) {
 
 /** The index's own error vocabulary (universes.js's errorNote, retargeted —
  *  §1e: a person never sees a bare HTTP status). */
-function errorNote(status, errCode, what) {
+function errorNote(errCode) {
   switch (errCode) {
     case 'estate_pending':
-      return 'Your account is awaiting approval. An approver admits new members; nothing more for you to do.';
+      return 'Waiting for an approver to let you in.';
     case 'estate_revoked':
-      return 'Your access has been revoked.';
+      return 'Your access was revoked. Ask an admin.';
     case 'estate_unreachable':
-      return 'The estate directory did not answer, so new admissions cannot be checked right now. Try again shortly.';
+      return 'Could not check your access. Try again shortly.';
     case 'unauthenticated':
-      return 'The index did not accept the sign-in token. Sign out and back in.';
+      return 'Sign out, then sign in again.';
     case 'unknown_series':
-      return 'That series is not on any shelf you can see. It may have been merged into another spelling — reload the page for the current list.';
+      return 'Not found. Reload the list.';
     default:
-      return `Could not load ${what}${errCode ? ` (${errCode})` : ''}. Try again shortly.`;
+      return 'Could not load. Try again shortly.';
   }
 }
 
@@ -606,7 +568,7 @@ function errorNote(status, errCode, what) {
 async function postIndex(path, body) {
   await registryReady;
   const token = await idToken();
-  if (!token) return { error: 'Your sign-in has lapsed — sign in again.' };
+  if (!token) return { error: 'Signed out. Sign in again.' };
   let res;
   try {
     res = await fetch(`${INDEX_ORIGIN}${path}`, {
@@ -615,7 +577,7 @@ async function postIndex(path, body) {
       body: JSON.stringify(body),
     });
   } catch (e) {
-    return { error: 'The index did not answer (network). Try again shortly.' };
+    return { error: 'Could not connect. Try again shortly.' };
   }
   if (!res.ok) {
     let errBody = null;
@@ -637,7 +599,7 @@ async function callIndex(path) {
   // at module scope — so on a warm page this awaits a settled promise.
   await registryReady;
   const token = await idToken();
-  if (!token) return { error: 'Your sign-in has lapsed — sign in again.' };
+  if (!token) return { error: 'Signed out. Sign in again.' };
   let res;
   try {
     res = await fetch(`${INDEX_ORIGIN}${path}`, { headers: { authorization: `Bearer ${token}` } });
@@ -645,7 +607,7 @@ async function callIndex(path) {
     // ⚠️ A CSP-blocked fetch lands HERE, indistinguishable from a dead host —
     // if this ever fires estate-wide, check _headers' /series connect-src
     // before believing the index is down (estate-auth-design.md §1.2).
-    return { error: 'The index did not answer (network). Try again shortly.' };
+    return { error: 'Could not connect. Try again shortly.' };
   }
   if (!res.ok) {
     let errBody = null;
@@ -663,15 +625,9 @@ async function callIndex(path) {
 // The list — fetched once per signed-in session, each row a lazy fetch on expand
 // ---------------------------------------------------------------------------
 
-function scopeSentence(scope) {
-  // ⚠️ With no registry every shelf would render as the same worded unknown,
-  // which reads as five identical shelves rather than as a directory we could
-  // not reach. Say the outage instead — and say it is an outage, not a
-  // permissions problem, because mislabelling one sends people asking for
-  // access they already have.
-  if (!registryOk) return REGISTRY_DOWN_NOTICE;
-  if (!Array.isArray(scope) || scope.length === 0) return '';
-  return `Your view covers ${joinWords(scope.map(catalogLabel))}.`;
+/** With no registry every shelf reads as the same unknown, so say why. */
+function registryNote() {
+  return registryOk ? '' : REGISTRY_DOWN_NOTICE;
 }
 
 function buildRows(list) {
@@ -735,7 +691,7 @@ function buildRows(list) {
 
 async function populate(body, series) {
   body.innerHTML = '';
-  body.appendChild(noteP(`Loading ${series.display_name || series.slug}…`));
+  body.appendChild(noteP('Loading…'));
 
   const r = await callIndex(`/api/series/${encodeURIComponent(series.slug)}`);
   if (r.error) {
@@ -745,7 +701,7 @@ async function populate(body, series) {
   }
   if (r.code !== undefined && r.data === undefined) {
     body.innerHTML = '';
-    body.appendChild(noteP(errorNote(r.status, r.code, 'this series')));
+    body.appendChild(noteP(errorNote(r.code)));
     return;
   }
   renderSeriesBody(body, r.data);
@@ -788,7 +744,7 @@ filterInput.addEventListener('input', applyFilter);
  *
  *   fields absent      → not an approver → no banner, no words, nothing
  *   pending_open === 0 → approver, queue empty → no banner (nothing to say)
- *   pending_open > 0   → the banner, in the Worker's own sentence
+ *   pending_open > 0   → the banner, with the count
  *
  * This page has plenty of auth context — it holds a Firebase user and a
  * bearer token — and deliberately does not use it for this. The index's
@@ -836,15 +792,14 @@ function hidePending() {
 
 /** Renders (or clears) the banner from the list answer the page already has. */
 function renderPending(data) {
-  const detail = data && typeof data.pending_detail === 'string' ? data.pending_detail : '';
   const open = data ? data.pending_open : undefined;
-  if (!detail || !open) {
+  if (!open) {
     hidePending();
     return;
   }
   pendingPath = safePendingPath(data.pending_url);
   pendingOpenCount = Number(open) || 0;
-  pendingDetailEl.textContent = detail;
+  pendingDetailEl.textContent = queueSentence(pendingOpenCount);
   pendingEl.hidden = false;
 }
 
@@ -863,8 +818,8 @@ function renderPending(data) {
  *
  * So the button is here, and the considered part is kept: the survivor is
  * NAMED in the label (never "merge left"), the entry counts are shown so the
- * choice has its evidence beside it, "they are different series" is offered as
- * the equal answer it is, and every refusal is a sentence that says whether the
+ * choice has its evidence beside it, "Keep both" is offered as the equal
+ * answer it is, a merge takes a second tap, and every refusal says whether the
  * estate was down or the account may not act.
  */
 function queueCard(row) {
@@ -877,11 +832,6 @@ function queueCard(row) {
       // number the page loaded with once a row has gone.
       pendingDetailEl.textContent = queueSentence(pendingOpenCount);
       pendingBodyEl.appendChild(noteP(sentence, 'ser-pending-meta'));
-      if (pendingOpenCount === 0) {
-        pendingBodyEl.appendChild(
-          noteP('The queue is empty. Nothing else is waiting on a decision.', 'ser-pending-meta'),
-        );
-      }
     },
   });
 }
@@ -894,7 +844,7 @@ pendingOpenBtn.addEventListener('click', async () => {
   pendingOpenBtn.disabled = true;
   pendingBodyEl.innerHTML = '';
   pendingBodyEl.hidden = false;
-  pendingBodyEl.appendChild(noteP('Reading the queue…', 'ser-pending-meta'));
+  pendingBodyEl.appendChild(noteP('Loading…', 'ser-pending-meta'));
 
   const r = await callIndex(pendingPath);
   pendingOpenBtn.disabled = false;
@@ -911,7 +861,7 @@ pendingOpenBtn.addEventListener('click', async () => {
     // that carries no buttons, rather than shown a control that refuses.
     pendingBodyEl.appendChild(
       noteP(
-        r.code === 'approver_only' ? NOT_APPROVER_NOTE : errorNote(r.status, r.code, 'the confirm queue'),
+        r.code === 'approver_only' ? NOT_APPROVER_NOTE : errorNote(r.code),
         'ser-pending-meta',
       ),
     );
@@ -925,22 +875,13 @@ pendingOpenBtn.addEventListener('click', async () => {
     // The list answer said there were some and the queue says otherwise —
     // somebody resolved them since this page loaded. Said, not hidden.
     pendingBodyEl.appendChild(
-      noteP('Nothing is open any more — the queue was resolved since this page loaded. Reload for the current list.', 'ser-pending-meta'),
+      noteP('Nothing waiting. Reload.', 'ser-pending-meta'),
     );
     pendingLoaded = true;
     return;
   }
 
   for (const row of rows) pendingBodyEl.appendChild(queueCard(row));
-  pendingBodyEl.appendChild(
-    noteP(
-      'Nothing here merges on its own. Keeping a name joins both spellings under it and repoints every ' +
-        'entry; “they are different series” records that they are genuinely two. Either way the decision ' +
-        'is kept, so it is never asked twice — and there is no undo button, only the same decision made ' +
-        'again by hand.',
-      'ser-pending-meta',
-    ),
-  );
   pendingLoaded = true;
 });
 
@@ -958,13 +899,12 @@ async function refreshList() {
     filterWrap.hidden = true;
     hidePending();
     setStatus(
-      'The series view spans every shelf the estate indexes, so it needs a sign-in. ' +
-        'Sign in and this page lists every series you can see — and, inside each one, the volumes nobody has.',
+      'Sign in to see series.',
     );
     return;
   }
 
-  setStatus('Loading the estate’s series…');
+  setStatus('Loading…');
   const r = await callIndex('/api/series');
   if (listedFor !== want) return; // signed out while the request was in flight
   if (r.error) {
@@ -974,7 +914,7 @@ async function refreshList() {
   }
   if (r.code !== undefined && r.data === undefined) {
     hidePending();
-    setStatus(errorNote(r.status, r.code, 'the series list'), 'warn');
+    setStatus(errorNote(r.code), 'warn');
     return;
   }
 
@@ -986,7 +926,7 @@ async function refreshList() {
     seriesList = [];
     listEl.innerHTML = '';
     filterWrap.hidden = true;
-    setStatus('Your account currently has no catalogs visible. An approver can restore them.', 'warn');
+    setStatus('No catalogs open to you. Ask an approver.', 'warn');
     return;
   }
 
@@ -994,13 +934,13 @@ async function refreshList() {
   if (!seriesList.length) {
     listEl.innerHTML = '';
     filterWrap.hidden = true;
-    setStatus(`No series are on a shelf you can see. ${scopeSentence(data.scope)}`.trim());
+    setStatus(`No series yet. ${registryNote()}`.trim());
     return;
   }
 
   const volumes = seriesList.reduce((sum, s) => sum + (s.total || 0), 0);
   const summary = `${plural(seriesList.length, 'series', 'series')}, ${plural(volumes, 'entry', 'entries')}.`;
-  setStatus(`${summary} ${scopeSentence(data.scope)}`.trim());
+  setStatus(`${summary} ${registryNote()}`.trim());
   filterWrap.hidden = false;
   buildRows(seriesList);
 }

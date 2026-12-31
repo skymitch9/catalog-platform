@@ -31,7 +31,6 @@ import { ageOf, str } from './board.js';
 
 export const PROJECT_PREFIX = 'project_';
 const PROJECT_KEY_RE = /^project_[a-z0-9-]{1,40}$/;
-export const NO_DEFAULT_KINDS = new Set(['public', 'access', 'money']);
 export const KNOWN_AGENT_STATES = new Set(['running', 'queued', 'landed', 'failed']);
 export const DELIVERABLES_SHOWN = 5;
 
@@ -71,16 +70,7 @@ export function questionDefault(q) {
   const kind = str(q && q.kind).toLowerCase();
   const proposed = str(q && q.default);
   if (kind === 'reversible' && proposed) return { text: `If you don't answer: ${proposed}`, hasDefault: true };
-  if (NO_DEFAULT_KINDS.has(kind)) {
-    return { text: `Waiting on you — no default (${kind} choices never get one)`, hasDefault: false };
-  }
-  if (proposed) {
-    return {
-      text: 'Waiting on you — no default (one was proposed, but only a question marked reversible may have one)',
-      hasDefault: false,
-    };
-  }
-  return { text: 'Waiting on you — no default', hasDefault: false };
+  return { text: 'Waiting on you', hasDefault: false };
 }
 
 /**
@@ -92,8 +82,8 @@ export function updatedLine(stampIso, section, nowMs) {
   const byWorker = ageOf(stampIso, nowMs);
   if (byWorker) return { text: `updated ${byWorker}`, source: 'worker' };
   const byPush = ageOf(section && section.updated_at, nowMs);
-  if (byPush) return { text: `updated ${byPush} — by the project's own clock; the board has no stamp for it`, source: 'push' };
-  return { text: 'update time unknown — neither the board nor the push carried one', source: 'none' };
+  if (byPush) return { text: `updated ${byPush}`, source: 'push' };
+  return { text: 'update time unknown', source: 'none' };
 }
 
 /** Newest first; rows with no readable time sink, never dropped. */
@@ -140,7 +130,7 @@ export function agentRow(raw, nowMs) {
   if (str(a.id)) bits.push(`id ${str(a.id)}`);
   if (typeof a.tokens === 'number' && Number.isFinite(a.tokens)) bits.push(`${a.tokens.toLocaleString()} tokens`);
   if (bits.length) body.append(el('p', 'agent-meta', bits.join(' · ')));
-  else if (!str(a.started_at)) body.append(el('p', 'agent-meta', 'no start time in the push'));
+  else if (!str(a.started_at)) body.append(el('p', 'agent-meta', 'no start time'));
   li.append(body);
   return li;
 }
@@ -157,14 +147,14 @@ function panel(title, count, tone) {
 /** The absent-vs-empty sentence for one list field, or null when it has rows. */
 function listSilence(section, field, absent, empty) {
   if (!(field in section)) return absent;
-  if (!Array.isArray(section[field])) return `This push's "${field}" is not a list, so it cannot be shown.`;
+  if (!Array.isArray(section[field])) return 'Unreadable.';
   return section[field].length ? null : empty;
 }
 
 function progressPanel(section, nowMs) {
   const list = Array.isArray(section.agents) ? section.agents : [];
   const box = panel('Progress', list.filter((a) => str(a && a.state) === 'running').length);
-  const silence = listSilence(section, 'agents', 'The last push did not list agents.', 'Nothing running — the last push listed no agents.');
+  const silence = listSilence(section, 'agents', 'Agents: unknown.', 'Nothing running.');
   if (silence) {
     box.append(el('p', 'empty-say', silence));
     return box;
@@ -178,7 +168,7 @@ function progressPanel(section, nowMs) {
 function stuckPanel(section, nowMs) {
   const list = Array.isArray(section.stuck) ? section.stuck : [];
   const box = panel('Stuck', list.length, list.length ? 'warn' : '');
-  const silence = listSilence(section, 'stuck', 'The last push did not say whether anything is stuck.', 'Nothing stuck.');
+  const silence = listSilence(section, 'stuck', 'Stuck: unknown.', 'Nothing stuck.');
   if (silence) {
     box.append(el('p', 'empty-say', silence));
     return box;
@@ -200,7 +190,7 @@ function stuckPanel(section, nowMs) {
 function questionsPanel(section, nowMs) {
   const list = Array.isArray(section.questions) ? section.questions : [];
   const box = panel('Needs you', list.length, list.length ? 'accent' : '');
-  const silence = listSilence(section, 'questions', 'The last push did not list questions.', 'Nothing waiting on you.');
+  const silence = listSilence(section, 'questions', 'Questions: unknown.', 'Nothing waiting on you.');
   if (silence) {
     box.append(el('p', 'empty-say', silence));
     return box;
@@ -209,7 +199,7 @@ function questionsPanel(section, nowMs) {
   for (const raw of list) {
     const q = obj(raw) || {};
     const li = el('li', 'proj-item proj-question');
-    const head = el('p', 'proj-what', str(q.text) || '(the push carried no question text)');
+    const head = el('p', 'proj-what', str(q.text) || 'No question text');
     li.append(head);
     const kind = str(q.kind).toLowerCase();
     const def = questionDefault(q);
@@ -241,7 +231,7 @@ function deliverableItem(raw, nowMs) {
 function latestPanel(section, nowMs) {
   const list = Array.isArray(section.deliverables) ? newestFirst(section.deliverables, 'at') : [];
   const box = panel('Latest', 0);
-  const silence = listSilence(section, 'deliverables', 'The last push did not list deliverables.', 'Nothing delivered yet.');
+  const silence = listSilence(section, 'deliverables', 'Latest: unknown.', 'Nothing delivered yet.');
   if (silence) {
     box.append(el('p', 'empty-say', silence));
     return box;
@@ -282,7 +272,7 @@ export function projectGroup(entry, stampIso, nowMs) {
   card.append(head);
 
   if (!s) {
-    card.append(el('p', 'empty-say', `The "${entry.key}" section is not an object, so it cannot be read — the project's next push will replace it.`));
+    card.append(el('p', 'empty-say', 'Unreadable.'));
     return card;
   }
   const grid = el('div', 'proj-panels');
@@ -321,13 +311,7 @@ export function renderProjects(mount, board, stamps, nowMs = Date.now()) {
   mount.replaceChildren();
   const entries = projectEntries(board);
   if (!entries.length) {
-    mount.append(
-      el(
-        'p',
-        'empty-say',
-        'No project has pushed a card yet. Each repo’s session publishes its own with scripts/push-project-board.mjs.',
-      ),
-    );
+    mount.append(el('p', 'empty-say', 'No projects yet.'));
     return;
   }
   mount.append(el('p', 'proj-summary', summaryLine(entries)));
@@ -340,6 +324,6 @@ export function renderProjects(mount, board, stamps, nowMs = Date.now()) {
 export function sayProjectsUnavailable(mount, status) {
   if (!mount) return;
   if (status === 'never') {
-    mount.replaceChildren(el('p', 'empty-say', 'Nothing has been pushed to the board yet, so no project cards exist — not "no projects".'));
+    mount.replaceChildren(el('p', 'empty-say', 'No projects yet.'));
   }
 }

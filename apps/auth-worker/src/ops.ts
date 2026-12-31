@@ -180,10 +180,9 @@ const PIPELINE_BUSY_STATES = new Set(['running', 'deferred', 'blocked']);
 export function pipelineBusyReason(statusDoc: unknown): string | null {
   const state = decodeStringField(statusDoc, 'state');
   if (state === null || !PIPELINE_BUSY_STATES.has(state)) return null;
-  const trigger = decodeStringField(statusDoc, 'trigger') ?? 'unknown';
-  const since = decodeStringField(statusDoc, 'startedAt') ?? decodeStringField(statusDoc, 'updatedAt');
-  const sinceText = since ? ` since ${since}` : '';
-  return `The pipeline is currently ${state} (trigger=${trigger})${sinceText} — try again once it finishes. Watch the Pipeline row above.`;
+  return state === 'running'
+    ? 'Pipeline running. Try again when it finishes.'
+    : 'A run is already going or waiting. Try again later.';
 }
 
 /**
@@ -274,10 +273,7 @@ opsRoutes.post('/estate/ops/pipeline', requireDevops(), async (c) => {
   return c.json({
     requested: true,
     requestedAt: nowIso,
-    detail:
-      'Requested — the home machine checks every ~3 minutes, so it starts within ~3 min ' +
-      '(or is skipped if a run is already going or the cooldown is active). Watch the ' +
-      'Pipeline row on this page: pipeline_status/current flips to "running" on pickup.',
+    detail: 'Requested. Starts within a few minutes.',
   });
 });
 
@@ -340,15 +336,11 @@ opsRoutes.post('/estate/ops/pipeline/step', requireDevops(), async (c) => {
     JSON.stringify({ evt: 'pipeline_step_requested', actor: actor.email, step, requestedAt: nowIso }),
   );
 
-  const label = PIPELINE_STEPS[step].label;
   return c.json({
     requested: true,
     step,
     requestedAt: nowIso,
-    detail:
-      `Requested step "${label}" — the home machine checks every ~3 minutes, so it starts ` +
-      'within ~3 min (or is skipped if a run is already going or the cooldown is active). ' +
-      'Watch the Pipeline row: pipeline_status/current flips to "running" on pickup.',
+    detail: 'Requested. Starts within a few minutes.',
   });
 });
 
@@ -396,11 +388,7 @@ opsRoutes.post('/estate/ops/pipeline/force-upload', requireDevops(), async (c) =
   return c.json({
     requested: true,
     requestedAt: nowIso,
-    detail:
-      'Requested — the home machine will check whether the shelf server is configured and ' +
-      'reachable and report honestly either way (it may not be built yet). Watch the "Shelf ' +
-      'upload" row for the result; this only confirms the request was queued, not that ' +
-      'anything moved.',
+    detail: 'Requested. Starts within a few minutes.',
   });
 });
 
@@ -1023,28 +1011,24 @@ function recurringRefusal(raw: unknown): { error: string; detail: string } {
   if (!cleanDays(o.days)) {
     return {
       error: 'invalid_recurring_days',
-      detail: 'Pick at least one day of the week for this blocker.',
+      detail: 'Pick at least one day.',
     };
   }
   if (!isHhMm(o.from) || !isHhMm(o.until)) {
     return {
       error: 'invalid_recurring_time',
-      detail: 'Both times need to be a real time of day, like 6:30 PM. Set the start and the end, then add it.',
+      detail: 'Set both times.',
     };
   }
   if (o.from === o.until) {
     return {
       error: 'recurring_zero_length',
-      detail:
-        'A blocker that starts and ends at the same time means nothing — it could be no minutes or ' +
-        'the whole day, and the home machine refuses it rather than guess. Pick an end time that is ' +
-        'different from the start. (To block from an evening into the next morning, set the end ' +
-        'EARLIER than the start — 10:00 PM to 2:00 AM, say.)',
+      detail: 'Start and end cannot be the same time.',
     };
   }
   return {
     error: 'invalid_recurring_window',
-    detail: 'That blocker could not be read. Pick the days and both times again.',
+    detail: 'Not saved. Pick the days and times again.',
   };
 }
 
@@ -1100,9 +1084,7 @@ export function nextIngestionControl(input: {
   if (input.mode !== undefined && input.mode !== null && !isPauseMode(input.mode)) {
     return {
       error: 'invalid_pause_mode',
-      detail:
-        'That pause choice was not recognised. Pick “Stop all work until unpaused” or ' +
-        '“Let the scheduled window continue” and try again.',
+      detail: 'Not saved. Pick a pause option again.',
     };
   }
   const requestedMode = normalisePauseMode(input.mode);
@@ -1146,10 +1128,7 @@ export function nextIngestionControl(input: {
     if (!ids.length) {
       return {
         error: 'no_book_ids',
-        detail:
-          dropped > 0
-            ? 'None of those book ids could be read. Pick the books again and retry.'
-            : 'No books were named, so there is nothing to do.',
+        detail: dropped > 0 ? 'That book could not be read. Reload and try again.' : 'Pick at least one book.',
       };
     }
     const field = input.action === 'requeue' ? 'requeue' : 'priority_front';
@@ -1199,9 +1178,7 @@ export function nextIngestionControl(input: {
     if (next.recurring_windows.length >= MAX_RECURRING_WINDOWS) {
       return {
         error: 'too_many_recurring_windows',
-        detail:
-          `There are already ${MAX_RECURRING_WINDOWS} recurring blockers, which is all the home ` +
-          'machine will read. Delete one you no longer need, then add this.',
+        detail: `${MAX_RECURRING_WINDOWS} blockers is the most. Delete one first.`,
       };
     }
     return { control: { ...next, recurring_windows: [...next.recurring_windows, win] } };
@@ -1212,9 +1189,7 @@ export function nextIngestionControl(input: {
     if (!name) {
       return {
         error: 'invalid_process',
-        detail:
-          'Type the program’s name as Windows lists it — the image name, like “Wow.exe”. ' +
-          `It cannot be blank or longer than ${MAX_CONTROL_ENTRY_CHARS} characters.`,
+        detail: 'Add the program file, like Wow.exe.',
       };
     }
     const key = name.toLowerCase();
@@ -1234,9 +1209,7 @@ export function nextIngestionControl(input: {
     if (next.exempt_processes.length >= MAX_EXEMPT_PROCESSES) {
       return {
         error: 'too_many_exempt_processes',
-        detail:
-          `There are already ${MAX_EXEMPT_PROCESSES} programs on the do-not-disturb list, which is ` +
-          'all the home machine will read. Delete one, then add this.',
+        detail: `${MAX_EXEMPT_PROCESSES} programs is the most. Delete one first.`,
       };
     }
     return { control: { ...next, exempt_processes: [...next.exempt_processes, name] } };
@@ -1318,13 +1291,13 @@ export function nextIngestionControl(input: {
   if (!Number.isFinite(until)) {
     return {
       error: 'invalid_until',
-      detail: 'That time could not be read. Pick a date and time and try again.',
+      detail: 'Pick a date and time.',
     };
   }
   if (until <= now) {
     return {
       error: 'until_in_the_past',
-      detail: 'That time has already passed — pick a time in the future.',
+      detail: 'That time has passed. Pick a later one.',
     };
   }
   const untilIso = new Date(until).toISOString();
@@ -1428,7 +1401,7 @@ opsRoutes.post('/estate/ops/ingestion', requireDevops(), async (c) => {
   const action = body?.action;
   if (!isIngestionAction(action)) {
     return c.json(
-      { error: 'invalid_action', detail: 'Unknown control.', choices: INGESTION_ACTIONS },
+      { error: 'invalid_action', detail: 'Not saved. Reload and try again.', choices: INGESTION_ACTIONS },
       400,
     );
   }
@@ -1571,98 +1544,46 @@ opsRoutes.post('/estate/ops/ingestion', requireDevops(), async (c) => {
 });
 
 /**
- * The one sentence the page shows after a write. ⚠️ EVERY LIST ACTION SAYS
- * "NOT YET DONE", because that is the truth: this Worker wrote a line in a
- * document, and the home machine acts on it at the top of its next run. A
- * control that reported "re-queued" the instant the write returned would be
- * claiming an outcome it has no way to observe — the same silent-optimism
- * failure the /status pages exist to end.
+ * The one short line the page shows after a write. It never says a book was
+ * retried or a run started: this Worker only wrote a line in a document, and
+ * the home machine acts on it at the top of its next run.
  */
 export function ingestionActionDetail(action: IngestionAction, control: IngestionControl): string {
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
   switch (action) {
     case 'requeue':
-      return (
-        `${control.requeue.length} book${control.requeue.length === 1 ? '' : 's'} now queued for retry. ` +
-        'Nothing has been retried yet — the home machine applies the list at the start of its next ' +
-        'run (it checks every 30 minutes) and clears each id as it acts on it. A book that already ' +
-        'succeeded is left alone, and an id it does not recognise is dropped and logged.'
-      );
+      return `${count(control.requeue.length, 'book')} will be retried on the next run.`;
     case 'priority_front':
-      return (
-        `${control.priority_front.length} entr${control.priority_front.length === 1 ? 'y' : 'ies'} at the front of the queue. ` +
-        'This is a standing preference, not a one-off: it stays until you clear it. It changes what ' +
-        'gets asked FIRST and waives no guard — the window, the pause, the GPU and CPU guards and the ' +
-        'deadline all still apply.'
-      );
+      return `${count(control.priority_front.length, 'book')} at the front of the queue.`;
     case 'priority_front_clear':
-      return 'The priority list is empty. The queue goes back to its ordinary tier order. Any pending retry requests were left alone.';
-    // ⚠️ The pause actions report WHICH of the two answers landed, in the
-    // owner's own words. A pause that reported only "Saved" would leave the
-    // one thing he was just asked to decide invisible — and the two outcomes
-    // differ by whether the machine runs tonight.
-    // ⚠️ SPLIT FROM `pause` ON 2026-09-01, when the picked time became a
-    // CEILING. The two used to share a sentence and must not any more: one of
-    // them is released by a free GPU and the other is not.
+      return 'Priority list cleared.';
+    // ⚠️ The pause actions say WHICH pause landed: a timed one can end early,
+    // and one kind lets the nightly run through.
     case 'pause_until':
-      return (
-        (control.pause_mode === 'manual_only'
-          ? 'Paused for work started by hand — the scheduled 12am–8am window may continue. '
-          : 'Paused. ') +
-        'The time you picked is the LATEST it can last, not a promise: it also releases as soon ' +
-        'as the GPU has been quiet for about four minutes, or when the 12am window opens — ' +
-        'whichever comes first. Use “Pause until I unpause” if it has to survive all three.'
-      );
+      return control.pause_mode === 'manual_only'
+        ? 'Paused for runs you start. May end sooner.'
+        : 'Paused. May end sooner.';
     case 'pause':
       return control.pause_mode === 'manual_only'
-        ? 'Paused — but the scheduled 12am–8am window may continue. Work started by hand is refused ' +
-            'until you press Resume; the nightly run proceeds as if nothing were paused.'
-        : 'Paused — all work is stopped until you press Resume. Nothing overrides this: not the ' +
-            'scheduled 12am–8am window, not a run started by hand.';
-    // ⚠️ THE SOFT PAUSE'S SENTENCE MUST SAY "AT LATEST", because its timer is
-    // a CEILING and not a promise: the GPU going quiet releases it earlier,
-    // and an owner who read "paused until midnight" and found books running
-    // at 9pm would rightly stop trusting this card.
+        ? 'Paused for runs you start. The nightly run goes ahead.'
+        : 'Paused until you press Resume.';
     case 'pause_for_now':
-      return (
-        'Paused for now. It releases itself as soon as the GPU has been quiet for about four ' +
-        'minutes — and at the latest when tonight’s 12am window opens. Nothing runs while it ' +
-        'waits: not the CPU work either. Press Resume if you want it to stay paused past that.'
-      );
+      return 'Paused. Ends itself when the PC is free.';
     case 'recurring_add':
-      return (
-        `${control.recurring_windows.length} recurring blocker${control.recurring_windows.length === 1 ? '' : 's'} set. ` +
-        'A blocker is absolute while it is in force — no GPU reading releases it and the nightly ' +
-        '12am–8am window does not override it, so a blocker that overlaps those hours stops the ' +
-        'scheduled run for the overlap. The home machine picks the list up before its next book.'
-      );
+      return `Saved. ${count(control.recurring_windows.length, 'blocker')} set.`;
     case 'recurring_delete':
-      return (
-        `${control.recurring_windows.length} recurring blocker${control.recurring_windows.length === 1 ? '' : 's'} left. ` +
-        'Deleting one does not start anything — it only stops that blocker from refusing starts ' +
-        'from now on. A book already running was never affected either way.'
-      );
+      return `Deleted. ${count(control.recurring_windows.length, 'blocker')} left.`;
     case 'exempt_add':
-      return (
-        `${control.exempt_processes.length} program${control.exempt_processes.length === 1 ? '' : 's'} on the do-not-disturb list. ` +
-        'While any of them is running the machine counts as in use and NOTHING new starts — window ' +
-        'or no window, GPU or CPU. A book already being transcribed is not killed. The name is ' +
-        'matched against the running programs exactly, ignoring capitals, so it has to be the ' +
-        'name Windows uses (“Wow.exe”, not “World of Warcraft”).'
-      );
+      return `Saved. ${count(control.exempt_processes.length, 'program')} listed.`;
     case 'exempt_delete':
-      return (
-        `${control.exempt_processes.length} program${control.exempt_processes.length === 1 ? '' : 's'} left on the do-not-disturb list. ` +
-        'That program no longer stops a start. Everything else — the pause, the blockers, the ' +
-        'window and the GPU guard — is unchanged.'
-      );
+      return `Deleted. ${count(control.exempt_processes.length, 'program')} left.`;
     case 'start_now':
-      return (
-        'Cleared the pause, the pause timer and the don’t-check timer. Scheduled quiet hours were ' +
-        'deliberately NOT touched — if one is in force right now it still blocks the start, and the ' +
-        'card above says so. Ingestion is allowed to start, which is not the same as starting: the ' +
-        'home machine checks every 30 minutes and the machine guards still apply.'
-      );
+      return 'Pause cleared. Blockers still apply.';
+    case 'dont_check_until':
+      return 'Paused. Nothing starts before then.';
+    case 'resume':
+      return 'Resumed.';
     default:
-      return 'Saved. The home machine reads this document before every book.';
+      return 'Saved.';
   }
 }

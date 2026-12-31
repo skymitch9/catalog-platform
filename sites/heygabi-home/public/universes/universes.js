@@ -276,9 +276,9 @@ function metaBits(row) {
   // no one owner and says "shared" rather than an empty name — which is the
   // whole distinction the rule draws.
   const holder = catalogForEntry(CATALOGS, row.source, row.format);
-  if (holder) bits.push(holder.shared ? 'shared' : holder.owner ? `${holder.owner}’s` : 'holder not recorded');
+  if (holder) bits.push(holder.shared ? 'shared' : holder.owner ? `${holder.owner}’s` : 'owner unknown');
   if (row.kind && row.kind !== 'base') bits.push(row.kind);
-  if (row.parent_source_id) bits.push('belongs with a base game');
+  if (row.parent_source_id) bits.push('expansion');
   if (row.series) bits.push(row.series_index != null ? `${row.series} #${row.series_index}` : row.series);
   if (row.year) bits.push(String(row.year));
   if (row.publisher) bits.push(row.publisher);
@@ -401,7 +401,7 @@ function renderUniverseBody(body, data) {
   if (data.reason === 'no_catalogs_visible') {
     const p = document.createElement('p');
     p.className = 'uni-note';
-    p.textContent = 'Your account currently has no catalogs visible. An approver can restore them.';
+    p.textContent = 'No catalogs open to you. Ask an approver.';
     body.appendChild(p);
     return;
   }
@@ -409,15 +409,10 @@ function renderUniverseBody(body, data) {
   if (!data.matches.length) {
     const p = document.createElement('p');
     p.className = 'uni-note';
-    p.textContent = `Nothing in any catalog sits in ${data.universe} right now.`;
+    p.textContent = 'Nothing here yet.';
     body.appendChild(p);
     return;
   }
-
-  // ⚠️ The per-result "wanted, not owned" caveat was emitted here until
-  // 2026-09-07 — grey-paragraph audit item 187, one of FOUR estate copies of
-  // one sentence. The SURVIVING copy is series/index.html's footer. Do not
-  // re-add it per result.
 
   // Games vs everything-else — see isGameRow() for why the book side is a
   // COMPLEMENT rather than a second allow-list (`library2`, 2026-09-05), and
@@ -449,16 +444,15 @@ function renderUniverseBody(body, data) {
 function errorNote(status, errCode) {
   switch (errCode) {
     case 'estate_pending':
-      return 'Your account is awaiting approval. An approver admits new members; nothing more for you to do.';
+      return 'Waiting for an approver to let you in.';
     case 'estate_revoked':
-      return 'Your access has been revoked.';
+      return 'Your access was revoked. Ask an admin.';
     case 'estate_unreachable':
-      return 'The estate directory did not answer, so new admissions cannot be checked right now. Try again shortly.';
+      return 'Could not check your access. Try again shortly.';
     case 'unauthenticated':
-      return 'The index did not accept the sign-in token. Sign out and back in.';
+      return 'Sign out, then sign in again.';
     default:
-      // §1e: never a bare HTTP status alone.
-      return `Could not load this universe${errCode ? ` (${errCode})` : ''}. Try again shortly.`;
+      return 'Could not load. Try again shortly.';
   }
 }
 
@@ -512,7 +506,7 @@ async function populate(body, name, stillCurrent) {
     body.innerHTML = '';
     const p = document.createElement('p');
     p.className = 'uni-note';
-    p.textContent = `The universe view spans every shelf, so it needs a sign-in. Sign in to see everything in ${name}.`;
+    p.textContent = `Sign in to see ${name}.`;
     body.appendChild(p);
     return;
   }
@@ -520,7 +514,7 @@ async function populate(body, name, stillCurrent) {
   body.innerHTML = '';
   const loading = document.createElement('p');
   loading.className = 'uni-note';
-  loading.textContent = `Loading ${name}…`;
+  loading.textContent = 'Loading…';
   body.appendChild(loading);
 
   const token = await idToken();
@@ -529,7 +523,7 @@ async function populate(body, name, stillCurrent) {
     body.innerHTML = '';
     const p = document.createElement('p');
     p.className = 'uni-note';
-    p.textContent = 'Your sign-in has lapsed — sign in again.';
+    p.textContent = 'Signed out. Sign in again.';
     body.appendChild(p);
     return;
   }
@@ -550,7 +544,7 @@ async function populate(body, name, stillCurrent) {
     body.innerHTML = '';
     const p = document.createElement('p');
     p.className = 'uni-note';
-    p.textContent = 'The index did not answer (network). Try again shortly.';
+    p.textContent = 'Could not connect. Try again shortly.';
     body.appendChild(p);
     return;
   }
@@ -589,8 +583,8 @@ buildRows();
 //
 // ⚠️ SO `approved` IS NOT `done`, AND THIS PAGE MUST NEVER DRAW IT AS DONE.
 // Between a yes and a build the estate is in a state where a person has been
-// told yes and nothing exists. The chip reads "approved — waiting on the next
-// build" for exactly that window.
+// told yes and nothing exists. The chip says it is not built yet for
+// exactly that window.
 // ===========================================================================
 
 /**
@@ -636,9 +630,8 @@ async function authedJson(origin, path, init) {
   return { kind: 'answered', status: res.status, ok: res.ok, body: body || {} };
 }
 
-/** Refusal wording, per the design's §3.5. Every one says what happened, what
- *  it needs, and how to get it — and the SERVER's own sentence wins whenever it
- *  sent one, so the two never drift. */
+/** Refusal wording, per the design's §3.5. Every one says what happened
+ *  and how to get past it, in one line. */
 function standingFrom(answer) {
   if (answer.kind === 'lapsed') return { kind: 'lapsed' };
   if (answer.kind === 'network') return { kind: 'unreachable' };
@@ -651,16 +644,15 @@ function standingFrom(answer) {
       note: answer.body.error ? answer.body.detail : null,
     };
   }
-  const detail = typeof answer.body.detail === 'string' ? answer.body.detail : null;
   switch (answer.body.error) {
     case 'unauthenticated':
       return { kind: 'anon' };
     case 'estate_pending':
-      return { kind: 'refused', detail: detail || 'Your estate membership is still awaiting approval, so requests are closed for now. The owner sees your name on /admin.' };
+      return { kind: 'refused', detail: 'Waiting for an approver to let you in.' };
     case 'estate_revoked':
-      return { kind: 'refused', detail: detail || 'Your estate access was revoked. Ask the owner.' };
+      return { kind: 'refused', detail: 'Your access was revoked. Ask an admin.' };
     case 'estate_unknown':
-      return { kind: 'refused', detail: detail || 'The estate directory has no record of this account yet.' };
+      return { kind: 'refused', detail: 'Account not found. Ask the owner.' };
     default:
       return { kind: 'unreachable' };
   }
@@ -763,13 +755,13 @@ function renderRequestChrome() {
   requestEl.hidden = false;
 
   if (standing.kind === 'lapsed') {
-    requestChromeEl.appendChild(note('Your sign-in has lapsed — sign in again to ask for a verse.'));
+    requestChromeEl.appendChild(note('Signed out. Sign in again.'));
     return;
   }
   if (standing.kind === 'unreachable') {
     // 🔴 An outage, said as an outage. Never as a permissions problem.
     requestChromeEl.appendChild(
-      note('Couldn’t reach the estate directory — that’s an outage, not a permissions problem. Try again in a minute.'),
+      note('Could not connect. Try again shortly.'),
     );
     return;
   }
@@ -799,19 +791,12 @@ function renderRequestChrome() {
   cta.appendChild(btn);
   requestChromeEl.appendChild(cta);
 
-  requestChromeEl.appendChild(
-    note(
-      'A verse is a decision the owner records in the estate’s universe list, so this asks him rather than ' +
-        'adding one. Even a yes takes a rebuild of both catalogs before it shows up here.',
-      'uni-cta-note',
-    ),
-  );
   if (standing.note) requestChromeEl.appendChild(note(standing.note, 'uni-cta-note'));
 }
 
 /** One repeatable list of text inputs. No comma-splitting: a series name with a
  *  comma in it is a real thing, and splitting on one corrupts it silently. */
-function repeatField(labelText, hintText, listId) {
+function repeatField(labelText, listId) {
   const wrap = document.createElement('div');
   wrap.className = 'uni-field';
   const label = document.createElement('span');
@@ -852,7 +837,6 @@ function repeatField(labelText, hintText, listId) {
   more.textContent = '+ add another';
   more.addEventListener('click', () => addRow('').focus());
 
-  if (hintText) wrap.appendChild(note(hintText, 'uni-hint'));
   wrap.appendChild(more);
 
   return {
@@ -917,20 +901,19 @@ function openForm() {
     check.hidden = false;
     if (v.kind === 'exists') {
       check.dataset.tone = 'block';
-      check.textContent = `${v.universe} already exists — it is in the list below.`;
+      check.textContent = 'Already here.';
     } else if (v.kind === 'alias') {
       // ⚠️ THE CASE A NAIVE CHECK MISSES, and the common one.
       check.dataset.tone = 'block';
-      check.textContent = `That’s a spelling of ${v.universe} — the estate already has it under that name.`;
+      check.textContent = `Same as ${v.universe}.`;
     } else if (v.near.length) {
       // ⚠️ A WARNING, NEVER A BLOCK. Marvel, Disney and Star Wars are three
       // universes the owner deliberately split apart; a veto here would have
       // refused two of them.
       check.dataset.tone = 'warn';
-      check.textContent = `Close to ${v.near.join(', ')}. Still a different verse? Say so in the reason and carry on.`;
+      check.textContent = `Close to ${v.near.join(', ')}.`;
     } else {
-      check.dataset.tone = 'ok';
-      check.textContent = 'No universe by that name yet.';
+      check.hidden = true;
     }
   });
 
@@ -940,27 +923,16 @@ function openForm() {
   panel.appendChild(datalist);
   const series = repeatField(
     'Series',
-    // §6 Q5: the suggestions are visibility-scoped by design, so the hint says
-    // so rather than letting somebody wonder why a series is missing. Free text
-    // is accepted — a series the estate does not hold yet is a legitimate
-    // answer, and often the whole reason for asking.
-    'Series from the catalogs you can see; type anything else freely.',
     'uni-series-options',
   );
   panel.appendChild(series.el);
   void loadSeriesSuggestions(datalist);
 
   // --- the two rarer lists -------------------------------------------------
-  const titles = repeatField(
-    'Also these exact titles',
-    'For a standalone that belongs to the verse but sits in no series.',
-  );
+  const titles = repeatField('Extra titles (optional)');
   panel.appendChild(titles.el);
 
-  const notSeries = repeatField(
-    'Deliberately NOT',
-    'Anything that looks like it belongs and does not — worth saying, because somebody will otherwise add it later.',
-  );
+  const notSeries = repeatField('Deliberately NOT');
   panel.appendChild(notSeries.el);
 
   // --- why -----------------------------------------------------------------
@@ -980,7 +952,6 @@ function openForm() {
   whyLabel.textContent = 'Why (required)';
   const whyInput = document.createElement('textarea');
   whyInput.className = 'uni-textarea';
-  whyInput.placeholder = 'What makes these one fiction, and why is it worth grouping?';
   whyField.append(whyLabel, whyInput);
   panel.appendChild(whyField);
 
@@ -990,7 +961,7 @@ function openForm() {
   const submit = document.createElement('button');
   submit.type = 'button';
   submit.className = 'find-btn';
-  submit.textContent = 'Ask the owner';
+  submit.textContent = 'Send';
   const outcome = document.createElement('p');
   outcome.className = 'uni-check';
   outcome.hidden = true;
@@ -1005,13 +976,13 @@ function openForm() {
 
   submit.addEventListener('click', async () => {
     const name = nameInput.value.trim();
-    if (!name) return say('A verse needs a name.', 'block');
+    if (!name) return say('Add a name.', 'block');
     if (blocked) return say(check.textContent, 'block');
     if (whyInput.value.trim().length < 10) {
-      return say('Say why this verse should exist — at least ten characters. The owner is being asked to make a decision.', 'block');
+      return say('Add a reason, at least ten characters.', 'block');
     }
     submit.disabled = true;
-    say('Asking…', 'ok');
+    say('Sending…', 'ok');
     const answer = await authedJson(AUTH_ORIGIN, '/api/estate/universes/requests', {
       method: 'POST',
       body: JSON.stringify({
@@ -1024,22 +995,22 @@ function openForm() {
     });
     submit.disabled = false;
 
-    if (answer.kind === 'lapsed') return say('Your sign-in has lapsed — sign in again.', 'block');
+    if (answer.kind === 'lapsed') return say('Signed out. Sign in again.', 'block');
     if (answer.kind === 'network') {
-      return say('Couldn’t reach the estate directory — that’s an outage, not a permissions problem. Try again in a minute.', 'block');
+      return say('Could not connect. Try again shortly.', 'block');
     }
     if (!answer.ok) {
       // ⚠️ THE SERVER'S OWN SENTENCE, VERBATIM. It knows the alias map, it knows
       // whether somebody else already asked, and a second copy of that wording
       // here would be a second thing to keep in step. Never a bare status.
-      return say(answer.body.detail || 'That request was not accepted. Try again shortly.', 'block');
+      return say(answer.body.detail || 'Not sent. Try again shortly.', 'block');
     }
 
     formOpen = false;
     formEl.hidden = true;
     formEl.innerHTML = '';
     renderRequestChrome();
-    setStatus(answer.body.detail || 'Asked. The owner decides.', '');
+    setStatus('Sent. The owner decides.', '');
     await loadRequestSurface();
   });
 
@@ -1054,7 +1025,7 @@ function chipText(row) {
     case 'pending':
       return 'pending';
     case 'approved':
-      return row.stale ? `approved ${row.age_days} days ago, not yet in a build` : 'approved — waiting on the next build';
+      return 'Approved, not built yet';
     case 'declined':
       return 'declined';
     case 'withdrawn':
@@ -1088,7 +1059,7 @@ function renderPending() {
   pendingEl.hidden = false;
 
   const h = document.createElement('h2');
-  h.textContent = standing.kind === 'approver' ? 'Waiting on a decision — every request' : 'Waiting on a decision';
+  h.textContent = 'Waiting';
   pendingEl.appendChild(h);
 
   const ul = document.createElement('ul');
@@ -1154,8 +1125,8 @@ function renderPending() {
         if (answer.kind !== 'answered' || !answer.ok) {
           setStatus(
             answer.kind === 'network'
-              ? 'Couldn’t reach the estate directory — that’s an outage, not a permissions problem.'
-              : (answer.body && answer.body.detail) || 'That could not be withdrawn.',
+              ? 'Could not connect. Try again shortly.'
+              : (answer.body && answer.body.detail) || 'Not withdrawn. Try again.',
             'warn',
           );
           return;

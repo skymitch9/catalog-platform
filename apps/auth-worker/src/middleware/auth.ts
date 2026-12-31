@@ -142,7 +142,7 @@ export function requireApprovedMember(): MiddlewareHandler<AppBindings> {
       return c.json(
         {
           error: 'unauthenticated',
-          detail: 'You are not signed in. Sign in with your estate account and try again.',
+          detail: 'Signed out. Sign in again.',
         },
         401,
       );
@@ -158,25 +158,21 @@ export function requireApprovedMember(): MiddlewareHandler<AppBindings> {
         return c.json(
           {
             error: 'estate_unknown',
-            detail:
-              'The estate directory has no record of this account yet. Open heygabi.ai once while ' +
-              'signed in — that enrols you — and the owner will see your name waiting on /admin.',
+            detail: 'Account not found. Open heygabi.ai once while signed in.',
           },
           403,
         );
       }
       if (row.status === 'revoked') {
         return c.json(
-          { error: 'estate_revoked', detail: 'Your estate access was revoked. Ask the owner.' },
+          { error: 'estate_revoked', detail: 'Your access was revoked. Ask an admin.' },
           403,
         );
       }
       return c.json(
         {
           error: 'estate_pending',
-          detail:
-            'Your estate membership is still awaiting approval, so this is closed for now. ' +
-            'The owner sees your name on /admin; there is nothing more for you to do.',
+          detail: 'Waiting for an approver to let you in.',
         },
         403,
       );
@@ -217,7 +213,7 @@ export function requireDevops(): MiddlewareHandler<AppBindings> {
       return c.json(
         {
           error: 'unauthenticated',
-          detail: 'You are not signed in. Sign in with your estate account and try again.',
+          detail: 'Signed out. Sign in again.',
         },
         401,
       );
@@ -230,7 +226,7 @@ export function requireDevops(): MiddlewareHandler<AppBindings> {
 
     if (!devopsAllows(row, isOwner)) {
       return c.json(
-        { error: 'forbidden', detail: 'This surface is for the estate’s devops and admins.' },
+        { error: 'forbidden', detail: 'Needs the devops role. Ask an approver.' },
         403,
       );
     }
@@ -261,17 +257,13 @@ export function requireApprover(): MiddlewareHandler<AppBindings> {
     // Worker's whole unauthenticated edge and every page's failure wording
     // branches on it). The `detail` is ADDITIVE (2026-09-05) and exists because
     // a PERSON meets this one, on /admin: a bare status told them nothing.
-    // Three clauses — what happened, what it needs, how to get it — and it
-    // stays the "not signed in" cause, distinct from the `forbidden` sentence
+    // It says what happened and what to do, and it stays the "not signed in" cause, distinct from the `forbidden` sentence
     // below that a signed-in non-approver gets.
     if (!identity)
       return c.json(
         {
           error: 'unauthenticated',
-          detail:
-            'You are not signed in, and this is an approver-only surface. Sign in with your ' +
-            'estate account at https://heygabi.ai — and if approving is still not open to you ' +
-            'afterwards, ask the owner to make you an approver on https://heygabi.ai/admin/.',
+          detail: 'Signed out. Sign in again.',
         },
         401,
       );
@@ -288,7 +280,7 @@ export function requireApprover(): MiddlewareHandler<AppBindings> {
       return c.json(
         {
           error: 'forbidden',
-          detail: 'Approving estate members requires an approver account.',
+          detail: 'Needs an approver account. Ask an owner.',
         },
         403,
       );

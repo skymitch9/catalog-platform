@@ -20,9 +20,9 @@
  * identical counts (168 built, 168 published) as "nothing changed, so green".
  * It was the wrong lesson: the pipeline had gated its publish steps on
  * `uploaded_count > 0` and was silently skipping them, so the row had found a
- * REAL defect (since fixed at source). The owner's "no change is not a bug"
- * rule lives in the GREEN branch's WORDS — see the second test — and in the
- * greys below, which replace colours that were never measurements at all.
+ * REAL defect (since fixed at source). Since the 2026-12-31 text cut the row
+ * says one short line; what these tests hold is the colour, and that two
+ * verdicts needing different actions never print the same words.
  */
 
 import assert from 'node:assert/strict';
@@ -76,7 +76,6 @@ const verdict = (over = {}) =>
   ebookLaneVerdict({
     heartbeat: LIVE_HEARTBEAT,
     pipeStatus: LIVE_QUIET_RUN,
-    prodStampMs: NaN,
     now: NOW,
     formatAge,
     ...over,
@@ -95,34 +94,27 @@ test('⚠️ THE READING THAT FOUND A REAL PIPELINE DEFECT stays AMBER', () => {
   // changed" reasoning and would have hidden the defect the row had found.
   const v = verdict();
   assert.equal(v.state, 'warn');
-  assert.match(v.detail, /built a NEWER manifest than the one published/);
-  // The words must separate "nothing is missing YET" from "readers are missing
-  // books", because the next action differs.
-  assert.match(v.note, /no reader is missing a book yet/);
-  assert.match(v.note, /the publish step did not land/);
-  assert.match(v.note, /Do NOT soften this to green/);
+  assert.equal(v.detail, 'New list not published');
+  assert.equal(v.note, null);
 });
 
-test('⚠️ THE OWNER’S RULE: a run that DID publish and changed nothing is GREEN, and says so', () => {
+test('⚠️ THE OWNER’S RULE: a run that DID publish and changed nothing is GREEN', () => {
   // The state the pipeline now reaches every run since the source fix: the
-  // manifest published, and the shelf happened not to change. Green — and the
-  // note has to SAY that, which is the sentence that was missing.
+  // manifest published, and the shelf happened not to change.
   const v = verdict({
     heartbeat: { ...LIVE_HEARTBEAT, generated_at: LIVE_QUIET_RUN.summary.ebookManifestAt },
   });
   assert.equal(v.state, 'ok');
-  assert.match(v.detail, /published manifest is the one the last run built/);
-  assert.match(v.note, /This run had nothing new to add, and that is green/);
-  assert.match(v.note, /is not a warning/);
+  assert.equal(v.detail, '168 ebooks · up to date');
 });
 
-test('a run that published a real change is green without the no-change sentence', () => {
+test('a run that published a real change is green', () => {
   const v = verdict({
     heartbeat: { ...LIVE_HEARTBEAT, generated_at: LIVE_QUIET_RUN.summary.ebookManifestAt, count: 170 },
     pipeStatus: { ...LIVE_QUIET_RUN, summary: { ...LIVE_QUIET_RUN.summary, ebookCount: 170, uploaded: 2 } },
   });
   assert.equal(v.state, 'ok');
-  assert.doesNotMatch(v.note, /nothing new to add/);
+  assert.equal(v.detail, '170 ebooks · up to date');
 });
 
 test('⚠️ when the stamps differ AND the counts differ, the words say readers are missing books', () => {
@@ -130,18 +122,17 @@ test('⚠️ when the stamps differ AND the counts differ, the words say readers
     pipeStatus: { ...LIVE_QUIET_RUN, summary: { ...LIVE_QUIET_RUN.summary, ebookCount: 170 } },
   });
   assert.equal(v.state, 'warn');
-  assert.match(v.detail, /2 books apart/);
-  assert.match(v.note, /readers are missing books/);
+  assert.equal(v.detail, '2 ebooks missing from the site');
 });
 
-test('the missing-books wording counts singular/plural and both directions', () => {
+test('the missing-books wording counts singular/plural, and is never said when the site has MORE', () => {
   const up = verdict({ pipeStatus: { ...LIVE_QUIET_RUN, summary: { ...LIVE_QUIET_RUN.summary, ebookCount: 169 } } });
   assert.equal(up.state, 'warn');
-  assert.match(up.detail, /1 book apart/);
-  // A shelf that SHRANK below what was built is the same class of fact.
+  assert.equal(up.detail, '1 ebook missing from the site');
+  // Fewer built than published: nothing is missing, the new list just never landed.
   const down = verdict({ pipeStatus: { ...LIVE_QUIET_RUN, summary: { ...LIVE_QUIET_RUN.summary, ebookCount: 160 } } });
   assert.equal(down.state, 'warn');
-  assert.match(down.detail, /8 books apart/);
+  assert.equal(down.detail, 'New list not published');
 });
 
 // ---------------------------------------------------------------------------
@@ -157,8 +148,7 @@ test('⚠️ no recorded BUILD TIME on a producing run is GREY, never amber', ()
   const { ebookManifestAt, ...noStamp } = LIVE_QUIET_RUN.summary;
   const v = verdict({ pipeStatus: { ...LIVE_QUIET_RUN, summary: noStamp } });
   assert.equal(v.state, 'nodata');
-  assert.match(v.detail, /cannot check it/);
-  assert.match(v.note, /would be a guess/);
+  assert.match(v.detail, /cannot check/);
 });
 
 test('⚠️ a missing COUNT does not stop the stamp check — that check stands alone', () => {
@@ -173,17 +163,15 @@ test('⚠️ a missing COUNT does not stop the stamp check — that check stands
     pipeStatus: { ...LIVE_QUIET_RUN, summary: noCount },
   });
   assert.equal(published.state, 'ok');
-  // ...and with no count it cannot claim "nothing changed", so it does not.
-  assert.match(published.note, /nothing new to add/, 'uploaded: 0 is what says this, not the count');
 });
 
-test('a run shape that skips the ebook step by design is GREEN, and says so', () => {
+test('a run shape that skips the ebook step by design is GREEN', () => {
   const { ebookCount, ebookManifestAt, ...bare } = LIVE_QUIET_RUN.summary;
   const v = verdict({
     pipeStatus: { ...LIVE_QUIET_RUN, trigger: 'manual-rebuild', summary: bare },
   });
   assert.equal(v.state, 'ok');
-  assert.match(v.detail, /rebuild-only run/);
+  assert.match(v.detail, /^168 ebooks · /);
 });
 
 test('an unreadable pipeline doc is GREY, not green and not a second red', () => {
@@ -192,7 +180,7 @@ test('an unreadable pipeline doc is GREY, not green and not a second red', () =>
   // cannot see.
   const v = verdict({ pipeStatus: null });
   assert.equal(v.state, 'nodata');
-  assert.match(v.detail, /cannot read the pipeline status doc/);
+  assert.match(v.detail, /cannot compare/);
 });
 
 test('a heartbeat with a broken shape is RED — that is a fault in what this row reads', () => {
@@ -205,21 +193,11 @@ test('a heartbeat with a broken shape is RED — that is a fault in what this ro
     pipeStatus: { ...LIVE_QUIET_RUN, summary: { ...LIVE_QUIET_RUN.summary, ebookCount: 0 } },
   });
   assert.equal(zero.state, 'ok');
-  assert.match(zero.detail, /0 ebooks published/);
-});
-
-test('prod lag is words, never a colour', () => {
-  const v = verdict({
-    heartbeat: { ...LIVE_HEARTBEAT, generated_at: LIVE_QUIET_RUN.summary.ebookManifestAt },
-    prodStampMs: Date.parse('2026-08-10T00:00:00Z'),
-  });
-  assert.equal(v.state, 'ok');
-  assert.match(v.note, /Prod is .* behind \/dev\//);
-  assert.match(v.note, /never a colour here/);
+  assert.match(zero.detail, /^0 ebooks /);
 });
 
 // ---------------------------------------------------------------------------
-// ebookRunKind — kept from the third fix, still the source of the WORDS
+// ebookRunKind — kept from the third fix, the fallback for old documents
 // ---------------------------------------------------------------------------
 
 test('ebookRunKind: what the run DID beats what it WAS', () => {
@@ -228,8 +206,6 @@ test('ebookRunKind: what the run DID beats what it WAS', () => {
     { key: 'publish', state: 'skipped' },
   ]);
   assert.equal(skipped.produces, false);
-  assert.match(skipped.label, /nothing to publish/);
-  assert.match(skipped.label, /0 to upload/);
 });
 
 test('ebookRunKind: an unrecognised trigger says NOTHING rather than guessing', () => {
@@ -239,7 +215,7 @@ test('ebookRunKind: an unrecognised trigger says NOTHING rather than guessing', 
   for (const t of EBOOK_PRODUCING_TRIGGERS) assert.equal(ebookRunKind(t, []).produces, true);
 });
 
-test('⚠️ DIRECTION: a published manifest NEWER than the recorded build says so', () => {
+test('⚠️ DIRECTION: a published manifest NEWER than the recorded build accuses nobody', () => {
   // Measured live 2026-08-18: a publish ran outside the run the status doc
   // describes, so the heartbeat was NEWER than summary.ebookManifestAt. The
   // first wording of this branch said "the last run built a NEWER manifest than
@@ -252,8 +228,7 @@ test('⚠️ DIRECTION: a published manifest NEWER than the recorded build says 
   // while its own note said "what is unreliable is the record, not the shelf" —
   // a colour contradicting its own words. If the shelf is fine, amber is wrong.
   assert.equal(v.state, 'nodata');
-  assert.match(v.detail, /published manifest is NEWER than the one the last recorded run built/);
-  assert.match(v.note, /the RECORD, not the shelf/);
+  assert.doesNotMatch(v.detail, /missing|not published/);
 });
 
 test('the other direction still reads the other way round', () => {
@@ -261,8 +236,7 @@ test('the other direction still reads the other way round', () => {
     heartbeat: { ...LIVE_HEARTBEAT, generated_at: '2026-08-18T09:00:00.000Z' },
   });
   assert.equal(v.state, 'warn');
-  assert.match(v.detail, /the last run built a NEWER manifest than the one published/);
-  assert.match(v.note, /the publish step did not land/);
+  assert.equal(v.detail, 'New list not published');
 });
 
 // ---------------------------------------------------------------------------
@@ -286,14 +260,9 @@ test('⚠️ THE LIVE CASE: 156 published vs 168 built, publish NEWER — nobody
   // ⚠️ NOT AMBER. The serve side is correct; the stale side is a record, and a
   // record is not a reader-facing artifact.
   assert.equal(v.state, 'nodata');
-  assert.match(v.detail, /shrank by 12 books after the last recorded build/);
-  assert.match(v.note, /the published shelf is the NEWER of the two readings/);
-  assert.match(v.note, /no reader is\s+missing anything that exists/);
-  assert.match(v.note, /the next full pipeline run re-measures/);
-  assert.match(v.note, /Nothing to do/);
-  // And it must NOT accuse the site of losing books.
-  assert.doesNotMatch(v.note, /readers are missing books/);
-  assert.doesNotMatch(v.detail, /⚠️/);
+  assert.equal(v.detail, '156 ebooks · library changed since');
+  // It must NOT accuse the site of losing books.
+  assert.doesNotMatch(v.detail, /missing/);
 });
 
 test('the same shape upward: files ADDED after the last recorded build', () => {
@@ -305,7 +274,7 @@ test('the same shape upward: files ADDED after the last recorded build', () => {
     },
   });
   assert.equal(v.state, 'nodata');
-  assert.match(v.detail, /grew by 7 books after the last recorded build/);
+  assert.equal(v.detail, '175 ebooks · library changed since');
 });
 
 test('⚠️ THE OTHER DIRECTION IS UNCHANGED AND STILL AMBER — that one is a real fault', () => {
@@ -320,8 +289,7 @@ test('⚠️ THE OTHER DIRECTION IS UNCHANGED AND STILL AMBER — that one is a 
     },
   });
   assert.equal(v.state, 'warn');
-  assert.match(v.note, /readers are missing books/);
-  assert.match(v.note, /the BUILT one is the newer/);
+  assert.equal(v.detail, '12 ebooks missing from the site');
 });
 
 test('⚠️ direction is decided BEFORE the counts — the bug was the branch order', () => {
@@ -367,7 +335,7 @@ test('⚠️ B18: `built` REPLACES the trigger-string gate as the primary signal
     pipeStatus: { ...withState('built'), trigger: 'some-trigger-renamed-next-year' },
   });
   assert.equal(v.state, 'ok');
-  assert.match(v.detail, /published manifest is the one the last run built/);
+  assert.match(v.detail, /up to date/);
 });
 
 test('⚠️ B18: the same nonsense trigger WITHOUT the state field still says nothing', () => {
@@ -384,10 +352,10 @@ test('⚠️ B18: a recorded `built` still goes AMBER when the publish did not l
   // The measurement must not soften the one reading that found a real defect.
   const v = verdict({ pipeStatus: withState('built') });
   assert.equal(v.state, 'warn');
-  assert.match(v.detail, /built a NEWER manifest than the one published/);
+  assert.equal(v.detail, 'New list not published');
 });
 
-test('B18: `skipped` is GREEN and says the PIPELINE said so, not the page', () => {
+test('B18: `skipped` is GREEN', () => {
   const { ebookCount, ebookManifestAt, ...bare } = LIVE_QUIET_RUN.summary;
   const v = verdict({
     pipeStatus: {
@@ -397,9 +365,7 @@ test('B18: `skipped` is GREEN and says the PIPELINE said so, not the page', () =
     },
   });
   assert.equal(v.state, 'ok');
-  assert.match(v.detail, /did not rebuild the manifest/);
-  assert.match(v.detail, /excluded by design/);
-  assert.match(v.note, /this is the PIPELINE saying so rather than this page deducing it/);
+  assert.match(v.detail, /^168 ebooks · /);
 });
 
 test('B18: `skipped` is green even when the trigger says the opposite', () => {
@@ -422,9 +388,8 @@ test('🔴 B18: `failed` is AMBER — a signal this row has never had', () => {
   };
   const v = verdict({ pipeStatus: failed });
   assert.equal(v.state, 'warn');
-  assert.match(v.detail, /ebook step FAILED/);
-  assert.match(v.detail, /build_manifest returned 2/);
-  assert.match(v.note, /no reader has lost anything/);
+  assert.match(v.detail, /Ebook step FAILED/);
+  assert.equal(v.note, 'build_manifest returned 2', 'the pipeline’s own reason is the one thing worth reading here');
 
   // ...and it is a DIFFERENT verdict from the skip that used to look identical.
   const skipped = verdict({
@@ -445,8 +410,7 @@ test('B18: `built` with no recorded stamp is GREY — it ran, so green would lie
     },
   });
   assert.equal(v.state, 'nodata');
-  assert.match(v.detail, /rebuilt the manifest but did not record when/);
-  assert.match(v.note, /would be wrong/);
+  assert.match(v.detail, /build date missing/);
 });
 
 test('⚠️ B18: an UNKNOWN state fails toward saying nothing, never toward green', () => {
@@ -458,7 +422,7 @@ test('⚠️ B18: an UNKNOWN state fails toward saying nothing, never toward gre
     pipeStatus: { ...LIVE_QUIET_RUN, trigger: 'manual-rebuild', summary: { ...bare, ebookManifestState: 'partially-armed' } },
   });
   assert.equal(v.state, 'nodata');
-  assert.match(v.detail, /state this page does not know \(partially-armed\)/);
+  assert.match(v.detail, /Unknown state: partially-armed/);
 });
 
 test('B18: a non-string state is ignored rather than trusted', () => {

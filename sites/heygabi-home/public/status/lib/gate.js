@@ -26,6 +26,8 @@
 import { handleRedirectResult, idToken, signIn, signOutUser, watchAuth } from '../../assets/estate-auth.js';
 import { AUTH_ORIGIN } from './core.js';
 
+const NEEDS_ROLE = 'Needs the devops role. Ask an admin.';
+
 /**
  * Wire the sign-in bar and the gated sections.
  *
@@ -49,6 +51,7 @@ export function mountGate({ sections = [], onAllowed = () => {}, onDenied = () =
   let currentUser = null;
   let allowed = false;
   let checkedFor = null; // the uid the last /me probe ran for
+  let refusal = ''; // why not allowed; an outage must not read as a missing role
 
   function setNote(text, tone) {
     noteEl.textContent = text || '';
@@ -71,12 +74,16 @@ export function mountGate({ sections = [], onAllowed = () => {}, onDenied = () =
     checkedFor = uid;
     const token = await idToken();
     if (!token) return;
+    refusal = NEEDS_ROLE;
     try {
       const res = await fetch(`${AUTH_ORIGIN}/api/estate/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
         allowed = false;
+        refusal = res.status === 401 ? 'Signed out. Sign in again.'
+          : res.status === 403 ? NEEDS_ROLE
+          : 'Server error. Try again shortly.';
       } else {
         const body = await res.json();
         // is_devops is EFFECTIVE from /me (approver ⇒ true), so this one field
@@ -84,9 +91,12 @@ export function mountGate({ sections = [], onAllowed = () => {}, onDenied = () =
         // this page. Older worker deploys lack the field; is_approver keeps
         // approvers working across that skew.
         allowed = body?.is_devops === true || body?.is_approver === true;
+        if (body?.status === 'pending') refusal = 'Waiting for an approver to let you in.';
+        if (body?.status === 'revoked') refusal = 'Your access was revoked. Ask an admin.';
       }
     } catch {
       allowed = false;
+      refusal = 'Could not connect. Try again shortly.';
     }
     if (currentUser?.uid === uid) render();
   }
@@ -130,11 +140,7 @@ export function mountGate({ sections = [], onAllowed = () => {}, onDenied = () =
       onDenied();
       // Names the role AND how to get it — the estate's standing rule that a
       // refusal says what happened, what it needs, and who can grant it.
-      setNote(
-        'Signed in, but this account holds neither devops nor admin — these controls stay hidden. ' +
-          'An admin can grant devops from /admin ("Make devops").',
-        'warn',
-      );
+      setNote(refusal, 'warn');
     }
   }
 

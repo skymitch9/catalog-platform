@@ -85,9 +85,7 @@ export function parseSealedEnvelope(input: unknown): SealedEnvelope | SealedErro
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return {
       error: 'bad_sealed_key',
-      detail:
-        'The sealed key has to be the envelope object the form builds, or left out entirely. ' +
-        'Nothing was stored and the request was not filed.',
+      detail: 'That key did not arrive whole. Nothing was saved. Reload and paste it again.',
     };
   }
   const obj = input as Record<string, unknown>;
@@ -96,9 +94,7 @@ export function parseSealedEnvelope(input: unknown): SealedEnvelope | SealedErro
     if (!(ENVELOPE_KEYS as readonly string[]).includes(k)) {
       return {
         error: 'bad_sealed_key',
-        detail:
-          `“${k}” is not part of a sealed key envelope. Known fields: ${ENVELOPE_KEYS.join(', ')}. ` +
-          'The envelope is refused whole rather than trimmed — a key half-understood is a key nobody should store.',
+        detail: 'That key did not arrive whole. Nothing was saved. Reload and paste it again.',
       };
     }
   }
@@ -109,9 +105,7 @@ export function parseSealedEnvelope(input: unknown): SealedEnvelope | SealedErro
   if (obj.v !== 1) {
     return {
       error: 'bad_sealed_key',
-      detail:
-        'That sealed key says it is a version this estate does not know (the only version is 1). ' +
-        'Reload heygabi.ai so the form is current, then attach the key again.',
+      detail: 'That key did not arrive whole. Nothing was saved. Reload and paste it again.',
     };
   }
 
@@ -119,9 +113,7 @@ export function parseSealedEnvelope(input: unknown): SealedEnvelope | SealedErro
     if (typeof obj[k] !== 'string' || (obj[k] as string).length === 0) {
       return {
         error: 'bad_sealed_key',
-        detail:
-          `The sealed key envelope is missing its “${k}” field, or it is not text. The key was NOT stored ` +
-          'and nothing was recorded about it — attach it again, or submit without one and tell the owner.',
+        detail: 'That key did not arrive whole. Nothing was saved. Reload and paste it again.',
       };
     }
   }
@@ -129,9 +121,7 @@ export function parseSealedEnvelope(input: unknown): SealedEnvelope | SealedErro
   if (obj.alg !== SEALED_ALG) {
     return {
       error: 'bad_sealed_key',
-      detail:
-        `That sealed key was sealed with an algorithm this estate does not accept (it accepts ${SEALED_ALG} ` +
-        'and nothing else). Nothing was stored. Reload heygabi.ai so the form is current and try again.',
+      detail: 'That key did not arrive whole. Nothing was saved. Reload and paste it again.',
     };
   }
 
@@ -139,9 +129,7 @@ export function parseSealedEnvelope(input: unknown): SealedEnvelope | SealedErro
     if (!decodesAsBase64(obj[k] as string)) {
       return {
         error: 'bad_sealed_key',
-        detail:
-          `The sealed key envelope’s “${k}” is not readable base64, so the envelope could not be a key that ` +
-          'would ever decrypt. Nothing was stored. Attach it again from the form rather than by hand.',
+        detail: 'That key did not arrive whole. Nothing was saved. Reload and paste it again.',
       };
     }
   }
@@ -150,9 +138,7 @@ export function parseSealedEnvelope(input: unknown): SealedEnvelope | SealedErro
   if (bytes > SEALED_MAX_BYTES) {
     return {
       error: 'sealed_key_too_big',
-      detail:
-        `That sealed key envelope is ${bytes} bytes and the limit is ${SEALED_MAX_BYTES}. An API key sealed by ` +
-        'the form is a fraction of that, so this is a sign something other than a key was attached. Nothing was stored.',
+      detail: 'That is too long to be a key. Nothing was saved.',
     };
   }
 
@@ -235,13 +221,9 @@ export async function deleteEnvelopes(bucket: R2Bucket | undefined, id: number):
  */
 export const KEY_STORE_MISSING = {
   error: 'key_store_unconfigured',
-  detail:
-    'This deployment has nowhere to put a sealed key — the key store is not configured on it, so the key ' +
-    'was NOT stored and the request was NOT filed. Submit again without a key (the catalog can be set up ' +
-    'without one and a key added later), or tell the owner that CATALOG_KEYS is unbound on auth.heygabi.ai.',
+  detail: 'Keys cannot be stored yet. Nothing was saved. Try without a key.',
 } as const;
 
 /** The sentence a client shows when the row landed but the key did not. */
 export const KEY_NOT_STORED_WARNING =
-  'The request was filed, but the key was not stored — the key store refused the write. Nothing about the ' +
-  'key was recorded, so nothing is half-set: tell the owner, and hand the key over again when he asks.';
+  'Request sent, but the key was not stored. Tell the owner.';

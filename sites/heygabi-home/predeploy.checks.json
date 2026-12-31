@@ -66,12 +66,15 @@
         "data-catalog-card=\"audiobook\"",
         "data-catalog-card=\"ebooks\"",
         "id=\"cat-notice\"",
-        "One question, every shelf"
+        ">Search</h2>",
+        "Skylar’s, Samantha’s and Jamie’s<"
       ],
       "mustNotContain": [
         ">!Sky<",
         "One question, three shelves",
-        ">Paper-and-ebook shelves"
+        ">Paper-and-ebook shelves",
+        "physical copies",
+        "Three shelves, one household"
       ]
     },
     {
@@ -91,7 +94,8 @@
         "_scopeIsEverything",
         "a shelf we cannot name",
         "esCatalogForEntry",
-        "not a permissions problem"
+        "Some are wanted, not owned.",
+        "Catalog list unavailable."
       ],
       "mustNotContain": [
         "const FULL_SCOPE_SIZE =",
@@ -134,7 +138,7 @@
         "export const UNKNOWN_SHELF",
         "export function designation",
         "export function catalogForEntry",
-        "not a permissions problem"
+        "Catalog list unavailable."
       ],
       "mustNotContain": [
         "const FULL_SCOPE_SIZE"
@@ -149,9 +153,7 @@
         "script without the sheet would draw an unstyled bell in the middle of the signed-in line, which is exactly",
         "the shape of failure a cheerful 200 hides.",
         "The route strings are the contract this file is built against (§8.7); the outage sentence is pinned because",
-        "a network failure worded as a permissions problem is the defect this whole file exists to catch; and the",
-        "opt-out's honesty sentence is pinned because §8.5's second refusal — an opt-out means the notice is never",
-        "WRITTEN, not stored-and-hidden — is a promise to a person and is only visible in that one string."
+        "a network failure worded as a permissions problem is the defect this whole file exists to catch."
       ],
       "path": "/assets/apex-notices.js",
       "mustContain": [
@@ -159,9 +161,8 @@
         "/api/estate/notifications/read-all",
         "who-extra",
         "estate-search:auth",
-        "outage, not a permissions problem",
-        "stops writing that notice at all",
-        "export function probeVerdict"
+        "export function probeVerdict",
+        "Could not connect. Try again shortly."
       ]
     },
     {
@@ -193,9 +194,10 @@
         "action: 'merge'",
         "action: 'separate'",
         "Keep “",
-        "Resolving is for approvers",
-        "connection problem, not a permissions one",
-        "export function pendingCard"
+        "export function pendingCard",
+        "Only Skylar can merge",
+        "Could not connect. Nothing changed.",
+        "Merge? Can’t be undone."
       ]
     },
     {
@@ -211,10 +213,11 @@
         "/api/estate/catalogs/requests",
         "buildReview",
         "Requested — pending review",
-        "that’s an outage, not a permissions problem",
         "me?.status !== 'approved'",
         "./catalog-seal.js",
-        "sealed_key"
+        "sealed_key",
+        "Could not connect. Try again shortly.",
+        "blank, Skylar pays."
       ]
     },
     {
@@ -252,7 +255,8 @@
         "a page that lost its nav still serves a cheerful 200 and simply strands the reader on one tab with no",
         "way to reach the other three.",
         "mustNotContain pins the REMOVAL half, per the rework precedent: id=ingestion-card is exactly what a",
-        "stale bundle of the pre-split page would still carry while satisfying every marker above."
+        "stale bundle of the pre-split page would still carry while satisfying every marker above.",
+        "The closed <details> marker is the owner's 2026-12-31 answer: the commandments keep every word and start folded."
       ],
       "path": "/status/",
       "mustContain": [
@@ -271,11 +275,13 @@
         "href=\"/status/processing/\"",
         "href=\"/status/pipelines/\"",
         "href=\"/status/agents/\"",
-        "href=\"/status/api/\""
+        "href=\"/status/api/\"",
+        "<details class=\"cmd-details\">"
       ],
       "mustNotContain": [
         "id=\"ingestion-card\"",
-        "id=\"ingestion-pause-until\""
+        "id=\"ingestion-pause-until\"",
+        "cmd-details\" open"
       ]
     },
     {
@@ -295,9 +301,8 @@
         "the page saying which zone the picker is read in.",
         "⚠ ADDED 2026-09-01 with the soft pauses, the recurring blockers and the do-not-disturb list. The",
         "four new ids are the two editors' mounts — a missing one leaves a heading with silence under it,",
-        "which reads as 'you have no blockers' rather than as 'this shipped broken'. 'At latest.' is pinned as",
-        "TEXT for the same reason 'Phoenix time' is: it is the ONE sentence admitting the pause-until picker is",
-        "a ceiling a free GPU can beat, and a card that lost it would be promising a pause it cannot keep.",
+        "which reads as 'you have no blockers' rather than as 'this shipped broken'. The pause-until picker is a",
+        "ceiling a free GPU can beat: pipelines.js says so on the menu ('May end sooner').",
         "⚠ ADDED 2026-09-01 (second pass — the UX condense, owner: 'the time selector is a not my",
         "favorite and its getting to be a lot of menus and buttons'). Every id above SURVIVED the condense,",
         "which is the point of pinning them: the pickers moved behind 'Custom...' and the two editors behind",
@@ -310,7 +315,6 @@
       "mustContain": [
         "GABI Knowledge",
         "class=\"statusnav\"",
-        "Run levers — GitHub Actions",
         "id=\"lever-rows\"",
         "id=\"ingestion-card\"",
         "id=\"ingestion-status\"",
@@ -327,7 +331,7 @@
         "Schedules",
         "Recurring blockers",
         "Do not disturb",
-        "At latest."
+        "GitHub runs"
       ]
     },
     {
@@ -454,7 +458,9 @@
         "createElement('details')",
         "Revoke only this key",
         "STAYS VALID",
-        "Revoke all (leaked)"
+        "Revoke all (leaked)",
+        "Copy it now. It is never shown again.",
+        "Old key works 24 more hours. If it leaked, cancel."
       ]
     },
     {
@@ -462,10 +468,8 @@
         "/status/processing — DATA PROCESSING (2026-08-18, owner: 'which books are being processed right now,",
         "per-book % progress, a history of everything processed, and next to each processed book a label saying",
         "when it became part of GABI's knowledge base').",
-        "⚠ THE HOME-MACHINE PUSHER DOES NOT EXIST YET, so this page's four lists render worded empty states",
-        "rather than data. That is precisely why the markers are the mount ids and the owner's own sentence: they",
-        "prove the page landed, and they would disappear if a later edit 'tidied away' an empty-looking section.",
-        "'Joined GABI's knowledge base' is asserted as TEXT because it is the label he asked for by name."
+        "The markers are the mount ids: they would disappear if a later edit 'tidied away' an empty-looking",
+        "section. 'Not added' is the failed list's short heading, and proves the 2026-12-31 text cut shipped."
       ],
       "path": "/status/processing/",
       "mustContain": [
@@ -477,7 +481,7 @@
         "id=\"proc-packs\"",
         "id=\"proc-history\"",
         "GABI Knowledge",
-        "Joined GABI's knowledge base"
+        "Not added"
       ]
     },
     {
@@ -594,7 +598,7 @@
         "storage-view.js (2026-08-18) — the blob-storage panel's WORDS. Pinned separately from status.js for the",
         "usual ES-module reason: a missing lib/ file takes the importing page's script down at parse time while",
         "the route still serves a cheerful 200.",
-        "⚠ 'not zero' is pinned as a STRING, not as an identifier, and it is the most important marker here. The",
+        "⚠ 'Not measured' is pinned as a STRING, not as an identifier, and it is the most important marker here. The",
         "panel's whole contract is that an unmeasured bucket reads as UNKNOWN — a size of '—' and a sentence",
         "saying so — because rendering a bucket nobody could measure as 0 B is, on the BACKUPS bucket, the most",
         "alarming wrong answer this estate could publish. A refactor that dropped that wording would look",
@@ -607,7 +611,7 @@
         "describeArchive",
         "Restore proven",
         "formatBytes",
-        "not zero"
+        "Not measured"
       ]
     },
     {
@@ -665,7 +669,6 @@
         "renderStorage",
         "renderRowLogs",
         "renderEvents",
-        "no errors",
         "./lib/storage-view.js",
         "ebookLaneVerdict",
         "./lib/ebook-lane.js",
@@ -675,7 +678,8 @@
         "fuse-tripped",
         "indexSourceOrder",
         "catalog-registry.js",
-        "INDEX_CADENCE"
+        "INDEX_CADENCE",
+        "None reported since"
       ],
       "mustNotContain": [
         "const INDEX_SOURCE_ORDER =",
@@ -717,8 +721,7 @@
         "still in the list, lets move these to a revoked section, lets also make the effort to have a pending",
         "area too while we're in here. make pending, revoked, and current members list all collapsable'). The",
         "SECTIONS themselves are drawn by admin.js after sign-in and are pinned in that file's entry below;",
-        "what ships in this HTML and is assertable unauthenticated is the shape they need — the intro that",
-        "states the page has three lists, and the .dir-group/.dir-empty/.users-list CSS the sections are built",
+        "what ships in this HTML and is assertable unauthenticated is the shape they need — the .dir-group/.dir-empty/.users-list CSS the sections are built",
         "from. The removal half is the one that matters most here and is a single string: the directory mount",
         "was '<ul id=\"users\"' and is now a <div>, because a <details> is not a legal child of a list. A stale",
         "bundle serving the old <ul> would render three sections into an invalid tree and still return 200."
@@ -731,7 +734,6 @@
         "id=\"f-role-audiobook\"",
         "data-cat=\"ebooks\"",
         "Audiobooks/Ebooks",
-        "Save permissions",
         "id=\"permission-map\"",
         "id=\"permission-map-body\"",
         "Permission map",
@@ -740,7 +742,9 @@
         ".dir-group",
         ".dir-empty",
         "ul.users-list",
-        "data-catalog-id=\"library2\""
+        "data-catalog-id=\"library2\"",
+        ">AI spending<",
+        ".perm-short"
       ],
       "mustNotContain": [
         ">Audiobook</span>",
@@ -749,7 +753,9 @@
         "id=\"role-ladder\"",
         "Site role (both shelves)",
         "<ul id=\"users\"",
-        ">Sam's library<"
+        ">Sam's library<",
+        "One approval admits",
+        "OWNER_EMAILS"
       ]
     },
     {
@@ -785,17 +791,17 @@
         "DIRECTORY_GROUPS is the one list that names the three statuses and their defaults; directorySection is",
         "the builder; openGroups is what stops a search keystroke or a mutation re-render slamming a section",
         "the reader opened; 'Current members' is the section header the owner asked for by name; 'Nobody is",
-        "waiting.' is the worded empty state (his standing rule: never a bare empty box); and 'hidden by the",
-        "current search or filters' is the OTHER empty state — the one that must never be confused with the",
+        "waiting.' is the worded empty state (his standing rule: never a bare empty box); and 'hidden by",
+        "filters' is the OTHER empty state — the one that must never be confused with the",
         "first, since printing 'nobody is waiting' while a filter hides a pending person says the opposite of",
         "the truth. A bundle missing any of these renders a flat list again and returns a cheerful 200.",
         "⚠️ THE SPENDING COLUMN (2026-09-05, llm-billing-control-design.md §7.2 phase 2b) is the grid's",
         "FIFTH column and the per-PERSON axis of the Spending panel above. spendCell and spendLine are the",
         "cell and its drawer; openSpendDrawers is what stops a search keystroke closing a drawer holding a",
         "typed Why; \"principal_kind: 'user'\" is proof it writes through the matrix's OWN door rather than a",
-        "second one; 'unattended — nobody triggers it' is the worded fact that stands where a control would",
+        "second one; 'Runs by itself' is the worded fact that stands where a control would",
         "be on a cron-only money path (a per-person rule there would deny nobody, and the auth Worker refuses",
-        "to store one); 'Say why first for' is the refusal that fires BEFORE any of the three systems is",
+        "to store one); 'Add a reason for' is the refusal that fires BEFORE any of the three systems is",
         "written, so an empty Why box cannot leave a card half-saved. A bundle missing any of these ships a",
         "four-column grid that looks finished.",
         "NOTE (unchanged, and the reason this file's checks can never be enough): the signed-in rendered",
@@ -810,7 +816,7 @@
         "'ebooks'",
         "MERGED_ROW",
         "EBOOK_DOWNLOAD_RUNG",
-        "Includes downloading ebook files.",
+        "Can download ebooks",
         "SITE_ROWS",
         "RUNG_MEANINGS",
         "pendingEdits",
@@ -823,17 +829,19 @@
         "openGroups",
         "Current members",
         "Nobody is waiting.",
-        "hidden by the current search or filters",
+        "hidden by filters",
         "../assets/catalog-seal.js",
         "a reader key was provided",
         "spendCell",
         "spendLine",
         "openSpendDrawers",
         "principal_kind: 'user'",
-        "unattended — nobody triggers it",
-        "Say why first for",
+        "Runs by itself",
+        "Add a reason for",
         "catalog-registry.js",
-        "await registryReady;"
+        "await registryReady;",
+        "No account yet",
+        "No key set: this catalog bills your Anthropic key hourly."
       ],
       "mustNotContain": [
         "download-ebooks",
@@ -847,7 +855,8 @@
         "Set role",
         "renderRoleTree",
         "cat-vis",
-        "library2: \"Sam's library\""
+        "library2: \"Sam's library\"",
+        "no documented summary for this rung"
       ]
     },
     {
@@ -905,9 +914,9 @@
         "markText",
         "renderMarkdown",
         "describeFailure",
-        "not your permissions",
         "snapshot.warning",
-        "primeSnapshot"
+        "primeSnapshot",
+        "Could not connect. Try again shortly."
       ],
       "mustNotContain": [
         ".innerHTML ="
@@ -963,14 +972,14 @@
       ],
       "path": "/series/series.js",
       "mustContain": [
-        "nobody in the estate has this one",
         "/api/series/",
         "pending_detail",
         "catalog-registry.js",
         "holdingLabel",
         "REGISTRY_DOWN_NOTICE",
         "series-pending.js",
-        "async function postIndex"
+        "async function postIndex",
+        "not on your shelves"
       ],
       "mustNotContain": [
         "const SOURCE_LABELS =",

@@ -217,9 +217,7 @@ export interface ReservedShape {
 export const RESERVED_PATTERNS: readonly ReservedShape[] = [
   {
     re: /^gamecovers[0-9]+$/,
-    detail:
-      'is the image address a new board-game catalog is given when it is set up, so it is ' +
-      'already spoken for — pick another.',
+    detail: 'is taken. Pick another.',
     source:
       'MEASURED 2026-09-05: Board_Game_Catalog/scripts/provision-catalog.mjs deriveNames():539 ' +
       'mints gamecovers<N>.heygabi.ai and :1367 attaches it as a bucket custom domain; N runs 2–99 ' +
@@ -227,9 +225,7 @@ export const RESERVED_PATTERNS: readonly ReservedShape[] = [
   },
   {
     re: /^bookcovers[0-9]+$/,
-    detail:
-      'is the image address a new library catalog will be given when it outgrows its starter ' +
-      'storage, so it is already spoken for — pick another.',
+    detail: 'is taken. Pick another.',
     source:
       'ANTICIPATED, not measured: library_catalog/scripts/provision-catalog.mjs mints NO covers ' +
       'hostname today (it uses the r2.dev launch tier, :1156–1181). Reserved on design §7.2 ' +
@@ -244,7 +240,7 @@ export const RESERVED_PATTERNS: readonly ReservedShape[] = [
  */
 export function reservedDetail(name: string): string | null {
   if (RESERVED.has(name)) {
-    return `${name}.heygabi.ai is part of the estate itself, so it is not available — pick another.`;
+    return `${name}.heygabi.ai is taken. Pick another.`;
   }
   for (const shape of RESERVED_PATTERNS) {
     if (shape.re.test(name)) return `${name}.heygabi.ai ${shape.detail}`;
@@ -302,7 +298,7 @@ export function checkSubdomain(input: unknown): SubdomainVerdict {
       ok: false,
       reason: 'shape',
       name,
-      detail: 'Pick an address for your catalog — it becomes <name>.heygabi.ai.',
+      detail: 'Pick an address.',
     };
   }
   if (!SUBDOMAIN_RE.test(name)) {
@@ -310,9 +306,7 @@ export function checkSubdomain(input: unknown): SubdomainVerdict {
       ok: false,
       reason: 'shape',
       name,
-      detail:
-        `“${name}” cannot be a web address. Use ${SUBDOMAIN_MIN}–${SUBDOMAIN_MAX} lowercase letters, ` +
-        'numbers and hyphens, starting and ending with a letter or a number.',
+      detail: `Use ${SUBDOMAIN_MIN}–${SUBDOMAIN_MAX} lowercase letters, numbers or hyphens. No hyphen at either end.`,
     };
   }
   // ⚠️ SHAPE IS CHECKED FIRST AND STAYS FIRST. A reserved shape is a subset of

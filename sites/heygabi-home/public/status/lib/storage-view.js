@@ -59,25 +59,25 @@ export function describeBucket(row, lastWriteText) {
       tone: 'nodata',
       size: 'not measured',
       detail: sentence(b.not_measured),
-      sub: `${b.holds || ''}${b.holds ? ' · ' : ''}bound in ${b.reachable_from || 'an unrecorded place'}.`,
+      sub: b.holds || '',
     };
   }
   if (b.error) {
     return {
       tone: 'nodata',
       size: '—',
-      detail: `Could not be measured: ${b.error}`,
+      detail: `Not measured: ${b.error}`,
       // ⚠️ The row stays, with its label and what it holds, so a bucket never
       // silently drops off the panel — that is how a store stops being watched.
-      sub: `${b.holds || ''}${b.holds ? ' · ' : ''}bound in ${b.reachable_from || 'an unrecorded place'}.`,
+      sub: b.holds || '',
     };
   }
   const bits = [];
-  bits.push(Number.isFinite(b.objects) ? `${b.objects.toLocaleString()} object${b.objects === 1 ? '' : 's'}` : 'object count unknown');
+  bits.push(Number.isFinite(b.objects) ? `${b.objects.toLocaleString()} object${b.objects === 1 ? '' : 's'}` : 'count unknown');
   const cost = formatCost(b.cost_usd_month);
   if (cost) bits.push(`${cost}/mo`);
   if (lastWriteText) bits.push(lastWriteText);
-  else bits.push('last write not reported');
+  else bits.push('last write unknown');
   return {
     tone: Number.isFinite(b.bytes) ? 'ok' : 'nodata',
     size: formatBytes(b.bytes) || '—',
@@ -104,7 +104,7 @@ export function describeTotals(section) {
     return {
       tone: 'nodata',
       headline: '—',
-      detail: 'No bucket could be measured, so the estate’s storage size is unknown from here — not zero.',
+      detail: 'Storage size unknown.',
     };
   }
   const partial = Number.isFinite(s.measured) && Number.isFinite(s.of) && s.measured < s.of;
@@ -113,10 +113,10 @@ export function describeTotals(section) {
     tone: partial ? 'warn' : 'ok',
     headline: size,
     detail:
-      `${objects}${cost ? `${cost} a month` : 'cost unknown'}` +
+      `${objects}${cost ? `${cost} a month for storage` : 'cost unknown'}` +
       (partial
-        ? ` · ⚠️ covers only ${s.measured} of ${s.of} buckets — the other ${s.of - s.measured} ${why ? `were ${why}` : 'could not be measured'}, and are NOT counted as empty.`
-        : ` · all ${s.of} buckets measured`),
+        ? ` · only ${s.measured} of ${s.of} measured`
+        : ''),
   };
 }
 
@@ -162,7 +162,7 @@ export function describeArchive(a, nowMs = Date.now()) {
     return {
       tone: 'nodata',
       headline: '—',
-      detail: (a && a.note) || 'The archive could not be measured, so how much of the library is backed up is unknown from here — not zero.',
+      detail: (a && a.note) || 'Archive unknown.',
       facts: [],
     };
   }
@@ -184,9 +184,9 @@ export function describeArchive(a, nowMs = Date.now()) {
   // 2. WHETHER IT IS MOVING — and, if it is, what it is on right now.
   const transferWords = {
     running: 'Uploading now',
-    idle: 'Idle — no run in progress',
-    stalled: '⚠️ Stalled — the run stopped reporting',
-    unknown: 'Unknown — a run holds the lock but is not reporting',
+    idle: 'Idle',
+    stalled: 'Stalled',
+    unknown: 'Unknown',
   };
   facts.push({ label: 'Transfer', value: transferWords[a.transfer] || String(a.transfer || 'unknown') });
   if (a.transfer === 'running' && a.current_file) facts.push({ label: 'Current file', value: a.current_file });
@@ -209,7 +209,7 @@ export function describeArchive(a, nowMs = Date.now()) {
       // ⚠️ Read from Task Scheduler, never computed from "it runs hourly" — a
       // row confidently predicting a run that will not happen is worse than one
       // that says it does not know.
-      : 'unknown — Task Scheduler did not answer',
+      : 'unknown',
   });
 
   // 4. FAILURES — a count with no names is un-actionable.
@@ -239,10 +239,7 @@ export function describeArchive(a, nowMs = Date.now()) {
     tone,
     headline: pct === null ? '—' : `${pct.toFixed(1)}%`,
     percent: pct,
-    detail:
-      pct === null
-        ? 'The log carries no progress line, so how far through the library this is cannot be said — the file count below is what is known.'
-        : `of the audiobook library is archived to blob storage.`,
+    detail: pct === null ? 'Progress unknown.' : 'archived',
     facts,
   };
 }
@@ -280,7 +277,7 @@ const RESTORE_PASS = new Set(['ok', 'pass', 'passed', 'success', 'succeeded']);
  */
 export function describeRestore(t, nowMs = Date.now()) {
   if (!t || !t.at || !Number.isFinite(Date.parse(t.at))) {
-    return '⚠️ never — nothing has been read back out of the bucket and checked';
+    return 'never tested';
   }
   const verdict = String(t.verdict || '').trim().toLowerCase();
   const passed = RESTORE_PASS.has(verdict);
@@ -301,7 +298,7 @@ export function describeRestore(t, nowMs = Date.now()) {
  */
 export function describeProofAge(ms) {
   if (!Number.isFinite(ms)) return 'at an unreadable time';
-  if (ms < -120_000) return `— recorded ${formatAgeShort(-ms)} in the FUTURE, so the prover's clock is ahead of this page`;
+  if (ms < -120_000) return '(clock mismatch)';
   if (ms < 60_000) return 'just now';
   return `${formatAgeShort(ms)} ago`;
 }

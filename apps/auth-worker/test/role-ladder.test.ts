@@ -282,11 +282,11 @@ test('ROLE_CAPABILITIES: moderator/admin ARE marked rules-enforced (true today, 
   assert.equal(admin?.rulesEnforced, true);
 });
 
-test('ROLE_CAPABILITIES: the "member" row explicitly disambiguates itself from "estate member" (the accepted clash)', () => {
+test('ROLE_CAPABILITIES: the "member" row says what the site role does, not that somebody is an estate member', () => {
+  // "member" is also an estate word. The row must name the shelf power, so
+  // nobody reads it as "approved to be here".
   const member = ROLE_CAPABILITIES.find((c) => c.role === 'member');
   assert.ok(member);
-  // The capability map is the one place a reader lands first — its own
-  // summary must carry the disambiguation, not just a code comment nobody
-  // reading the rendered role tree will ever see.
-  assert.ok(/estate member/i.test(member!.summary), member!.summary);
+  assert.match(member!.summary, /shelf/);
+  assert.doesNotMatch(member!.summary, /estate|approved/i);
 });

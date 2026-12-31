@@ -66,36 +66,15 @@ const KINDS = {
   books: {
     noun: 'book catalog',
     title: 'Request a book catalog',
-    lede:
-      'A shelf of your own at your own address — its own database, its own covers, ' +
-      'linked into the estate like the ones on this page.',
-    // Books has a worked provisioning path: library_catalog already runs two
-    // instances, so there is nothing extra to warn about.
-    wait: null,
   },
   games: {
     noun: 'board-game catalog',
     title: 'Request a board-game catalog',
-    lede:
-      'A game shelf of your own at your own address — its own database, its own ' +
-      'covers, linked into the estate like the one on this page.',
-    // ⚠️ §8's closing instruction, and it is not decoration: "Either land the
-    // games platform work before the Games '+' is switched on, or make the
-    // Games card's own copy say plainly that a games catalog takes longer to
-    // stand up." The second option is the one taken, so the sentence is a
-    // requirement of the design, not a nicety. Removing it re-creates the
-    // estate's own approved-≠-landed gap on a person who has been told yes.
-    wait:
-      'Worth knowing before you ask: a board-game catalog takes longer to stand up ' +
-      'than a book one. The machinery for a second games instance has not been built ' +
-      'yet, so a yes here is a place in the queue rather than a shelf next week.',
   },
 };
 
-const OUTAGE =
-  'Couldn’t reach the estate directory — that’s an outage, not a permissions problem. ' +
-  'Try again in a minute.';
-const LAPSED = 'Your sign-in has lapsed — sign in again, then try once more.';
+const OUTAGE = 'Could not connect. Try again shortly.';
+const LAPSED = 'Signed out. Sign in again.';
 
 const search = document.getElementById('find-search');
 
@@ -242,7 +221,7 @@ function pendingPill(kind, row) {
   text.className = 'card-pending-text';
   text.textContent = 'Requested — pending review';
   if (row && row.desired_subdomain) {
-    text.title = `${row.desired_subdomain}.heygabi.ai — the owner reviews every request before a catalog is created.`;
+    text.title = `${row.desired_subdomain}.heygabi.ai`;
   }
   wrap.appendChild(text);
 
@@ -258,7 +237,6 @@ function pendingPill(kind, row) {
     const note = document.createElement('p');
     note.className = 'card-add-note card-pending-key';
     note.textContent = 'key provided';
-    note.title = 'Your Anthropic key is attached to this request, sealed. Nobody can read it.';
     wrap.appendChild(note);
   }
 
@@ -293,7 +271,7 @@ function withdrawButton(kind, row) {
   btn.addEventListener('click', async () => {
     if (!armed) {
       armed = true;
-      btn.textContent = 'Withdraw — tap again';
+      btn.textContent = 'Tap again to withdraw';
       btn.classList.add('armed');
       timer = setTimeout(disarm, 4000);
       return;
@@ -311,7 +289,7 @@ function withdrawButton(kind, row) {
       const p = document.createElement('p');
       p.className = 'card-add-note';
       p.setAttribute('role', 'status');
-      p.textContent = said(answer, 'That request could not be withdrawn. Try again shortly.');
+      p.textContent = said(answer, 'Not withdrawn. Try again shortly.');
       btn.parentElement?.appendChild(p);
       return;
     }
@@ -412,16 +390,10 @@ function para(text, className) {
 }
 
 function buildForm() {
-  const k = KINDS[draft.kind];
-  const panel = shell(k.title);
-  panel.appendChild(para(k.lede));
+  const panel = shell(KINDS[draft.kind].title);
 
-  // §2.1 step 3 — identity is pre-filled, never typed. There is deliberately no
-  // email field anywhere: the identity is the session's, so it cannot be claimed.
-  const who = currentUser && (currentUser.email || currentUser.displayName);
-  if (who) {
-    panel.appendChild(para(`You’ll be the admin of this catalog — signed in as ${who}.`, 'rc-who'));
-  }
+  // §2.1 step 3 — identity is the session's, never typed. There is deliberately
+  // no email field anywhere, so it cannot be claimed.
 
   /* --- address ---------------------------------------------------------- */
   const addrField = document.createElement('label');
@@ -459,7 +431,7 @@ function buildForm() {
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
   nameInput.className = 'rc-input';
-  nameInput.placeholder = 'What this shelf is called on heygabi.ai';
+  nameInput.placeholder = 'Name';
   nameInput.value = draft.displayName;
   nameField.append(nameLabel, nameInput);
   // A hint saying this name is what shows on the page and can be changed
@@ -473,11 +445,10 @@ function buildForm() {
   noteField.className = 'rc-field';
   const noteLabel = document.createElement('span');
   noteLabel.className = 'rc-label';
-  noteLabel.textContent = 'Anything the owner should know (optional)';
+  noteLabel.textContent = 'Note (optional)';
   const noteInput = document.createElement('textarea');
   noteInput.className = 'rc-textarea';
   noteInput.rows = 3;
-  noteInput.placeholder = 'What it is for, roughly how big, anything unusual.';
   noteInput.value = draft.note;
   noteField.append(noteLabel, noteInput);
   panel.appendChild(noteField);
@@ -498,7 +469,7 @@ function buildForm() {
     keyField.className = 'rc-field';
     const keyLabel = document.createElement('span');
     keyLabel.className = 'rc-label';
-    keyLabel.textContent = 'Your Anthropic API key (optional)';
+    keyLabel.textContent = 'Your Anthropic key (optional)';
     keyInput = document.createElement('input');
     // `password` so a shoulder, a screen share or a screenshot does not carry
     // it; `autocomplete="off"` so no browser offers to remember it later.
@@ -509,12 +480,7 @@ function buildForm() {
     keyInput.placeholder = 'sk-ant-…';
     keyField.append(keyLabel, keyInput);
     keyField.appendChild(
-      para(
-        'It is sealed in your browser before it is sent, so the owner can never read it — it becomes your ' +
-          'catalog’s own key and only your catalog spends it. Leave it blank and your catalog runs on the ' +
-          'owner’s key instead, which is his standing decision and costs you nothing.',
-        'rc-hint',
-      ),
+      para('Skylar can’t read it. It pays for your lookups; blank, Skylar pays.', 'rc-hint'),
     );
     // Shown only when a key has ALREADY been sealed on this draft — after a
     // Back from the review step. ⚠️ The plaintext is gone by then, so the only
@@ -526,22 +492,20 @@ function buildForm() {
 
     if (draft.sealed) {
       keyState.hidden = false;
-      keyState.textContent =
-        'A key is attached and already sealed — it cannot be shown, here or anywhere. Type a new one to replace it.';
+      keyState.textContent = 'Key added. Type to replace it.';
       const drop = document.createElement('button');
       drop.type = 'button';
       drop.className = 'rc-btn rc-btn-quiet';
-      drop.textContent = 'Remove the attached key';
+      drop.textContent = 'Remove key';
       drop.addEventListener('click', () => {
         draft.sealed = null;
-        keyState.textContent = 'Removed. Your catalog will run on the owner’s key.';
+        keyState.textContent = 'Key removed.';
         drop.remove();
       });
       keyField.appendChild(drop);
     }
   }
 
-  if (k.wait) panel.appendChild(para(k.wait, 'rc-warn'));
 
   /* --- actions ---------------------------------------------------------- */
   const actions = document.createElement('div');
@@ -588,7 +552,7 @@ function buildForm() {
     if (!SHAPE.test(typed)) {
       // The convenience half. Words, always — never "invalid".
       showCheck(
-        'Addresses are 3–40 characters of lowercase letters, numbers and hyphens, and can’t start or end with a hyphen.',
+        '3–40 lowercase letters, numbers or hyphens.',
         'block',
       );
       return;
@@ -601,7 +565,7 @@ function buildForm() {
       if (!draft || seq !== draft.checkSeq) return;
       if (answer.kind !== 'answered' || !answer.ok) {
         draft.available = null;
-        showCheck(said(answer, 'Couldn’t check that address just now.'), 'block');
+        showCheck(said(answer, 'Could not check that address.'), 'block');
         return;
       }
       draft.available = answer.body.available === true;
@@ -612,11 +576,7 @@ function buildForm() {
           answer,
           draft.available
             ? `${typed}.heygabi.ai is free.`
-            : answer.body.reason === 'reserved'
-              ? `${typed}.heygabi.ai is reserved by the estate — pick another.`
-              : answer.body.reason === 'taken'
-                ? `${typed}.heygabi.ai is already in use — pick another.`
-                : `${typed}.heygabi.ai can’t be used — pick another.`,
+            : `${typed}.heygabi.ai is taken.`,
         ),
         draft.available ? 'ok' : 'block',
       );
@@ -636,12 +596,12 @@ function buildForm() {
     draft.note = noteInput.value.trim();
     // ⚠️ The button stays ENABLED and says why, the /universes precedent. A
     // disabled control names no cause, and a cause is the whole point.
-    if (!draft.subdomain) return say('Pick an address first — it becomes the web address of your catalog.');
+    if (!draft.subdomain) return say('Pick an address.');
     if (!SHAPE.test(draft.subdomain)) {
-      return say('That address won’t work: 3–40 characters, lowercase letters, numbers and hyphens, not starting or ending with a hyphen.');
+      return say('3–40 lowercase letters, numbers or hyphens.');
     }
     if (draft.available === false) return say(check.textContent);
-    if (!draft.displayName) return say('Give the catalog a display name — it is what shows on this page.');
+    if (!draft.displayName) return say('Add a name.');
 
     /* 🔴 SEAL HERE, AT THE STEP THAT LEAVES THE FORM — not at submit.
      *
@@ -662,7 +622,7 @@ function buildForm() {
           // it never contains any part of what was being sealed.
           return say(err instanceof SealError
             ? err.message
-            : 'That key could not be sealed in this browser, so it was not sent. Nothing else is affected.');
+            : 'Key not sent. Try again.');
         } finally {
           // Cleared whether the seal worked or not: a failed seal is still a
           // reason not to leave a key lying in the page.
@@ -670,7 +630,7 @@ function buildForm() {
         }
         if (keyState) {
           keyState.hidden = false;
-          keyState.textContent = 'Sealed. It is ciphertext from here on and cannot be shown again.';
+          keyState.textContent = 'Key added.';
         }
       }
     }
@@ -687,7 +647,7 @@ function buildForm() {
  */
 function buildReview() {
   const k = KINDS[draft.kind];
-  const panel = shell('Check this over');
+  const panel = shell('Check and send');
 
   const dl = document.createElement('dl');
   dl.className = 'rc-review';
@@ -701,15 +661,15 @@ function buildReview() {
   row('Catalog', k.noun.charAt(0).toUpperCase() + k.noun.slice(1));
   row('Address', `${draft.subdomain}.heygabi.ai`);
   row('Display name', draft.displayName);
-  if (draft.note) row('Note to the owner', draft.note);
+  if (draft.note) row('Note', draft.note);
   // ⚠️ The review restates that a key is attached and NEVER any part of it.
   // "Sealed" is the whole fact available at this point — the plaintext stopped
   // existing one step ago, which is the property being restated.
   row(
     'Anthropic key',
     draft.sealed
-      ? 'Attached and sealed in this browser — nobody, including the owner, can read it.'
-      : 'None — your catalog will run on the owner’s key.',
+      ? 'Added, sealed'
+      : 'None: uses Skylar’s key',
   );
   const who = currentUser && (currentUser.email || currentUser.displayName);
   if (who) row('Admin', who);
@@ -720,10 +680,6 @@ function buildReview() {
   // other sign of that and a person who presses it will otherwise wait for a
   // catalog to appear. Dropped: who reviews it and that he does it by hand --
   // outcome facts the request's own status pill reports when there is one.
-  panel.appendChild(
-    para('This files a request; nothing is built by pressing it.', 'rc-note'),
-  );
-  if (k.wait) panel.appendChild(para(k.wait, 'rc-warn'));
 
   const actions = document.createElement('div');
   actions.className = 'rc-actions';
@@ -776,7 +732,7 @@ function buildReview() {
       // 409 alike. It knows the reserved list, whether somebody already asked,
       // and which of the four causes applies to this person. A second copy of
       // that wording here is a second thing to keep in step. Never a status.
-      outcome.textContent = said(answer, 'That request was not accepted. Try again shortly.');
+      outcome.textContent = said(answer, 'Not sent. Try again shortly.');
       return;
     }
 
@@ -804,48 +760,26 @@ function buildReview() {
     // The "+" is replaced IN PLACE (§2.1 step 7) before the modal closes, so
     // the card behind it is already correct when it does.
     setSlot(kind, { state: 'pending', row: row2 });
-    buildDone(answer, row2, { sentKey, keyDropped, warnings });
+    buildDone(answer, { keyDropped, warnings });
   });
 }
 
-function buildDone(answer, row, key) {
+function buildDone(answer, key) {
   const panel = shell('Asked');
   panel.appendChild(
     para(
-      said(
-        answer,
-        `Your request for ${row.desired_subdomain}.heygabi.ai is filed. The owner decides.`,
-      ),
+      said(answer, 'Sent. Skylar decides.'),
     ),
   );
 
-  // The key, said in the shape the row actually holds — three distinct
-  // sentences, because "attached", "not attached" and "you tried and it did
-  // not land" are three different things to a person and only the last one
-  // needs them to do something.
+  // Only a key that did NOT land is said: that one needs the person to act.
   if (key && key.keyDropped) {
     panel.appendChild(
-      para(
-        'Your request was filed, but the key was not stored — the estate directory did not record it. ' +
-          'Nothing was lost from your side and your key was not exposed; this catalog will run on the ' +
-          'owner’s key unless you tell him. Mention it when he reviews the request.',
-        'rc-warn',
-      ),
-    );
-  } else if (key && key.sentKey) {
-    panel.appendChild(
-      para(
-        'Your key is attached, sealed. It stays sealed until the catalog is built, and then it becomes ' +
-          'that catalog’s own key. Nobody reads it on the way, including the owner.',
-        'rc-hint',
-      ),
+      para('Sent, but your key was not saved. Tell Skylar.', 'rc-warn'),
     );
   }
   for (const w of (key && key.warnings) || []) panel.appendChild(para(w, 'rc-warn'));
 
-  panel.appendChild(
-    para('The card now reads “Requested — pending review”, and you can withdraw it from there.', 'rc-hint'),
-  );
   const actions = document.createElement('div');
   actions.className = 'rc-actions';
   const done = document.createElement('button');

@@ -102,8 +102,8 @@
 export const EBOOK_PRODUCING_TRIGGERS = new Set(['scheduled', 'manual', 'cli', 'reactive']);
 
 /**
- * What KIND of run the last one was — used now only for WORDS and for the
- * "not expected to move" case, never as the primary verdict.
+ * What KIND of run the last one was — used now only for the "not expected to
+ * move" case, never as the primary verdict.
  *
  * What the run DID (its publish step) still beats what it WAS (its trigger):
  * the two differ every single time the pipeline finds nothing new.
@@ -111,21 +111,16 @@ export const EBOOK_PRODUCING_TRIGGERS = new Set(['scheduled', 'manual', 'cli', '
 export function ebookRunKind(trigger, steps) {
   const t = (trigger || '').trim();
 
-  const step = (key) => (Array.isArray(steps) ? steps.find((s) => s && s.key === key) : null);
-  const publish = step('publish');
+  const publish = Array.isArray(steps) ? steps.find((s) => s && s.key === 'publish') : null;
   if (publish && publish.state && publish.state !== 'done') {
-    const detect = step('detect');
-    const why = detect && detect.detail ? ` — ${detect.detail}` : '';
-    return { produces: false, label: `a run with nothing to publish${why}` };
+    return { produces: false };
   }
 
-  if (!t) return { produces: null, label: 'an unrecorded run' };
-  if (EBOOK_PRODUCING_TRIGGERS.has(t)) return { produces: true, label: 'a full pipeline run' };
-  if (t === 'manual-rebuild') return { produces: false, label: 'a rebuild-only run' };
-  if (t.startsWith('manual-step:')) {
-    return { produces: false, label: `a single-step run (${t.slice('manual-step:'.length) || '?'})` };
-  }
-  return { produces: null, label: `an unrecognised run (${t})` };
+  if (!t) return { produces: null };
+  if (EBOOK_PRODUCING_TRIGGERS.has(t)) return { produces: true };
+  if (t === 'manual-rebuild') return { produces: false };
+  if (t.startsWith('manual-step:')) return { produces: false };
+  return { produces: null };
 }
 
 /**
@@ -134,45 +129,30 @@ export function ebookRunKind(trigger, steps) {
  * @param {object} args
  * @param {object|null} args.heartbeat  the parsed `ebooks_status.json` from /dev/
  * @param {object|null} args.pipeStatus the decoded `pipeline_status/current`, or null
- * @param {number} args.prodStampMs     prod heartbeat's generated_at, or NaN
  * @param {number} args.now             the caller's clock
  * @param {(ms:number)=>string} args.formatAge
  * @returns {{state:string, detail:string, note:string|null}}
  */
-export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now, formatAge }) {
+export function ebookLaneVerdict({ heartbeat, pipeStatus, now, formatAge }) {
   const generatedAt = Date.parse((heartbeat && heartbeat.generated_at) || '');
   if (!heartbeat || !Number.isFinite(generatedAt) || typeof heartbeat.count !== 'number') {
-    return {
-      state: 'danger',
-      detail: 'ebooks_status.json answered with no generated_at/count — heartbeat shape changed.',
-      note: null,
-    };
+    return { state: 'danger', detail: 'Unreadable.', note: null };
   }
 
   const publishedCount = heartbeat.count;
-  const shelf = `${publishedCount.toLocaleString()} ebooks published`;
-  const publishedAge = `heartbeat stamped ${formatAge(now - generatedAt)}`;
-  // Prod lag: information, never colour. Promoting is a deliberate human act.
-  const prodNote =
-    Number.isFinite(prodStampMs) && prodStampMs < generatedAt - 60_000
-      ? ` Prod is ${formatAge(generatedAt - prodStampMs)} behind /dev/ — normal until the next promote, and never a colour here.`
-      : '';
+  const shelf = `${publishedCount.toLocaleString()} ebooks`;
+  const publishedAge = formatAge(now - generatedAt);
 
   if (!pipeStatus) {
     // Grey, not red and not green — the same choice renderDriveParityRow makes
     // for the same outage, so one dead Firestore reads as one problem rather
     // than three. Green here would assert health this row cannot see.
-    return {
-      state: 'nodata',
-      detail: `${shelf} · ${publishedAge} · cannot read the pipeline status doc, so nothing to check it against.`,
-      note: `Same source as the pipeline row above — see its state for why.${prodNote}`,
-    };
+    return { state: 'nodata', detail: `${shelf} · cannot compare`, note: null };
   }
 
   const summary = pipeStatus.summary || {};
   const builtCount = Number(summary.ebookCount);
   const builtAt = Date.parse(summary.ebookManifestAt || '');
-  const builtAge = Number.isFinite(builtAt) ? `last built ${formatAge(now - builtAt)}` : 'build time not recorded';
 
   // ── WHAT STEP 1b ACTUALLY DID (B18, 2026-09-07) ──────────────────────────
   //
@@ -188,10 +168,8 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
     : '';
 
   // ⚠️ FALLBACK ONLY — delete with `ebookRunKind` once a run has written
-  // `ebookManifestState` (see the banner on that function). It is computed
-  // unconditionally rather than inside the `state == null` branch purely so
-  // its `label` can still supply WORDS to the legacy branches; no colour
-  // depends on it any more when `state` is present.
+  // `ebookManifestState` (see the banner on that function). No colour depends
+  // on it when `state` is present.
   const kind = ebookRunKind(pipeStatus.trigger, pipeStatus.steps);
 
   // ── 1b FAILED ────────────────────────────────────────────────────────────
@@ -202,15 +180,7 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
   // "not expected to have moved". Amber, not red: the shelf on the site is
   // untouched and still serving, so nobody is missing a book *yet*.
   if (state === 'failed') {
-    return {
-      state: 'warn',
-      detail: `⚠️ ${shelf} · the last run's ebook step FAILED, so nothing new was built${stateDetail ? ` — ${stateDetail}` : ''}`,
-      note:
-        'Amber because the pipeline tried to rebuild the ebook manifest and could not. The published shelf ' +
-        'is whatever the last SUCCESSFUL run left, so no reader has lost anything — but any epub added since ' +
-        'is not on it, and the next run will fail the same way until the cause is fixed. Measured, not ' +
-        `inferred: the pipeline records this in summary.ebookManifestState.${prodNote}`,
-    };
+    return { state: 'warn', detail: 'Ebook step FAILED. New ebooks not added.', note: stateDetail || null };
   }
 
   // ── 1b SKIPPED, BY DESIGN ────────────────────────────────────────────────
@@ -220,14 +190,7 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
   // for the same reason as the legacy `kind.produces === false` branch below:
   // the shelf is not expected to have moved.
   if (state === 'skipped') {
-    return {
-      state: 'ok',
-      detail: `${shelf} · ${publishedAge} · the last run did not rebuild the manifest${stateDetail ? ` (${stateDetail})` : ''}`,
-      note:
-        'Green because the shelf is not expected to have moved, and this is the PIPELINE saying so rather ' +
-        'than this page deducing it from the run\'s trigger string. Judged against the next full run ' +
-        `instead.${prodNote}`,
-    };
+    return { state: 'ok', detail: `${shelf} · ${publishedAge}`, note: null };
   }
 
   // ── 1b RAN, but its timestamp could not be recorded ───────────────────────
@@ -237,14 +200,7 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
   // Grey — the step ran, so "not expected to move" (green) would be a lie, and
   // there is nothing to compare against, so any other colour would be a guess.
   if (state === 'built' && !Number.isFinite(builtAt)) {
-    return {
-      state: 'nodata',
-      detail: `${shelf} · ${publishedAge} · the last run rebuilt the manifest but did not record when${stateDetail ? ` — ${stateDetail}` : ''}`,
-      note:
-        'Grey, not green: the ebook step DID run, so "not expected to have moved" would be wrong — but ' +
-        'without the manifest\'s own generated_at there is nothing to check the published file against. ' +
-        `This is the pipeline reporting a partial failure of its own bookkeeping, not a silent one.${prodNote}`,
-    };
+    return { state: 'nodata', detail: `${shelf} · build date missing`, note: null };
   }
 
   // ── DID THE MANIFEST THIS RUN BUILT ACTUALLY REACH THE SITE? ────────────
@@ -260,12 +216,7 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
   // defect that produced it. (The pipeline has since been fixed at source, so
   // a full run publishes every time and the stamps agree.)
   //
-  // ⚠️ SO WHAT DOES "no change is not a bug" ACTUALLY BUY HERE? It is the
-  // GREEN branch's second sentence, not a new amber-to-green rule: when the
-  // manifest DID publish this run and the shelf simply did not change, the row
-  // says so in words instead of leaving a reader to wonder why a run that
-  // changed nothing is being reported at all. The colour was always green
-  // there; what was missing was the sentence.
+  // A manifest that DID publish and simply did not change is green.
   //
   // ⚠️ THE GATE CHANGED 2026-09-07 (B18), AND THIS IS THE WHOLE ITEM. It used
   // to read `Number.isFinite(builtAt) && kind.produces === true` — so even
@@ -282,24 +233,7 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
     Number.isFinite(builtAt) && (state === 'built' || (state === null && kind.produces === true));
   if (ranAndStamped) {
     if (Math.abs(generatedAt - builtAt) < 1000) {
-      // ⚠️ THE OWNER'S "no change is not a bug" SENTENCE, and it is anchored to
-      // what the RUN REPORTED, not to an inference. `builtCount ===
-      // publishedCount` was tried first and says only that the built and
-      // published shelves agree — which is true on every green run, including
-      // ones that added ten books. The run's own `summary.uploaded` is the
-      // measurement of whether this run changed anything at all.
-      const uploaded = Number(summary.uploaded);
-      const nothingChanged =
-        Number.isFinite(uploaded) && uploaded === 0
-          ? ' This run had nothing new to add, and that is green — a completed run with no change to make is not a warning.'
-          : '';
-      return {
-        state: 'ok',
-        detail: `${shelf} · published manifest is the one the last run built`,
-        note:
-          'Measured, not inferred — the pipeline records the manifest’s own generated_at ' +
-          `(summary.ebookManifestAt) and this row matches the live file against it.${nothingChanged}${prodNote}`,
-      };
+      return { state: 'ok', detail: `${shelf} · up to date`, note: null };
     }
 
     // ⚠️ THE STAMPS DISAGREE. WHICH ONE IS THE TRUTH DEPENDS ON WHICH IS NEWER,
@@ -309,8 +243,6 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
     // counts first and reached the "readers are missing books" sentence from
     // both directions.
     const publishedIsNewer = generatedAt > builtAt;
-    const gap = Number.isFinite(builtCount) ? Math.abs(builtCount - publishedCount) : null;
-    const books = (n) => `${n.toLocaleString()} book${n === 1 ? '' : 's'}`;
 
     if (publishedIsNewer) {
       // ── The PUBLISHED file is newer than the last RECORDED build ──────────
@@ -328,66 +260,23 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
       // from disk at 13:06, the publish at 20:23 correctly re-measured the shelf
       // at 156, and the 168 was a build record from 15:00 that predated the
       // deletion. The library SHRANK; the published shelf was right.
-      if (gap !== null && gap > 0) {
-        const shrank = publishedCount < builtCount;
-        return {
-          // Grey, not amber and not green. The shelf being served is the newer
-          // measurement and there is nothing to fix — but this page cannot
-          // VERIFY that it matches the disk, only that it is the later of two
-          // readings. Green would assert more than is known; amber would blame
-          // the working half.
-          state: 'nodata',
-          detail:
-            `${shelf} · the library ${shrank ? 'shrank' : 'grew'} by ${books(gap)} after the last recorded build ` +
-            // publishedAge/builtAge already carry their own nouns — prefixing
-            // them again produced "built last built 6h ago".
-            `(${publishedAge}, ${builtAge})`,
-          note:
-            `Grey, not amber: the published shelf is the NEWER of the two readings, so it — not the ` +
-            `${builtCount.toLocaleString()}-book build record — is the current truth, and no reader is ` +
-            'missing anything that exists. Files were added to or removed from the library after that ' +
-            'build was recorded; the next full pipeline run re-measures and the two agree again. ' +
-            `Nothing to do.${prodNote}`,
-        };
+      if (Number.isFinite(builtCount) && builtCount !== publishedCount) {
+        return { state: 'nodata', detail: `${shelf} · library changed since`, note: null };
       }
       // Counts agree, only the clocks differ: a publish this document does not
       // account for, carrying the same shelf.
-      return {
-        state: 'nodata',
-        detail: `${shelf} · the published manifest is NEWER than the one the last recorded run built (${publishedAge}, ${builtAge})`,
-        note:
-          'Grey because the two sources disagree about what ran, not about what is on the shelf: the live ' +
-          'manifest is newer than anything the last recorded run built, and the counts match, so no reader ' +
-          `is missing a book. What is unreliable here is the RECORD, not the shelf.${prodNote}`,
-      };
+      return { state: 'nodata', detail: `${shelf} · ${publishedAge}`, note: null };
     }
 
     // ── The BUILT manifest is newer than the PUBLISHED one ─────────────────
     //
     // ⚠️ THIS is the direction that means something is wrong, and it stays
     // AMBER. The pipeline produced a shelf and the site never received it.
-    if (gap !== null && gap > 0) {
-      return {
-        state: 'warn',
-        detail:
-          `⚠️ ${shelf}, but the last run built a manifest of ${builtCount.toLocaleString()} — ` +
-          `${books(gap)} apart`,
-        note:
-          'Amber because readers are missing books the pipeline has already built: the shelf it produced ' +
-          'and the shelf the site serves disagree, and the BUILT one is the newer. A publish that did not ' +
-          `land, rather than a step that did not run. (${publishedAge}, ${builtAge}.)${prodNote}`,
-      };
+    if (builtCount > publishedCount) {
+      const n = builtCount - publishedCount;
+      return { state: 'warn', detail: `${n.toLocaleString()} ebook${n === 1 ? '' : 's'} missing from the site`, note: null };
     }
-    return {
-      state: 'warn',
-      detail: `⚠️ ${shelf} · the last run built a NEWER manifest than the one published (${builtAge}, ${publishedAge})`,
-      note:
-        'Amber because the manifest this run built never reached the live site. The shelf itself is ' +
-        'unchanged, so no reader is missing a book yet — but the publish step did not land, and the next ' +
-        'real change would not land either. Do NOT soften this to green because the counts happen to ' +
-        'match: on 2026-08-18 this reading was a real pipeline defect (publish gated on uploaded_count) ' +
-        `and this row is what found it.${prodNote}`,
-    };
+    return { state: 'warn', detail: 'New list not published', note: null };
   }
 
   // ── An ebookManifestState this reader has never heard of ─────────────────
@@ -398,14 +287,7 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
   // ("not expected to have moved") for a value that might mean the opposite —
   // which is precisely how this row invented three false colours.
   if (state !== null && state !== 'built') {
-    return {
-      state: 'nodata',
-      detail: `${shelf} · ${publishedAge} · the last run reported an ebook step state this page does not know (${state}).`,
-      note:
-        'Grey on purpose: a new summary.ebookManifestState value was added in audiobook_catalog and this ' +
-        'page has not been taught what it means. Guessing a colour is what this row spent three fixes ' +
-        `learning not to do. Teach it in status/lib/ebook-lane.js.${prodNote}`,
-    };
+    return { state: 'nodata', detail: `Unknown state: ${state}`, note: null };
   }
 
   // ── No recorded count: say so, do not guess a colour ─────────────────────
@@ -419,23 +301,7 @@ export function ebookLaneVerdict({ heartbeat, pipeStatus, prodStampMs = NaN, now
   // null in this branch by construction (the guard just above returns for
   // every other value), so nothing here can override a measurement.
   if (kind.produces === false) {
-    return {
-      state: 'ok',
-      detail: `${shelf} · ${publishedAge} · last run was ${kind.label}, which does not rebuild it`,
-      note:
-        `Green because the shelf is not expected to have moved: the last run was ${kind.label}, which ` +
-        `skips the ebook step by design. Judged against the next full run instead.${prodNote}`,
-    };
+    return { state: 'ok', detail: `${shelf} · ${publishedAge}`, note: null };
   }
-  return {
-    state: 'nodata',
-    detail: `${shelf} · ${publishedAge} · the last run recorded no ebook count, so this row cannot check it.`,
-    note:
-      'Grey, deliberately: without summary.ebookCount from the pipeline there is nothing to compare the ' +
-      'published shelf against, and every colour this row could pick would be a guess. It is written by ' +
-      "audiobook_catalog's sync_to_drive.py STEP 1b, so this state means a run older than that change or " +
-      `a step that did not reach it (last run: ${kind.label}). Since 2026-09-07 the pipeline also records ` +
-      'summary.ebookManifestState, so a run carrying no state at all is a run older than that change ' +
-      `too.${prodNote}`,
-  };
+  return { state: 'nodata', detail: `${shelf} · cannot check`, note: null };
 }
