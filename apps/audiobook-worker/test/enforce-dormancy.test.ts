@@ -64,9 +64,8 @@ for (const route of ENFORCE_ROUTES) {
         assert.equal(res.status, 503);
         const body = (await res.json()) as { error?: string; detail?: string };
         assert.equal(body.error, 'not_enabled');
-        // The §1e wording contract from the brief: the detail SAYS
-        // enforcement has not begun, in words, never a bare status.
-        assert.match(body.detail ?? '', /enforcement has not begun/);
+        // In words, never a bare status, and never as a permission problem.
+        assert.equal(body.detail, 'Not switched on yet. Tell Mitch.');
         assert.deepEqual(tripwire.calls, []);
       } finally {
         tripwire.restore();
@@ -77,7 +76,7 @@ for (const route of ENFORCE_ROUTES) {
 
 test('the wording constant itself carries the §1e sentence (pinned once, verbatim)', () => {
   assert.equal(NOT_ENABLED.error, 'not_enabled');
-  assert.match(NOT_ENABLED.detail, /enforcement has not begun/);
+  assert.equal(NOT_ENABLED.detail, 'Not switched on yet. Tell Mitch.');
 });
 
 test('dormant (shadow): /api/health is NOT swallowed by the write gate', async () => {

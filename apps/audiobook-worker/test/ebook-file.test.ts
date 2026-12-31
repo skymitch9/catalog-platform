@@ -207,15 +207,15 @@ test('⚠️ EVERY refusal this route gives carries Accept-Ranges and no-store',
 
 test('the four estate refusals stay four distinct, worded answers', async () => {
   const cases: Array<[Script, number, string, RegExp]> = [
-    [{ seen: { status: 'pending', visibility: ['ebooks'] } }, 403, 'awaiting_approval', /approve/i],
-    [{ seen: { status: 'revoked', visibility: [] } }, 403, 'access_revoked', /removed|restore/i],
+    [{ seen: { status: 'pending', visibility: ['ebooks'] } }, 403, 'awaiting_approval', /waiting for approval/i],
+    [{ seen: { status: 'revoked', visibility: [] } }, 403, 'access_revoked', /removed/i],
     [
       { seen: { status: 'approved', visibility: ['audiobook', 'library'] } },
       403,
       'no_ebooks_grant',
-      /Ebooks/,
+      /ebook access/,
     ],
-    [{ seen: 'error' }, 502, 'estate_unreachable', /outage/i],
+    [{ seen: 'error' }, 502, 'estate_unreachable', /can’t check/i],
   ];
   for (const [script, status, error, detail] of cases) {
     resetEstateCache();
@@ -411,7 +411,7 @@ test('⚠️ an anchor not on the shelf is a 404 about the LINK, never a 403', a
     assert.equal(res.status, 404);
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(body.error, 'unknown_book');
-    assert.match(String(body.detail), /renamed|re-filed|shelf/i);
+    assert.match(String(body.detail), /moved.*shelf/i);
   } finally {
     f.restore();
   }
@@ -429,7 +429,7 @@ test('⚠️ THE OMNIBUS CASE: on the shelf, absent from the bucket → its OWN 
     assert.equal(res.status, 404);
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(body.error, 'file_absent');
-    assert.match(String(body.detail), /not been uploaded|nothing to read/i);
+    assert.match(String(body.detail), /isn’t uploaded yet/i);
     // ⚠️ And it must NOT read as a permission decision.
     assert.equal(/not allowed|permission to/i.test(String(body.detail)), false);
     // Distinct from the unknown-anchor answer, which is a different fix.
@@ -547,7 +547,7 @@ test('opening many DISTINCT books trips a quiet 429 with Retry-After', async () 
     assert.ok(retry >= 1 && retry <= 300, `Retry-After was ${retry}`);
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(body.error, 'rate_limited');
-    assert.match(String(body.detail), /Nothing is wrong with your account/);
+    assert.match(String(body.detail), /too many requests/i);
     // ⚠️ Even a refusal advertises ranging: pdf.js decides whether to
     // range-stream from the FIRST response it sees.
     assert.equal(res.headers.get('accept-ranges'), 'bytes');

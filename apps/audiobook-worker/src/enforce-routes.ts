@@ -202,9 +202,7 @@ function writeOutage(c: Ctx, status: number): Response {
     {
       error: 'firestore_error',
       status,
-      detail:
-        'Firestore did not accept the write. This is an outage, not a permission ' +
-        'decision — the action may be partially applied; retry shortly.',
+      detail: 'That may not have saved. Reload and check.',
     },
     502,
   );
@@ -310,18 +308,13 @@ enforceRoutes.patch('/api/clubs/:clubId', async (c) => {
   if (keys.length === 0) return invalid(c, 'No fields to update.');
   for (const k of keys) {
     if (RESTRICTED.includes(k)) {
-      return invalid(
-        c,
-        `"${k}" is a RESTRICTED field with its own endpoint (webhook: PUT/DELETE ` +
-          '/api/clubs/:clubId/webhook; managers: POST /api/clubs/:clubId/managers/claim).',
-      );
+      // Its own endpoint: webhook PUT/DELETE …/webhook, managers POST …/managers/claim.
+      return invalid(c, 'Something broke on our side. Tell Mitch.');
     }
     if (!STRUCTURAL.includes(k) && !OPERATIONAL.includes(k)) {
-      return invalid(
-        c,
-        `"${k}" is not a worker-gated club field — member-editable fields stay ` +
-          'browser-direct (migration design §1).',
-      );
+      // Not a worker-gated field: member-editable ones stay browser-direct
+      // (migration design §1).
+      return invalid(c, 'Something broke on our side. Tell Mitch.');
     }
   }
 
@@ -356,7 +349,7 @@ enforceRoutes.patch('/api/clubs/:clubId', async (c) => {
   if ('nextMeetingNotes' in body) {
     const notes = String(body['nextMeetingNotes'] ?? '').trim();
     if (notes.length > 500) {
-      return invalid(c, 'Meeting notes must be 500 characters or less.');
+      return invalid(c, '500 characters at most.');
     }
     updates['nextMeetingNotes'] = notes;
   }
@@ -540,10 +533,7 @@ enforceRoutes.post('/api/clubs/:clubId/managers/claim', async (c) => {
       return c.json(
         {
           error: 'conflict',
-          detail:
-            'This club changed while the claim was being written — most likely ' +
-            'somebody else claimed it first. Reload the club and look at who ' +
-            'manages it now.',
+          detail: 'Someone else just took it. Reload.',
         },
         409,
       );
@@ -852,7 +842,7 @@ enforceRoutes.post('/api/clubs/:clubId/reads/:readId/finish', async (c) => {
     // A lost race with another finisher lands here (precondition) — worded,
     // not a bare status; anything else is an outage.
     if (patched.status === 400 || patched.status === 409) {
-      return c.json({ error: 'conflict', detail: 'This read was just changed by someone else — reload and try again.' }, 409);
+      return c.json({ error: 'conflict', detail: 'Someone else changed this. Reload.' }, 409);
     }
     return writeOutage(c, patched.status);
   }
@@ -988,7 +978,7 @@ enforceRoutes.post('/api/clubs/:clubId/polls', async (c) => {
       const b = o as Record<string, unknown> | null;
       const title = typeof b?.['title'] === 'string' ? b['title'].trim() : '';
       if (!title || title.length > 200) {
-        return invalid(c, 'Every next-book option needs a title (1–200 characters).');
+        return invalid(c, 'Options need 1–200 characters.');
       }
       books.push({
         title,
@@ -1002,7 +992,7 @@ enforceRoutes.post('/api/clubs/:clubId/polls', async (c) => {
     for (const o of rawOptions) {
       const text = typeof o === 'string' ? o.trim() : '';
       if (!text || text.length > 200) {
-        return invalid(c, 'Every option needs text (1–200 characters).');
+        return invalid(c, 'Options need 1–200 characters.');
       }
       texts.push(text);
     }
@@ -1218,15 +1208,8 @@ function notYourNote(c: Ctx, unstamped: boolean): Response {
       error: 'not_author',
       needs: 'operateClub',
       detail: unstamped
-        ? 'This note was added before removals were tied to an account, so nobody ' +
-          'can remove it as its author — not even the person who wrote it. This ' +
-          'needs the site moderator role. Ask a site moderator to take it down, or ' +
-          'add the note again: a note added now is stamped with your account and ' +
-          'becomes yours to remove.'
-        : 'This content note was added by somebody else, so it cannot be removed ' +
-          'from your own account. This needs the "operateClub" capability, which ' +
-          'the moderator role (and above) holds. To get it, ask the site owner to ' +
-          'grant your account that role from the estate admin page.',
+        ? 'Only a moderator can remove this old note.'
+        : 'Only a moderator can remove this.',
     },
     403,
   );

@@ -226,7 +226,7 @@ test('⚠️ AN ADMIN WITHOUT THE SHELF GRANT hears about the SHELF, not about r
   assert.equal(res.status, 403);
   const body = await json(res);
   assert.equal(body.error, 'no_ebooks_grant');
-  assert.match(String(body.detail), /Ebooks/);
+  assert.match(String(body.detail), /ebook access/);
   assert.doesNotMatch(String(body.detail), /admin/i, 'never send a shelf problem to a role conversation');
 });
 
@@ -254,11 +254,11 @@ test('🔴 a granted MEMBER is refused — worded, naming the role it needs', as
   assert.equal(body.error, 'no_download_capability');
   assert.equal(body.needs_role, 'admin');
   assert.equal(body.your_role, 'member');
-  // §1e: what happened, what it needs, how to get it — and what they CAN do,
-  // because this refusal is only ever read by somebody who holds the shelf.
+  // §1e: the role it needs and who to ask. Only ever read by somebody who
+  // holds the shelf, so it must not sound like the shelf is closed to them.
   assert.match(String(body.detail), /admin/i);
   assert.match(String(body.detail), /Mitch/);
-  assert.match(String(body.detail), /read it in the browser/i);
+  assert.doesNotMatch(String(body.detail), /access/i);
   assert.equal(log.length, 0, 'a refused caller must not reach the file bucket');
 });
 
@@ -284,7 +284,7 @@ test('⚠️ AN UNRESOLVABLE RUNG IS AN OUTAGE (502), NEVER A PERMISSION REFUSAL
   assert.equal(res.status, 502);
   const body = await json(res);
   assert.equal(body.error, 'role_unresolved');
-  assert.match(String(body.detail), /outage/i);
+  assert.equal(body.detail, 'Can’t check your access. Try again soon.');
   assert.doesNotMatch(String(body.detail), /\b403\b|\b502\b/, 'never a bare status in the sentence');
 });
 
@@ -342,7 +342,7 @@ test('an unknown anchor is a NAMED 404, never a 403', async () => {
   assert.equal(res.status, 404);
   const body = await json(res);
   assert.equal(body.error, 'unknown_book');
-  assert.match(String(body.detail), /open it from the shelf/i);
+  assert.match(String(body.detail), /find it on the shelf/i);
 });
 
 test('🔴 a book on the shelf whose FILE is missing gets its own sentence', async () => {
@@ -352,8 +352,7 @@ test('🔴 a book on the shelf whose FILE is missing gets its own sentence', asy
   assert.equal(res.status, 404);
   const body = await json(res);
   assert.equal(body.error, 'file_absent');
-  assert.match(String(body.detail), /not been uploaded/i);
-  assert.match(String(body.detail), /not a permission problem/i);
+  assert.equal(body.detail, 'This file isn’t uploaded yet. Tell Mitch.');
 });
 
 /* ── configuration refusals — named, with the fix ───────────────────────── */

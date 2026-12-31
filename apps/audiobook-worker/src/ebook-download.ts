@@ -128,8 +128,7 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: 'role_unresolved',
-        detail:
-          'Your access to the shelf is fine, but the role store did not answer, so we cannot tell whether you may download files. This is an outage, not a decision about you — try again shortly, and if it keeps happening tell Mitch.',
+        detail: 'Can’t check your access. Try again soon.',
       },
       502,
     );
@@ -138,14 +137,9 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: 'no_download_capability',
-        // ⚠️ §1e, all three parts: what happened, what it needs (the role
-        // NAMED), how to get it. And it says what they CAN still do, because
-        // this refusal is only ever read by somebody who already holds the
-        // shelf — telling them "no access" would be false.
-        detail:
-          'You can see this book and read it in the browser, but taking the file away is an admin-only action and your role is "' +
-          role +
-          '". Nothing is wrong with your account. Ask Mitch if you need the file itself; otherwise open it with Read and it stays on the shelf.',
+        // ⚠️ §1e: names the role and who to ask. Only ever read by somebody who
+        // already holds the shelf, so it must not say "no access".
+        detail: 'Downloads are admin only. Ask Mitch.',
         needs_role: 'admin',
         your_role: role,
       },
@@ -158,8 +152,7 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: 'no_anchor',
-        detail:
-          'That link does not name a book. Open the book from the shelf and use its Download button, which fills the name in.',
+        detail: 'Open the book from the shelf.',
       },
       404,
     );
@@ -172,8 +165,7 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: 'manifest_store_unbound',
-        detail:
-          'You may download this book, but the shelf’s catalogue is not attached to this Worker, so it cannot look the file up. That is a deployment problem on our side — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         fix: 'add the [[r2_buckets]] EBOOKS_GATED binding (bucket ebooks-gated) and redeploy',
       },
       503,
@@ -185,10 +177,7 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: idx.reason === 'absent' ? 'manifest_absent' : 'manifest_unreadable',
-        detail:
-          idx.reason === 'absent'
-            ? 'You may download this book, but no shelf catalogue has been published yet, so the file cannot be located. The library pipeline writes it three times a day — if this persists, tell Mitch.'
-            : 'The shelf’s catalogue could not be read, so the file cannot be located. This is a publishing problem, not a permission one — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         ...(idx.reason === 'absent'
           ? { fix: 'run scripts/publish_ebooks_manifest.py in audiobook_catalog (sync step 5.8)' }
           : {}),
@@ -206,8 +195,7 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: 'unknown_book',
-        detail:
-          'No book on the shelf matches that link. It may have been renamed or re-filed since the link was made — open it from the shelf instead.',
+        detail: 'That book moved. Find it on the shelf.',
       },
       404,
     );
@@ -219,8 +207,7 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: 'file_store_unbound',
-        detail:
-          'You may download this book, but the store its files live in is not attached to this Worker. That is a deployment problem on our side — tell Mitch.',
+        detail: 'Something broke on our side. Tell Mitch.',
         fix: 'add the [[r2_buckets]] EBOOKS binding (bucket estate-ebooks) and redeploy',
       },
       503,
@@ -238,8 +225,7 @@ ebookDownloadRoutes.get('/api/download/:anchor', async (c) => {
     return refuse(
       {
         error: 'file_absent',
-        detail:
-          'This book is on the shelf but its file has not been uploaded yet, so there is nothing to download. That is a gap on our side, not a permission problem — tell Mitch and he can push the file up.',
+        detail: 'This file isn’t uploaded yet. Tell Mitch.',
       },
       404,
     );

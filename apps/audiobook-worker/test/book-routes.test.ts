@@ -151,7 +151,7 @@ test('⚠️ the book text is behind the SAME vis_ebooks grant as the book files
       const { res, body } = await get('/api/book/a-test-book/search?q=Zephyr', envWith());
       assert.equal(res.status, 403);
       assert.equal(body?.error, 'no_ebooks_grant');
-      assert.match(body?.detail ?? '', /separate grant/);
+      assert.match(body?.detail ?? '', /ebook access/);
     } finally {
       stub.restore();
     }

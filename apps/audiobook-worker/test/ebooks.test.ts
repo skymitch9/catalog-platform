@@ -105,7 +105,7 @@ test('pending → 403 awaiting_approval, distinct from every other refusal', asy
     const { res, body } = await getManifest(envWith());
     assert.equal(res.status, 403);
     assert.equal(body.error, 'awaiting_approval');
-    assert.match(body.detail, /approve/i);
+    assert.match(body.detail, /waiting for approval/i);
     assert.equal(body.ebooks, undefined);
   } finally {
     f.restore();
@@ -132,7 +132,7 @@ test('⚠️ approved WITHOUT the `ebooks` grant → 403 no_ebooks_grant and no 
     const { res, body } = await getManifest(envWith());
     assert.equal(res.status, 403);
     assert.equal(body.error, 'no_ebooks_grant');
-    assert.match(body.detail, /Ebooks/);
+    assert.match(body.detail, /ebook access/);
     assert.equal(body.ebooks, undefined);
     assert.equal(JSON.stringify(body).includes('one.epub'), false);
   } finally {
