@@ -82,7 +82,7 @@ sessionRoutes.post('/session', async (c) => {
   // asserts it across this Worker's whole unauthenticated edge and every page's
   // failure wording branches on it. The `detail` is ADDITIVE (2026-09-05), and
   // the audience is a BROWSER MID-SIGN-IN: whoever meets this has a half-
-  // finished sign-in, so the sentence says where to start it again rather than
+  // finished sign-in, so the line tells them to sign in again rather than
   // naming a header they cannot set.
   if (!identity)
     return c.json(
@@ -103,8 +103,7 @@ sessionRoutes.post('/session', async (c) => {
   // ⚠️ The `detail` was the technical `'token carries no uid'` until 2026-09-05,
   // which is a sentence for whoever wrote this file and nobody else. The person
   // who meets it is a BROWSER MID-SIGN-IN, exactly as above, so it says what
-  // happened, what it needs, and how to get it — in that order — and it does
-  // NOT name `uid`, `sub` or the token, because none of those is a thing the
+  // happened and what to do next, and it does NOT name `uid`, `sub` or the token, because none of those is a thing the
   // reader can go and fix. It is deliberately NOT the same sentence as the
   // branch above: this one survived verification and still cannot be used, so
   // "sign in again" alone would loop them, and the escalation matters.

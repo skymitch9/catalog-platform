@@ -146,8 +146,8 @@ test('🔴 POST /session: the 401 carries a SENTENCE, never a bare status', asyn
   // The first of the three bare-401 siblings fixed 2026-09-05 (the others are
   // pinned in me-contract.test.ts and catalog-requests.test.ts). Whoever meets
   // this one is a BROWSER MID-SIGN-IN — the ID-token → cookie exchange is the
-  // step right after Google hands the page an identity — so the sentence has to
-  // say where to start the sign-in again, not name a header they cannot set.
+  // step right after Google hands the page an identity — so the line has to
+  // say to sign in again, not name a header they cannot set.
   //
   // ⚠️ The `error` CODE must stay exactly `unauthenticated`: tools/estate-probes
   // asserts it across this Worker's whole unauthenticated edge and every page's
@@ -177,7 +177,6 @@ test('🔴 POST /session: the SECOND 401 on this route — a verified token nami
   assert.equal(typeof SESSION_NO_UID_DETAIL, 'string');
   assert.ok(SESSION_NO_UID_DETAIL.length > 0, 'an empty detail is a bare status wearing a field name');
 
-  // What happened / what it needs / how to get it — the estate's three clauses.
   assert.match(SESSION_NO_UID_DETAIL, /did not name your account/i, 'what happened');
   assert.match(SESSION_NO_UID_DETAIL, /Sign in again/, 'what to do');
   assert.match(SESSION_NO_UID_DETAIL, /ask the owner/i, 'and who to ask when that fails twice');

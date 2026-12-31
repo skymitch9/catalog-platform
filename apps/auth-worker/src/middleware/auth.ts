@@ -257,8 +257,7 @@ export function requireApprover(): MiddlewareHandler<AppBindings> {
     // Worker's whole unauthenticated edge and every page's failure wording
     // branches on it). The `detail` is ADDITIVE (2026-09-05) and exists because
     // a PERSON meets this one, on /admin: a bare status told them nothing.
-    // Three clauses — what happened, what it needs, how to get it — and it
-    // stays the "not signed in" cause, distinct from the `forbidden` sentence
+    // It says what happened and what to do, and it stays the "not signed in" cause, distinct from the `forbidden` sentence
     // below that a signed-in non-approver gets.
     if (!identity)
       return c.json(

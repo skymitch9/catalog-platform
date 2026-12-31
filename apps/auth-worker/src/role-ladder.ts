@@ -138,7 +138,7 @@ export function canGrant(
   if (roleAtLeast(targetRole, actorRole)) {
     return {
       ok: false,
-      reason: `You are ${actorRole}, so you can only change roles below that. This one is ${targetRole}.`,
+      reason: `Role ${actorRole} can only change roles below it. This one is ${targetRole}.`,
     };
   }
   return { ok: true };

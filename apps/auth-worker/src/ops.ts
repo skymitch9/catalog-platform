@@ -182,7 +182,7 @@ export function pipelineBusyReason(statusDoc: unknown): string | null {
   if (state === null || !PIPELINE_BUSY_STATES.has(state)) return null;
   return state === 'running'
     ? 'Pipeline running. Try again when it finishes.'
-    : 'A pipeline run is already waiting. Try again later.';
+    : 'A run is already going or waiting. Try again later.';
 }
 
 /**
@@ -1128,7 +1128,7 @@ export function nextIngestionControl(input: {
     if (!ids.length) {
       return {
         error: 'no_book_ids',
-        detail: 'Pick at least one book.',
+        detail: dropped > 0 ? 'That book could not be read. Reload and try again.' : 'Pick at least one book.',
       };
     }
     const field = input.action === 'requeue' ? 'requeue' : 'priority_front';
@@ -1578,7 +1578,7 @@ export function ingestionActionDetail(action: IngestionAction, control: Ingestio
     case 'exempt_delete':
       return `Deleted. ${count(control.exempt_processes.length, 'program')} left.`;
     case 'start_now':
-      return 'Resumed. Blockers still apply.';
+      return 'Pause cleared. Blockers still apply.';
     case 'dont_check_until':
       return 'Paused. Nothing starts before then.';
     case 'resume':
