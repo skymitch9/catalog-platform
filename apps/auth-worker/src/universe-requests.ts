@@ -155,10 +155,10 @@ export const WHY_MIN = 10;
 
 function stringList(value: unknown, field: string): string[] | { error: string; detail: string } {
   if (value === undefined) return [];
-  if (!Array.isArray(value)) return { error: 'not_a_list', detail: `“${field}” must be a list of strings.` };
+  if (!Array.isArray(value)) return { error: 'not_a_list', detail: 'Not sent. Reload and try again.' };
   const out: string[] = [];
   for (const v of value) {
-    if (typeof v !== 'string') return { error: 'not_a_string', detail: `Every entry in “${field}” must be text.` };
+    if (typeof v !== 'string') return { error: 'not_a_string', detail: 'Not sent. Reload and try again.' };
     const t = v.trim();
     if (!t) continue; // an empty row in a repeatable field is a blank the form left behind, not an error
     if (t.length > 200) return { error: 'too_long', detail: `“${t.slice(0, 40)}…” is too long for ${field}.` };
@@ -169,7 +169,7 @@ function stringList(value: unknown, field: string): string[] | { error: string; 
 
 export function parseRequestBody(body: unknown): ParsedRequest | { error: string; detail: string } {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return { error: 'not_an_object', detail: 'Send a JSON object describing the verse.' };
+    return { error: 'not_an_object', detail: 'Not sent. Reload and try again.' };
   }
   const obj = body as Record<string, unknown>;
   for (const k of Object.keys(obj)) {
@@ -179,32 +179,28 @@ export function parseRequestBody(body: unknown): ParsedRequest | { error: string
       if (k === 'decidedHow') {
         return {
           error: 'server_owned_field',
-          detail:
-            '“decidedHow” is recorded by the estate, not by the browser — a request filled in by a ' +
-            'person is always “human”, and a claim about that is not the same thing as a fact.',
+          detail: 'Not sent. Reload and try again.',
         };
       }
       return {
         error: 'unknown_field',
-        detail: `“${k}” is not a field this request understands. Known: ${[...BODY_KEYS].join(', ')}.`,
+        detail: 'Not sent. Reload and try again.',
       };
     }
   }
 
   const name = typeof obj.name === 'string' ? obj.name.trim() : '';
-  if (!name) return { error: 'no_name', detail: 'A verse needs a name.' };
-  if (name.length > 120) return { error: 'name_too_long', detail: 'That name is too long for a universe.' };
+  if (!name) return { error: 'no_name', detail: 'Add a name.' };
+  if (name.length > 120) return { error: 'name_too_long', detail: 'Name too long. 120 characters at most.' };
 
   const why = typeof obj.why === 'string' ? obj.why.trim() : '';
   if (why.length < WHY_MIN) {
     return {
       error: 'no_reason',
-      detail:
-        `Say why this verse should exist — at least ${WHY_MIN} characters. Every entry in the estate's ` +
-        'universe list records its evidence, because an unexplained one is indistinguishable from a typo.',
+      detail: `Add a reason, at least ${WHY_MIN} characters.`,
     };
   }
-  if (why.length > 2000) return { error: 'reason_too_long', detail: 'That reason is longer than the field holds.' };
+  if (why.length > 2000) return { error: 'reason_too_long', detail: 'Reason too long. 2,000 characters at most.' };
 
   const series = stringList(obj.series, 'series');
   if (!Array.isArray(series)) return series;
@@ -311,9 +307,7 @@ export function toWire(row: RequestRow, now: number, forApprover: boolean, viewe
 
 const TABLE_MISSING = {
   error: 'universe_request_table_missing',
-  detail:
-    'The universe-request table does not exist in this database — the Worker shipped ahead of its ' +
-    'migration. Nothing is broken and nothing was lost; no request has been recorded.',
+  detail: 'Not set up yet.',
   fix: 'npm run db:migrate (from apps/auth-worker) applies 0017_universe_requests.sql remotely',
 } as const;
 
@@ -376,19 +370,19 @@ universeRequestRoutes.post('/estate/universes/requests', requireApprovedMember()
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'invalid_json', detail: 'That body is not valid JSON.' }, 400);
+    return c.json({ error: 'invalid_json', detail: 'Not sent. Reload and try again.' }, 400);
   }
   const parsed = parseRequestBody(body);
   if ('error' in parsed) return c.json(parsed, 400);
 
   const verdict = checkName(parsed.name);
-  if (verdict.kind === 'empty') return c.json({ error: 'no_name', detail: 'A verse needs a name.' }, 400);
+  if (verdict.kind === 'empty') return c.json({ error: 'no_name', detail: 'Add a name.' }, 400);
   if (verdict.kind === 'exists') {
     return c.json(
       {
         error: 'already_exists',
         universe: verdict.universe,
-        detail: `${verdict.universe} already exists — it is on this page. Nothing to ask for.`,
+        detail: 'Already here.',
       },
       409,
     );
@@ -398,9 +392,7 @@ universeRequestRoutes.post('/estate/universes/requests', requireApprovedMember()
       {
         error: 'known_alias',
         universe: verdict.universe,
-        detail:
-          `“${verdict.typed}” is a spelling of ${verdict.universe} — the estate already has it under ` +
-          'that name. If you mean something genuinely different, ask under a name that is not one of its aliases.',
+        detail: `Same as ${verdict.universe}.`,
       },
       409,
     );
@@ -426,12 +418,7 @@ universeRequestRoutes.post('/estate/universes/requests', requireApprovedMember()
         {
           error: 'already_requested',
           request_id: open.id,
-          detail:
-            open.status === 'approved'
-              ? `That verse is already approved and waiting on the next build — request #${open.id}.`
-              : mine
-                ? `You already asked for that — request #${open.id}, still waiting on a decision.`
-                : `Somebody already asked for that — request #${open.id}, still waiting on a decision.`,
+          detail: open.status === 'approved' ? 'Already approved, not built yet.' : mine ? 'You already asked for that.' : 'Somebody already asked for that.',
         },
         409,
       );
@@ -454,16 +441,14 @@ universeRequestRoutes.post('/estate/universes/requests', requireApprovedMember()
         near: verdict.near,
         // ⚠️ Said at the moment of asking, not discovered later. The requester
         // must not walk away believing a verse now exists.
-        detail:
-          'Asked. The owner decides, and even a yes is not immediate — a new verse is a change to a file in ' +
-          'git that both catalogs have to be rebuilt from.',
+        detail: 'Sent. The owner decides.',
       },
       201,
     );
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
     return c.json(
-      { error: 'request_write_failed', detail: 'The estate directory refused the write — nothing was recorded.' },
+      { error: 'request_write_failed', detail: 'Not sent. Try again shortly.' },
       502,
     );
   }
@@ -494,7 +479,7 @@ universeRequestRoutes.get('/estate/universes/requests', requireApprovedMember(),
     });
   } catch (err) {
     if (tableMissing(err)) return c.json({ ...TABLE_MISSING, requests: [], scope: canSeeAll ? 'all' : 'mine' }, 200);
-    return c.json({ error: 'requests_unreadable', detail: 'The estate directory did not answer.' }, 502);
+    return c.json({ error: 'requests_unreadable', detail: 'No answer. Try again shortly.' }, 502);
   }
 });
 
@@ -512,27 +497,25 @@ universeRequestRoutes.get('/estate/universes/requests', requireApprovedMember(),
  */
 universeRequestRoutes.post('/estate/universes/requests/:id/decide', requireApprover(), async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'That is not a request id.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'Request not found. Reload.' }, 400);
 
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'invalid_json', detail: 'That body is not valid JSON.' }, 400);
+    return c.json({ error: 'invalid_json', detail: 'Not sent. Reload and try again.' }, 400);
   }
   const obj = (body ?? {}) as Record<string, unknown>;
   const decision = obj.decision;
   if (decision !== 'approved' && decision !== 'declined') {
-    return c.json({ error: 'bad_decision', detail: 'A decision is either “approved” or “declined”.' }, 400);
+    return c.json({ error: 'bad_decision', detail: 'Pick approve or decline.' }, 400);
   }
   const why = typeof obj.why === 'string' ? obj.why.trim() : '';
   if (decision === 'declined' && why.length < WHY_MIN) {
     return c.json(
       {
         error: 'no_reason',
-        detail:
-          `A decline needs a reason of at least ${WHY_MIN} characters — the requester is shown it verbatim. ` +
-          '“That’s The Cosmere under another name” answers the question; a bare no starts an argument.',
+        detail: `Add a reason, at least ${WHY_MIN} characters.`,
       },
       400,
     );
@@ -545,13 +528,13 @@ universeRequestRoutes.post('/estate/universes/requests/:id/decide', requireAppro
     )
       .bind(id)
       .first<{ id: number; name: string; status: string; requested_by: number }>();
-    if (!existing) return c.json({ error: 'not_found', detail: `There is no request #${id}.` }, 404);
+    if (!existing) return c.json({ error: 'not_found', detail: 'Request not found. Reload.' }, 404);
     if (existing.status !== 'pending') {
       return c.json(
         {
           error: 'already_decided',
           status: existing.status,
-          detail: `Request #${id} is already ${existing.status} — it is not waiting on a decision.`,
+          detail: `Already ${existing.status}. Reload.`,
         },
         409,
       );
@@ -588,15 +571,11 @@ universeRequestRoutes.post('/estate/universes/requests/:id/decide', requireAppro
       decided_at: now,
       // ⚠️ The honest sentence, in the API rather than only in the page, so
       // every caller says the same thing.
-      detail:
-        decision === 'approved'
-          ? 'Approved. It is not live yet — a session has to edit data/universes.json, update the tripwire ' +
-            'test and rebuild both catalogs before the verse exists.'
-          : 'Declined, with the reason recorded. The requester sees it on /universes.',
+      detail: decision === 'approved' ? 'Approved, not built yet.' : 'Declined. They see the reason.',
     });
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
-    return c.json({ error: 'decide_failed', detail: 'The estate directory refused the write — nothing changed.' }, 502);
+    return c.json({ error: 'decide_failed', detail: 'Not saved. Try again shortly.' }, 502);
   }
 });
 
@@ -609,13 +588,13 @@ universeRequestRoutes.post('/estate/universes/requests/:id/decide', requireAppro
  */
 universeRequestRoutes.post('/estate/universes/requests/:id/landed', requireDevops(), async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'That is not a request id.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'Request not found. Reload.' }, 400);
 
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'invalid_json', detail: 'That body is not valid JSON.' }, 400);
+    return c.json({ error: 'invalid_json', detail: 'Not sent. Reload and try again.' }, 400);
   }
   const commit = typeof (body as Record<string, unknown>)?.commit === 'string'
     ? String((body as Record<string, unknown>).commit).trim()
@@ -639,15 +618,13 @@ universeRequestRoutes.post('/estate/universes/requests/:id/landed', requireDevop
     )
       .bind(id)
       .first<{ id: number; name: string; status: string; requested_by: number }>();
-    if (!existing) return c.json({ error: 'not_found', detail: `There is no request #${id}.` }, 404);
+    if (!existing) return c.json({ error: 'not_found', detail: 'Request not found. Reload.' }, 404);
     if (existing.status !== 'approved') {
       return c.json(
         {
           error: 'not_approved',
           status: existing.status,
-          detail:
-            `Request #${id} is ${existing.status}, not approved. Only an approved verse can land — marking a ` +
-            'declined or withdrawn one shipped would put a universe in the catalogs that nobody said yes to.',
+          detail: 'Only an approved request can be marked built.',
         },
         409,
       );
@@ -679,7 +656,7 @@ universeRequestRoutes.post('/estate/universes/requests/:id/landed', requireDevop
     return c.json({ ok: true, id, status: 'landed', landed_commit: commit.toLowerCase() });
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
-    return c.json({ error: 'landed_failed', detail: 'The estate directory refused the write — nothing changed.' }, 502);
+    return c.json({ error: 'landed_failed', detail: 'Not saved. Try again shortly.' }, 502);
   }
 });
 
@@ -693,20 +670,18 @@ universeRequestRoutes.post('/estate/universes/requests/:id/landed', requireDevop
  */
 universeRequestRoutes.post('/estate/universes/requests/:id/withdraw', requireApprovedMember(), async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'That is not a request id.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'bad_id', detail: 'Request not found. Reload.' }, 400);
   const actor = c.get('actor');
   try {
     const existing = await c.env.DB.prepare('SELECT id, status, requested_by FROM universe_request WHERE id = ?1')
       .bind(id)
       .first<{ id: number; status: string; requested_by: number }>();
-    if (!existing) return c.json({ error: 'not_found', detail: `There is no request #${id}.` }, 404);
+    if (!existing) return c.json({ error: 'not_found', detail: 'Request not found. Reload.' }, 404);
     if (existing.requested_by !== actor.id) {
       return c.json(
         {
           error: 'not_yours',
-          detail:
-            'Only the person who asked can withdraw a request. If you are deciding it, decline it with a ' +
-            'reason instead — that leaves a record; a withdrawal by somebody else would not.',
+          detail: 'Only the person who asked can withdraw. Decline it instead.',
         },
         403,
       );
@@ -716,7 +691,7 @@ universeRequestRoutes.post('/estate/universes/requests/:id/withdraw', requireApp
         {
           error: 'not_pending',
           status: existing.status,
-          detail: `Request #${id} is already ${existing.status}, so there is nothing to withdraw.`,
+          detail: `Already ${existing.status}. Reload.`,
         },
         409,
       );
@@ -731,7 +706,7 @@ universeRequestRoutes.post('/estate/universes/requests/:id/withdraw', requireApp
   } catch (err) {
     if (tableMissing(err)) return c.json(TABLE_MISSING, 503);
     return c.json(
-      { error: 'withdraw_failed', detail: 'The estate directory refused the write — nothing changed.' },
+      { error: 'withdraw_failed', detail: 'Not saved. Try again shortly.' },
       502,
     );
   }

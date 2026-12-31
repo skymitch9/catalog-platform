@@ -472,7 +472,7 @@ test('every outcome answers in a sentence, never a bare status code', async () =
       const r = await clearSiteRoleOnRevocation(envWith(db), {
         targetEmail: 'target@example.com', actorEmail: 'approver@example.com',
       });
-      assert.ok(r.detail.length > 30, `too terse: ${r.detail}`);
+      assert.ok(r.detail.length > 20, `too terse: ${r.detail}`);
       assert.ok(/[.!]$/.test(r.detail), `not a sentence: ${r.detail}`);
       assert.doesNotMatch(r.detail, /\b(4\d\d|5\d\d)\b/, `leaks a bare status: ${r.detail}`);
     } finally {
@@ -484,7 +484,7 @@ test('every outcome answers in a sentence, never a bare status code', async () =
   const r = await clearSiteRoleOnRevocation(envWith(db), {
     targetEmail: 'owner@example.com', actorEmail: 'approver@example.com',
   });
-  assert.ok(/never removed automatically\.$/.test(r.detail), r.detail);
+  assert.match(r.detail, /^Audiobook role kept/);
 });
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -595,7 +595,7 @@ test('⚠️ Firestore failing does NOT fail or half-fail the revocation', async
     assert.equal(body.site_role.cleared, false);
     assert.equal(body.site_role.reason, 'firestore_error');
     // ...and it SAYS so, in words, rather than failing silently.
-    assert.match(body.site_role.detail, /revocation went through/i);
+    assert.match(body.site_role.detail, /^Access revoked, but/);
   } finally {
     stub.restore();
   }

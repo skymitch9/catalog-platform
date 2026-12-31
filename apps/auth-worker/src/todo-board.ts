@@ -50,7 +50,6 @@ export const TODO_BOARD_HTML = `<main>
       heygabi.ai
     </a>
     <h1>What&rsquo;s next</h1>
-    <p class="tagline">Work that is agreed but not built, across the three catalogues and the front door itself. Each item says how far it reaches: one shelf, a few, all of them, or this site.</p>
   </header>
 
   <section class="rise" style="animation-delay:.1s">
@@ -265,14 +264,9 @@ export const TODO_BOARD_HTML = `<main>
 
       </ul>
 
-      <p class="empty">Nothing on the board matches that filter right now. Choose <strong>Everything</strong> to see the whole list.</p>
+      <p class="empty">Nothing here.</p>
 
     </div>
   </section>
-
-  <footer class="rise" style="animation-delay:.18s">
-    <p>Each project keeps its own full work log; this is the view across all of them, kept by hand. Finished work is deleted rather than crossed out.</p>
-    <p>No accounts, no tracking and no cookies on this page &mdash; same as <a href="/">the front door</a>.</p>
-  </footer>
 
 </main>`;

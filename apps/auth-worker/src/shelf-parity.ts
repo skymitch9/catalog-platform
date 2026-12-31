@@ -255,8 +255,7 @@ export function deriveState(
   if (!stored) {
     return {
       state: 'never_reported',
-      detail:
-        'The server has never reported. Either the parity script is not installed on the box yet, or it has never managed to reach this endpoint.',
+      detail: 'The server has never reported.',
     };
   }
 
@@ -264,15 +263,13 @@ export function deriveState(
   if (!Number.isFinite(age) || age > STALE_AFTER_MS) {
     return {
       state: 'unknown',
-      detail:
-        'The last report is more than a day old, so this number is not current. The box checks twice daily — two missed runs means the script, the cron, or the machine has stopped.',
+      detail: 'Last report is over a day old. The box may have stopped.',
     };
   }
   if (stored.rc > 1) {
     return {
       state: 'unknown',
-      detail:
-        'The last check did not complete — rclone itself failed, so nothing was actually compared. This is not the same as "nothing is missing".',
+      detail: 'Last check failed, so nothing was compared.',
     };
   }
 
@@ -280,8 +277,7 @@ export function deriveState(
   if (stored.missing > 0 && missingBytes > stored.free_kb) {
     return {
       state: 'cannot_fit',
-      detail:
-        'What is still missing looks larger than the free space left on the server, so waiting will not finish this.',
+      detail: 'Not enough free space left for the missing files.',
     };
   }
   // ⚠️ SHADOW-TREE DRIFT — checked AFTER staleness and rc>1 (a stale or crashed
@@ -294,18 +290,15 @@ export function deriveState(
     const n = stored.shadow_missing;
     return {
       state: 'shelf_behind',
-      detail:
-        `${n} book(s) are on the disk but not in Audiobookshelf's shadow tree, so ABS shows them Missing. ` +
-        'The hardlink rebuild has not run — see SHELF_JUSTIN §4 (re-run 02-abs-hardlinks.sh + install the */15 cron).',
+      detail: `${n} book${n === 1 ? '' : 's'} on the disk but Missing in Audiobookshelf. Rebuild the hardlinks.`,
     };
   }
   if (stored.missing === 0 && stored.differing === 0) {
-    return { state: 'in_parity', detail: 'Every file on Drive is on the server, at the same size.' };
+    return { state: 'in_parity', detail: 'Every file is on the server.' };
   }
   return {
     state: 'behind',
-    detail:
-      'Files on Drive are not on the server. If books were added in the last few hours this is normal and the next pull will heal it; if not, the sync ran and still missed them.',
+    detail: 'Some files are not on the server yet.',
   };
 }
 

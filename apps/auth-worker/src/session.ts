@@ -59,16 +59,11 @@ function newSessionId(): string {
  * honest instrument: it asserts the wording contract, and `session.test.ts`
  * says out loud that the branch itself is unexercised.
  *
- * Three clauses, in the order the estate's refusal rule names them — what
- * happened / what it needs / how to get it — and no `uid`, `sub` or `token`,
+ * What happened and what to do next — and no `uid`, `sub` or `token`,
  * because none of those is a thing the reader can go and fix.
  */
 export const SESSION_NO_UID_DETAIL =
-  'Your sign-in was verified but came back without the account id the estate uses to ' +
-  'identify you, so no estate session was created. It needs a Google account this estate ' +
-  'can name — signing in again from the front door at https://heygabi.ai usually settles ' +
-  'it. If it happens twice, ask the estate owner to check your account rather than ' +
-  'retrying, because nothing you can change in this browser will fix it.';
+  'Google did not name your account. Sign in again, or ask the owner.';
 
 export const sessionRoutes = new Hono<AppBindings>();
 
@@ -93,10 +88,7 @@ sessionRoutes.post('/session', async (c) => {
     return c.json(
       {
         error: 'unauthenticated',
-        detail:
-          'Your sign-in did not carry a verified Google identity, so no estate session was ' +
-          'created. Sign in again from the front door at https://heygabi.ai and let it finish; ' +
-          'if it keeps stopping here, sign out of Google in this browser and sign in once more.',
+        detail: 'Sign-in failed. Sign in again.',
       },
       401,
     );

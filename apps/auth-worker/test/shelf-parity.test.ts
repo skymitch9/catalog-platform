@@ -115,7 +115,7 @@ test('⚠️ a STALE report is unknown, never its old green result', () => {
 
   const stale = deriveState(stamp({}, STALE_AFTER_MS + 1000), NOW);
   assert.equal(stale.state, 'unknown');
-  assert.match(stale.detail, /not current/);
+  assert.match(stale.detail, /over a day old/);
 });
 
 test('one missed 12-hourly run is tolerated; two are not', () => {
@@ -127,7 +127,7 @@ test('⚠️ a FAILED check is unknown, not "0 missing"', () => {
   // rc>1 with zero missing is exactly what a crashed check looks like.
   const s = deriveState(stamp({ rc: 7 }), NOW);
   assert.equal(s.state, 'unknown');
-  assert.match(s.detail, /not the same as/);
+  assert.match(s.detail, /nothing was compared/);
 });
 
 test('staleness is judged before parity, so a stale perfect report cannot be green', () => {
@@ -174,7 +174,7 @@ test('⚠️ shadow_missing>0 on an otherwise-perfect fresh report is shelf_behi
   // NOT render as in_parity.
   const s = deriveState(stamp({ shadow_missing: 2 }), NOW);
   assert.equal(s.state, 'shelf_behind');
-  assert.match(s.detail, /shadow tree/);
+  assert.match(s.detail, /Missing in Audiobookshelf/);
   assert.match(s.detail, /^2 book/); // uses the actual count
 });
 

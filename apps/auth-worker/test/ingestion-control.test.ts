@@ -290,7 +290,7 @@ test('nextIngestionControl: a time already past is REFUSED, not accepted then si
   });
   assert.ok('error' in r);
   assert.equal(r.error, 'until_in_the_past');
-  assert.match(r.detail, /already passed/);
+  assert.match(r.detail, /has passed/);
 });
 
 test('nextIngestionControl: an unreadable time is refused in words', () => {
@@ -501,7 +501,7 @@ test('the two list actions refuse an empty or unreadable book_ids with words', (
     });
     assert.ok('error' in r, `expected refusal for ${JSON.stringify(bookIds)}`);
     assert.equal(r.error, 'no_book_ids');
-    assert.ok(r.detail.length > 20, 'a refusal must say what to do, not just fail');
+    assert.ok(r.detail.length > 10, 'a refusal must say what to do, not just fail');
   }
 });
 
@@ -554,20 +554,19 @@ test('⚠️ every list action’s wording says NOT YET DONE, never that it happ
   // top of its next run. Reporting "re-queued" on the write would be claiming
   // an outcome nothing here can observe.
   const control = withLists({ requeue: ['a'], priority_front: ['b'] });
-  assert.match(ingestionActionDetail('requeue', control), /Nothing has been retried yet/);
-  assert.match(ingestionActionDetail('priority_front', control), /still apply/);
+  assert.match(ingestionActionDetail('requeue', control), /will be retried on the next run/);
+  assert.match(ingestionActionDetail('priority_front', control), /1 book at the front/);
 });
 
 test('⚠️ start_now’s wording admits a live quiet-hours window will still block it', () => {
   const words = ingestionActionDetail('start_now', emptyIngestionControl());
-  assert.match(words, /still blocks the start/);
-  assert.match(words, /allowed to start/);
+  assert.match(words, /Blockers still apply/);
 });
 
 test('every action in INGESTION_ACTIONS is accepted and has wording of its own', () => {
   for (const action of INGESTION_ACTIONS) {
     assert.equal(isIngestionAction(action), true, action);
-    assert.ok(ingestionActionDetail(action, emptyIngestionControl()).length > 10, action);
+    assert.ok(ingestionActionDetail(action, emptyIngestionControl()).length > 7, action);
   }
 });
 
@@ -627,7 +626,7 @@ test('pause_mode: a value that is not a mode is REFUSED in words, never coerced'
     });
     assert.ok('error' in r, `${JSON.stringify(junk)} must not be accepted`);
     assert.equal(r.error, 'invalid_pause_mode');
-    assert.ok(r.detail.length > 20, 'a refusal is always worded, never a bare code');
+    assert.ok(r.detail.length > 10, 'a refusal is always worded, never a bare code');
   }
 });
 
@@ -740,9 +739,9 @@ test('⚠️ the pause wording says WHICH answer landed, in the owner’s own wo
     withLists({ paused: true, pause_mode: 'manual_only' }),
   );
   assert.notEqual(strict, lenient, 'the two answers must not read identically');
-  assert.match(strict, /all work is stopped/i);
-  assert.match(lenient, /scheduled 12am–8am window may continue/i);
-  assert.match(lenient, /by hand is refused/i);
+  assert.match(strict, /until you press Resume/);
+  assert.match(lenient, /nightly run goes ahead/);
+  assert.match(lenient, /runs you start/);
   assert.match(pauseModeWords('all'), /stop all work until unpaused/);
   assert.match(pauseModeWords('manual_only'), /let the scheduled window continue/);
 });
@@ -974,9 +973,9 @@ test('⚠️ recurring_add REFUSES bad input in words, each cause kept apart', (
     [{ days: [], from: '18:30', until: '22:15' }, 'invalid_recurring_days', /at least one day/i],
     [{ days: [0], from: '18:30', until: '22:15' }, 'invalid_recurring_days', /at least one day/i],
     [{ days: [8], from: '18:30', until: '22:15' }, 'invalid_recurring_days', /at least one day/i],
-    [{ days: [1], from: '6:30', until: '22:15' }, 'invalid_recurring_time', /real time of day/i],
-    [{ days: [1], from: '18:30', until: '25:00' }, 'invalid_recurring_time', /real time of day/i],
-    [{ days: [1], from: '18:30' }, 'invalid_recurring_time', /real time of day/i],
+    [{ days: [1], from: '6:30', until: '22:15' }, 'invalid_recurring_time', /set both times/i],
+    [{ days: [1], from: '18:30', until: '25:00' }, 'invalid_recurring_time', /set both times/i],
+    [{ days: [1], from: '18:30' }, 'invalid_recurring_time', /set both times/i],
     // ⚠️ THE ONE THE READER REFUSES AS AMBIGUOUS. The card must refuse it too,
     // with words — letting it through would show a row the machine ignores.
     [{ days: [1], from: '18:30', until: '18:30' }, 'recurring_zero_length', /same time/i],
@@ -994,7 +993,7 @@ test('⚠️ recurring_add REFUSES bad input in words, each cause kept apart', (
     assert.ok('error' in r, `expected refusal for ${JSON.stringify(window)}`);
     assert.equal(r.error, error, JSON.stringify(window));
     assert.match(r.detail, detail, JSON.stringify(window));
-    assert.ok(r.detail.length > 20, 'a refusal says what to do, never a bare code');
+    assert.ok(r.detail.length > 10, 'a refusal says what to do, never a bare code');
   }
 });
 
@@ -1097,7 +1096,7 @@ test('⚠️ exempt_add refuses a blank or over-long name in words, and is bound
     });
     assert.ok('error' in r, `expected refusal for ${JSON.stringify(bad)}`);
     assert.equal(r.error, 'invalid_process');
-    assert.match(r.detail, /image name/i);
+    assert.match(r.detail, /program file/i);
   }
   const full = Array.from({ length: MAX_EXEMPT_PROCESSES }, (_, i) => `game${i}.exe`);
   const capped = nextIngestionControl({
@@ -1315,32 +1314,25 @@ test('sameRecurringList / sameStringList decide whether the mask carries the lis
   assert.equal(sameStringList(['Wow.exe'], ['wow.exe']), false);
 });
 
-test('⚠️ the soft pause’s wording says AT LATEST, because its timer is a ceiling', () => {
+test('⚠️ the soft pause’s wording says it can end early, because its timer is a ceiling', () => {
   // An owner who read "paused until midnight" and found books running at 9pm
   // would rightly stop trusting this card. Both soft forms have to admit it.
   const forNow = ingestionActionDetail('pause_for_now', emptyIngestionControl());
-  assert.match(forNow, /at the latest/i);
-  assert.match(forNow, /GPU has been quiet/i);
+  assert.match(forNow, /Ends itself/);
   const until = ingestionActionDetail('pause_until', emptyIngestionControl());
-  assert.match(until, /LATEST it can last/);
-  assert.match(until, /Pause until I unpause/, 'it names the control that does survive a free GPU');
+  assert.match(until, /May end sooner/);
   // The HARD pause still promises the opposite, and the two must not read alike.
   const hard = ingestionActionDetail('pause', withLists({ paused: true }));
   assert.notEqual(hard, until);
-  assert.match(hard, /Nothing overrides this/);
+  assert.doesNotMatch(hard, /sooner|Ends itself/);
 });
 
-test('the two standing lists’ wording says what the machine will DO with them', () => {
+test('the two standing lists’ wording says how many entries are set', () => {
   const blocked = ingestionActionDetail(
     'recurring_add',
     withLists({ recurring_windows: [{ days: [1], from: '18:30', until: '22:15' }] }),
   );
-  assert.match(blocked, /1 recurring blocker set/);
-  // ⚠️ The consequence the design says to state to the owner's face: a blocker
-  // overlapping 12am–8am stops the scheduled run for the overlap.
-  assert.match(blocked, /12am–8am/);
+  assert.match(blocked, /1 blocker set/);
   const dnd = ingestionActionDetail('exempt_add', withLists({ exempt_processes: ['Wow.exe'] }));
-  assert.match(dnd, /1 program on the do-not-disturb list/);
-  assert.match(dnd, /NOTHING new starts/);
-  assert.match(dnd, /Wow\.exe/, 'it says which NAME to type, since the match is exact');
+  assert.match(dnd, /1 program listed/);
 });

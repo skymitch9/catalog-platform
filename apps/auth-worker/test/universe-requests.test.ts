@@ -339,10 +339,9 @@ test('⚠️ an unknown field is REFUSED, not silently dropped', () => {
   assert.equal((r as { error: string }).error, 'unknown_field');
 });
 
-test('🔴 decidedHow is server-owned: a body that claims it is refused with the reason', () => {
+test('🔴 decidedHow is server-owned: a body that claims it is refused', () => {
   const r = parseRequestBody({ ...GOOD, decidedHow: 'human' });
   assert.equal((r as { error: string }).error, 'server_owned_field');
-  assert.match((r as { detail: string }).detail, /not the same thing as a fact/);
 });
 
 test('⚠️ the form is not softer than the CLI: a short `why` is refused', () => {
@@ -384,13 +383,12 @@ test('⚠️ pending and revoked get DIFFERENT sentences — the fixes are diffe
   assert.equal(p.status, 403);
   const pb = (await p.json()) as { error: string; detail: string };
   assert.equal(pb.error, 'estate_pending');
-  assert.match(pb.detail, /awaiting approval/);
-  assert.match(pb.detail, /nothing more for you to do/);
+  assert.match(pb.detail, /Waiting for an approver/);
 
   const r = await post(db, REVOKED, '/estate/universes/requests', GOOD);
   const rb = (await r.json()) as { error: string; detail: string };
   assert.equal(rb.error, 'estate_revoked');
-  assert.match(rb.detail, /Ask the owner/);
+  assert.match(rb.detail, /revoked.*Ask an admin/);
 });
 
 test('somebody with no directory row at all is told how to get one', async () => {
@@ -402,13 +400,13 @@ test('somebody with no directory row at all is told how to get one', async () =>
   assert.match(body.detail, /heygabi\.ai/);
 });
 
-test('an approved member files a request, and is told a yes is not immediate', async () => {
+test('an approved member files a request, and is told who decides', async () => {
   const db = new FakeDB();
   const res = await post(db, MEMBER, '/estate/universes/requests', GOOD);
   assert.equal(res.status, 201);
   const body = (await res.json()) as { id: number; status: string; detail: string };
   assert.equal(body.status, 'pending');
-  assert.match(body.detail, /rebuilt/);
+  assert.match(body.detail, /decides/);
   assert.equal(db.requests.length, 1);
   assert.equal(db.requests[0]?.name_key, 'discworld');
   assert.equal(db.requests[0]?.requested_by, 2);
@@ -545,15 +543,14 @@ test('🔴 a decline without a reason is refused AT THE ROUTE, not just in the f
   assert.equal(db.requests[0]?.status, 'pending', 'nothing was decided');
 });
 
-test('an approval sets a status and says outright that it changed no file', async () => {
+test('an approval sets a status and says it is not built yet', async () => {
   const db = new FakeDB();
   await post(db, MEMBER, '/estate/universes/requests', GOOD);
   const res = await post(db, OWNER, '/estate/universes/requests/1/decide', { decision: 'approved' });
   assert.equal(res.status, 200);
   const body = (await res.json()) as { status: string; detail: string };
   assert.equal(body.status, 'approved');
-  assert.match(body.detail, /not live yet/);
-  assert.match(body.detail, /data\/universes\.json/);
+  assert.match(body.detail, /not built yet/);
   assert.equal(db.requests[0]?.status, 'approved');
   assert.equal(db.requests[0]?.decided_by, 1);
 });
@@ -567,11 +564,11 @@ test('deciding an already-decided request is a worded 409', async () => {
   assert.equal(((await again.json()) as { error: string }).error, 'already_decided');
 });
 
-test('a decision on a request that does not exist is a 404 naming the id', async () => {
+test('a decision on a request that does not exist is a worded 404', async () => {
   const db = new FakeDB();
   const res = await post(db, OWNER, '/estate/universes/requests/99/decide', { decision: 'approved' });
   assert.equal(res.status, 404);
-  assert.match(((await res.json()) as { detail: string }).detail, /#99/);
+  assert.match(((await res.json()) as { detail: string }).detail, /not found/);
 });
 
 // ---------------------------------------------------------------------------
@@ -687,7 +684,7 @@ test('⚠️ a Worker ahead of its migration SAYS SO, and the read still renders
 
   const write = await post(db, MEMBER, '/estate/universes/requests', GOOD);
   assert.equal(write.status, 503, 'a write must NOT look like it succeeded');
-  assert.match(((await write.json()) as { detail: string }).detail, /no request has been recorded/);
+  assert.match(((await write.json()) as { detail: string }).detail, /Not set up yet/);
 });
 
 // ---------------------------------------------------------------------------

@@ -390,10 +390,7 @@ estateRoutes.post('/estate/hello', async (c) => {
     return c.json(
       {
         error: 'unauthenticated',
-        detail:
-          'You are not signed in, so there is no account to add to the estate directory. ' +
-          'Sign in with your Google account at https://heygabi.ai — enrolling happens by ' +
-          'itself once the sign-in finishes, and there is nothing to do by hand.',
+        detail: 'Signed out. Sign in again.',
       },
       401,
     );
@@ -456,7 +453,7 @@ estateRoutes.get('/estate/me', async (c) => {
     return c.json(
       {
         error: 'unauthenticated',
-        detail: 'You are not signed in. Sign in with your estate account and try again.',
+        detail: 'Signed out. Sign in again.',
       },
       401,
     );
@@ -618,7 +615,7 @@ estateRoutes.post('/estate/users/:id/approver', requireApprover(), async (c) => 
   if (existing.status !== 'approved' && parsed.data.is_approver) {
     // An approver who is not themselves admitted is incoherent — approve
     // first, then promote. Two calls, both visible.
-    return c.json({ error: 'not_approved', detail: 'Approve this person before making them an approver.' }, 409);
+    return c.json({ error: 'not_approved', detail: 'Approve this person first.' }, 409);
   }
 
   const updated = await setApprover(c.env.DB, {
@@ -656,7 +653,7 @@ estateRoutes.post('/estate/users/:id/devops', requireApprover(), async (c) => {
   const existing = await getUserById(c.env.DB, id);
   if (!existing) return c.json({ error: 'not_found', id }, 404);
   if (existing.status !== 'approved' && parsed.data.is_devops) {
-    return c.json({ error: 'not_approved', detail: 'Approve this person before granting devops.' }, 409);
+    return c.json({ error: 'not_approved', detail: 'Approve this person first.' }, 409);
   }
 
   const updated = await setDevops(c.env.DB, {
@@ -712,7 +709,7 @@ estateRoutes.post('/estate/users/:id/dev-access', requireApprover(), async (c) =
   if (!existing) return c.json({ error: 'not_found', id }, 404);
   if (existing.status !== 'approved' && parsed.data.dev_access) {
     return c.json(
-      { error: 'not_approved', detail: 'Approve this person before granting dev access.' },
+      { error: 'not_approved', detail: 'Approve this person first.' },
       409,
     );
   }

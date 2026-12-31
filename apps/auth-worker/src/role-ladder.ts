@@ -132,13 +132,13 @@ export function canGrant(
   if (!roleAtLeast(actorRole, GRANT_FLOOR)) {
     return {
       ok: false,
-      reason: `${actorRole} holds no grant power on this ladder — moderator or above is required to grant or revoke any role.`,
+      reason: 'Needs the moderator role or above. Ask an admin.',
     };
   }
   if (roleAtLeast(targetRole, actorRole)) {
     return {
       ok: false,
-      reason: `${actorRole} may only grant or revoke roles strictly beneath ${actorRole} — ${targetRole} is not (peer-promotion and self-escalation are both refused).`,
+      reason: `You are ${actorRole}, so you can only change roles below that. This one is ${targetRole}.`,
     };
   }
   return { ok: true };
@@ -231,7 +231,7 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     apiGrantable: false,
     rulesEnforced: false,
     grantedBy: 'nobody — automatic; every account gets it implicitly (no role row)',
-    summary: 'See the site. Nothing else.',
+    summary: 'Looks only',
   },
   {
     role: 'member',
@@ -239,11 +239,7 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     apiGrantable: true,
     rulesEnforced: false,
     grantedBy: 'moderator or above',
-    summary:
-      '+ listen and download on the shelf server (the Shelf login and "View on Shelf"). No Google Drive access. No add/delete. ' +
-      "⚠️ NOT the same thing as being an \"estate member\" (approved in the estate directory) — an approved estate member " +
-      "can still hold no audiobook role at all (guest). This is the role, not the membership layer. " +
-      'NOT YET rules-enforced — see the limitation note on this module.',
+    summary: 'Listen and download on the shelf',
   },
   {
     role: 'contributor',
@@ -251,9 +247,7 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     apiGrantable: true,
     rulesEnforced: false,
     grantedBy: 'moderator or above',
-    summary:
-      '+ Google Drive: view the GABI library and upload books to its !Uploads folder; cannot share either (2026-12-26). ' +
-      'NOT YET rules-enforced — see the limitation note on this module.',
+    summary: 'View Drive, upload books',
   },
   {
     role: 'moderator',
@@ -261,7 +255,7 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     apiGrantable: true,
     rulesEnforced: true,
     grantedBy: 'admin or above',
-    summary: "+ Drive links on the sites and edit access to the GABI Drive folder; today's moderator powers: club ops, ratings/comment removal.",
+    summary: 'Edit Drive, run clubs, remove comments',
   },
   {
     role: 'admin',
@@ -269,7 +263,7 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     apiGrantable: true,
     rulesEnforced: true,
     grantedBy: 'owner only',
-    summary: "+ today's admin powers, including site-wide review removal. May NOT create other admins.",
+    summary: 'Removes any review; can’t make admins',
   },
   {
     role: 'owner',
@@ -277,6 +271,6 @@ export const ROLE_CAPABILITIES: readonly RoleCapability[] = [
     apiGrantable: false,
     rulesEnforced: true,
     grantedBy: 'nobody — DB-only, direct D1/Firestore access, no UI or API path ever',
-    summary: 'Everything, on every site.',
+    summary: 'Everything',
   },
 ] as const;

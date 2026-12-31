@@ -31,12 +31,12 @@ test('⚠️ the defaults are asymmetric ON PURPOSE — red on, the rest off', (
   assert.equal(d.archive_done, false);
 });
 
-test('every class carries a label AND a sentence saying what it means', () => {
+test('every class carries a label AND a few words saying what it means', () => {
   assert.ok(NOTIFY_CLASSES.length >= 4);
   for (const c of NOTIFY_CLASSES) {
     assert.ok(c.key && /^[a-z_]+$/.test(c.key), `${c.key} should be a plain snake_case key`);
     assert.ok(c.label && c.label.length > 3, `${c.key} needs a label`);
-    assert.ok(c.detail && c.detail.length > 20, `${c.key} needs a sentence — a toggle nobody understands gets guessed at`);
+    assert.ok(c.detail && c.detail.length > 10, `${c.key} needs a line — a toggle nobody understands gets guessed at`);
     assert.equal(typeof c.default, 'boolean');
   }
 });

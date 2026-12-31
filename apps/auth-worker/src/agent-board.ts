@@ -585,9 +585,7 @@ agentBoardRoutes.get('/estate/ops/agent-board', requireDevops(), async (c: Conte
       return c.json(
         {
           error: 'agent_board_table_missing',
-          detail:
-            'The agent board table does not exist in this database — the Worker shipped ahead of ' +
-            'its migration. Nothing is broken and nothing was lost.',
+          detail: 'Not set up yet.',
           fix: 'npm run db:migrate (from apps/auth-worker) applies 0012_agent_board.sql remotely',
         },
         503,
@@ -596,7 +594,7 @@ agentBoardRoutes.get('/estate/ops/agent-board', requireDevops(), async (c: Conte
     return c.json(
       {
         error: 'agent_board_unreadable',
-        detail: 'The estate database did not answer, so the agent board cannot be read right now.',
+        detail: 'No answer. Try again shortly.',
       },
       502,
     );

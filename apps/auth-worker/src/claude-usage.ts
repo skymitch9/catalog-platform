@@ -199,8 +199,7 @@ export function deriveUsageState(stored: StoredUsage | null, nowMs: number): { s
   if (!stored) {
     return {
       state: 'never_reported',
-      detail:
-        'No Claude session has reported usage yet. This is not a claim that usage is low — it is the absence of a reading.',
+      detail: 'No reading yet.',
     };
   }
 
@@ -208,8 +207,7 @@ export function deriveUsageState(stored: StoredUsage | null, nowMs: number): { s
   if (!Number.isFinite(age) || age > STALE_AFTER_MS) {
     return {
       state: 'unknown',
-      detail:
-        'The last reading is more than three hours old, so it may belong to a session window that has already reset. Usage only ever rises inside a window, so a stale figure is an under-estimate — treat this as no reading at all, not as a low one.',
+      detail: 'Last reading is over three hours old.',
     };
   }
 

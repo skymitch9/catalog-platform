@@ -142,9 +142,7 @@ export const workerEventsRoutes = new Hono<AppBindings>();
 
 const TABLE_MISSING = {
   error: 'worker_events_table_missing',
-  detail:
-    'The worker event ring does not exist in this database — the Worker shipped ahead of its migration. ' +
-    'Nothing is broken; no events are being recorded.',
+  detail: 'Not set up yet.',
   fix: 'npm run db:migrate (from apps/auth-worker) applies 0015_worker_events.sql remotely',
 } as const;
 
@@ -315,7 +313,7 @@ workerEventsRoutes.get('/estate/ops/worker-events', requireDevops(), async (c: C
     if (/no such table/i.test((err as Error).message || '')) {
       return c.json({ ...TABLE_MISSING, events: [], since: null, per_worker_cap: EVENTS_PER_WORKER }, 503);
     }
-    return c.json({ error: 'worker_events_unreadable', detail: 'The estate database did not answer.' }, 502);
+    return c.json({ error: 'worker_events_unreadable', detail: 'No answer. Try again shortly.' }, 502);
   }
 });
 

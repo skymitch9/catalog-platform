@@ -58,25 +58,25 @@ export const NOTIFY_CLASSES = [
   {
     key: 'red',
     label: 'Anything goes red',
-    detail: 'A health check fails, a pipeline run fails, or a backup goes past its limit.',
+    detail: 'A check, pipeline run or backup fails.',
     default: true,
   },
   {
     key: 'agent_landed',
     label: 'An agent finishes',
-    detail: 'A dispatched Claude agent lands or fails — useful when a long build is running.',
+    detail: 'It landed or failed.',
     default: false,
   },
   {
     key: 'window_complete',
     label: 'A nightly window completes',
-    detail: 'The overnight ingestion window finishes its run.',
+    detail: 'The overnight run ended.',
     default: false,
   },
   {
     key: 'archive_done',
     label: 'The archive upload finishes',
-    detail: 'The audiobook archive finishes seeding or completes a batch to blob storage.',
+    detail: 'A batch reached storage.',
     default: false,
   },
 ] as const;
@@ -173,9 +173,7 @@ async function readPrefs(c: Context<AppBindings>) {
 
 const TABLE_MISSING = {
   error: 'estate_prefs_table_missing',
-  detail:
-    'The preferences table does not exist in this database — the Worker shipped ahead of its migration. ' +
-    'Nothing is broken and nothing was lost; the estate is using its defaults.',
+  detail: 'Not set up yet.',
   fix: 'npm run db:migrate (from apps/auth-worker) applies 0014_estate_prefs.sql remotely',
 } as const;
 

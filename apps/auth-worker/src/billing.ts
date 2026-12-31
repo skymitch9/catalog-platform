@@ -120,7 +120,7 @@ billingRoutes.get('/estate/billing/rules', requireApprover(), async (c) => {
      * ⚠️ The page MUST say this out loud. A panel that implies "instantly"
      * invites the owner to press it twice (§3.4).
      */
-    effect_delay_note: 'A change takes effect within 10 minutes — the same delay as a revocation.',
+    effect_delay_note: 'Takes up to 10 minutes.',
   });
 });
 
@@ -149,14 +149,14 @@ billingRoutes.post('/estate/billing/rules', requireApprover(), async (c) => {
     return c.json(
       {
         error: 'unknown_feature',
-        detail: `There is no money path called “${feature}”. Pick one from the panel, or use * for every feature on this site.`,
+        detail: 'Unknown feature. Reload.',
       },
       400,
     );
   }
   if (site !== '*' && !isBillingSite(site)) {
     return c.json(
-      { error: 'unknown_site', detail: `There is no site called “${site}”. Sites are: ${BILLING_SITES.join(', ')}, or * for all.` },
+      { error: 'unknown_site', detail: 'Unknown site. Reload.' },
       400,
     );
   }
@@ -185,9 +185,7 @@ billingRoutes.post('/estate/billing/rules', requireApprover(), async (c) => {
       return c.json(
         {
           error: 'feature_not_on_site',
-          detail:
-            `“${f.label}” does not run on ${site}, so a rule naming that pair would switch nothing off. ` +
-            `It runs on: ${f.sites.join(', ')}. Pick one of those, or use * for the site to cover every site it runs on.`,
+          detail: `“${f.label}” does not run on ${site}.`,
         },
         400,
       );
@@ -229,10 +227,7 @@ billingRoutes.post('/estate/billing/rules', requireApprover(), async (c) => {
       return c.json(
         {
           error: 'principal_not_applicable',
-          detail:
-            `“${f.label}” runs unattended — no person triggers it, so switching it off for one ` +
-            `${principal_kind === 'user' ? 'person' : 'role'} would change nothing at all. ` +
-            'Switch it off for the whole site instead, on the Spending panel.',
+          detail: `“${f.label}” runs by itself. Switch it off for the whole site.`,
         },
         400,
       );
@@ -245,7 +240,7 @@ billingRoutes.post('/estate/billing/rules', requireApprover(), async (c) => {
       return c.json({ error: 'invalid_body', detail: 'A user rule’s principal_value must be an estate user id.' }, 400);
     }
     const target = await getUserById(c.env.DB, id);
-    if (!target) return c.json({ error: 'not_found', detail: `No estate member with id ${id}.` }, 404);
+    if (!target) return c.json({ error: 'not_found', detail: 'Person not found. Reload.' }, 404);
     // 🔴 THE BREAK-GLASS CANNOT BE NARROWED INTO A LOCKOUT. `OWNER_EMAILS` is
     // approved-and-approver regardless of table state (§4.3), and §7.2 says the
     // owner's row draws every control disabled. That is a UI rule; this is the
@@ -255,8 +250,7 @@ billingRoutes.post('/estate/billing/rules', requireApprover(), async (c) => {
       return c.json(
         {
           error: 'owner_not_deniable',
-          detail:
-            'That account is an estate owner, and an owner’s spending cannot be switched off — the break-glass must never be narrowable into a lockout. Switch the feature off for the site instead.',
+          detail: 'An owner’s spending cannot be switched off here. Switch off the site.',
         },
         409,
       );

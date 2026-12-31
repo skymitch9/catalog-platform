@@ -160,7 +160,6 @@ test('🔴 POST /session: the 401 carries a SENTENCE, never a bare status', asyn
   assert.equal(typeof body.detail, 'string', 'a bare {error} is what this test exists to prevent');
   assert.ok(body.detail!.length > 0, 'an empty detail is a bare status wearing a field name');
   assert.match(body.detail!, /sign in again/i);
-  assert.match(body.detail!, /heygabi\.ai/);
 });
 
 test('🔴 POST /session: the SECOND 401 on this route — a verified token naming no account — is a sentence too', async () => {
@@ -179,10 +178,9 @@ test('🔴 POST /session: the SECOND 401 on this route — a verified token nami
   assert.ok(SESSION_NO_UID_DETAIL.length > 0, 'an empty detail is a bare status wearing a field name');
 
   // What happened / what it needs / how to get it — the estate's three clauses.
-  assert.match(SESSION_NO_UID_DETAIL, /no estate session was created/i, 'clause 1: what happened');
-  assert.match(SESSION_NO_UID_DETAIL, /needs a Google account/i, 'clause 2: what it needs');
-  assert.match(SESSION_NO_UID_DETAIL, /heygabi\.ai/, 'clause 3: how to get it — somewhere to go');
-  assert.match(SESSION_NO_UID_DETAIL, /estate owner/i, 'clause 3: and who to ask when going there twice fails');
+  assert.match(SESSION_NO_UID_DETAIL, /did not name your account/i, 'what happened');
+  assert.match(SESSION_NO_UID_DETAIL, /Sign in again/, 'what to do');
+  assert.match(SESSION_NO_UID_DETAIL, /ask the owner/i, 'and who to ask when that fails twice');
 
   // ⚠️ The vocabulary a person can do nothing with must stay OUT. This is the
   // same assertion shape the machine-vs-person split uses elsewhere in this
