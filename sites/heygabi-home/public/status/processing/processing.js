@@ -100,14 +100,14 @@ const LANE_LABELS = {
   'ocr-pdf': 'Image PDF (OCR running)',
   'deferred-pdf': 'Deferred PDF (not armed for OCR)',
   'needs-ocr': 'Needs OCR',
-  twin: 'Twin (packed from the EPUB)',
+  twin: 'Twin of the EPUB',
   // The server's transcription job (scripts/lib/transcription-queue.mjs).
   'gpu-running': 'Transcribing now',
-  'gpu-queued': 'Sent, waiting for the GPU',
-  'gpu-placed': 'Transcribed, packs when unpaused',
-  'gpu-failed': 'Failed, waits for a person',
+  'gpu-queued': 'Waiting for the GPU',
+  'gpu-placed': 'Transcribed, not packed',
+  'gpu-failed': 'Failed',
   'gpu-withdrawn': 'Withdrawn while paused',
-  'gpu-bad': 'Bad result, refused when unpaused',
+  'gpu-bad': 'Bad result',
   'gpu-unsent': 'Could not be sent',
   'gpu-not-sending': 'Not sending new books',
   'transcription-report-stale': 'Transcription report is old',
@@ -166,7 +166,7 @@ function renderInFlight(list, nowMs) {
   if (!list.length) {
     // ⚠️ "Nothing in flight" is a GOOD state — the machine is idle, not broken.
     // The freshness strip above is what separates it from "we could not ask".
-    sayEmpty(inflightEl, 'No books are being processed right now, according to the last push.');
+    sayEmpty(inflightEl, 'Nothing being processed.');
     return;
   }
   inflightEl.replaceChildren();
@@ -206,7 +206,7 @@ function renderInFlight(list, nowMs) {
         'proc-meta',
         bits.length
           ? bits.join(' · ')
-          : 'The push named this book but carried no progress detail.',
+          : 'No progress details.',
       ),
     );
 
@@ -242,7 +242,7 @@ function renderQueue(rows) {
   if (!queueEl) return;
   queueEl.replaceChildren();
   if (!rows.length) {
-    queueEl.append(el('p', 'empty-say', 'The last push carried no queue depths, so how much is waiting is unknown from here — not zero.'));
+    queueEl.append(el('p', 'empty-say', 'Queue unknown.'));
     return;
   }
   const grid = el('div', 'queue-grid');
@@ -255,7 +255,7 @@ function renderQueue(rows) {
     else tile.append(el('div', 'queue-count', row.count === null ? '—' : row.count.toLocaleString()));
     tile.append(el('div', 'queue-lane', laneLabel(row.lane)));
     if (!words && row.note) tile.append(el('p', 'proc-meta', row.note));
-    else if (!words && row.count === null) tile.append(el('p', 'proc-meta', 'no count in the push'));
+    else if (!words && row.count === null) tile.append(el('p', 'proc-meta', 'unknown'));
     grid.append(tile);
   }
   queueEl.append(grid);
@@ -282,7 +282,7 @@ function renderPacks(packs, nowMs) {
   if (!packsEl) return;
   packsEl.replaceChildren();
   if (!packs) {
-    packsEl.append(el('p', 'empty-say', 'The last push carried no pack counts — how much of the library is servable is unknown from here.'));
+    packsEl.append(el('p', 'empty-say', 'Packs unknown.'));
     return;
   }
 
@@ -305,7 +305,7 @@ function renderPacks(packs, nowMs) {
     anyCount = true;
   }
   if (anyCount) packsEl.append(grid);
-  else packsEl.append(el('p', 'empty-say', 'The push carried a packs section with no counts in it.'));
+  else packsEl.append(el('p', 'empty-say', 'Packs unknown.'));
 
   // ⚠️ THE PACKS SECTION HAS ITS OWN CLOCK. It is a snapshot of a manifest that
   // may have been read hours before the board was pushed; showing it under the
@@ -316,8 +316,8 @@ function renderPacks(packs, nowMs) {
       'p',
       'section-note',
       asOf
-        ? `Manifest read ${asOf}${str(packs.note) ? ` · ${str(packs.note)}` : ''}`
-        : '⚠️ These counts carry no read-at timestamp, so their age is unknown — treat them as older than the board above, not fresher.',
+        ? `Counted ${asOf}${str(packs.note) ? ` · ${str(packs.note)}` : ''}`
+        : 'Count time unknown',
     ),
   );
 }
@@ -348,8 +348,7 @@ function renderCompleted(section, historyRows, nowMs) {
   if (!known) {
     completeEl.append(
       el('p', 'empty-say',
-        'How many books have finished is unknown from here — the last push carried no history and no pack ' +
-        'counts. That is a silent pusher, not an empty knowledge base.'),
+        'Total unknown.'),
     );
     return;
   }
@@ -365,27 +364,11 @@ function renderCompleted(section, historyRows, nowMs) {
   const headline = el('div', 'complete-headline');
   const n = packed !== null ? packed : historyRows.length;
   headline.append(el('span', 'complete-count', n.toLocaleString()));
-  headline.append(el('span', 'complete-label', `book${n === 1 ? '' : 's'} in GABI's knowledge base`));
+  headline.append(el('span', 'complete-label', `book${n === 1 ? '' : 's'} added`));
   completeEl.append(headline);
 
-  const bits = [];
-  if (historyRows.length && packed !== null && packed > historyRows.length) {
-    bits.push(
-      `The list below shows the newest ${historyRows.length.toLocaleString()} — the pusher trims older ` +
-      'rows to stay inside the board size cap; the count above is the ingest ledger’s own tally.',
-    );
-  } else if (historyRows.length && packed !== null && packed < historyRows.length) {
-    // The genuinely strange direction — more history rows than the ledger
-    // counts done — stays loud rather than being averaged away.
-    bits.push(
-      `⚠️ The pushed history lists ${historyRows.length.toLocaleString()} while the ledger counts only ` +
-      `${packed.toLocaleString()} — that disagreement is the interesting fact, not a rendering choice.`,
-    );
-  }
   const newest = historyRows.length ? ageOf(historyRows[0].joined_at || historyRows[0].at, nowMs) : '';
-  if (newest) bits.push(`Most recent joined ${newest}.`);
-  bits.push('Full list below, newest first.');
-  completeEl.append(el('p', 'section-note', bits.join(' ')));
+  if (newest) completeEl.append(el('p', 'section-note', `Latest ${newest}`));
 }
 
 // ---------------------------------------------------------------------------
@@ -421,7 +404,7 @@ function renderHistory(list, nowMs) {
   if (!historyEl) return;
   if (historyMoreEl) historyMoreEl.replaceChildren();
   if (!list.length) {
-    sayEmpty(historyEl, 'The last push carried no processed-book history.');
+    sayEmpty(historyEl, 'No list yet.');
     return;
   }
   const ordered = sortNewestFirst(list);
@@ -430,8 +413,8 @@ function renderHistory(list, nowMs) {
     const btn = el('button', 'linkbtn');
     btn.type = 'button';
     btn.textContent = historyExpanded
-      ? `Show only the ${HISTORY_PREVIEW} most recent`
-      : `Show all ${ordered.length.toLocaleString()} finished books`;
+      ? 'Show fewer'
+      : `Show all ${ordered.length.toLocaleString()}`;
     btn.addEventListener('click', () => {
       historyExpanded = !historyExpanded;
       renderHistory(list, Date.now());
@@ -440,7 +423,7 @@ function renderHistory(list, nowMs) {
     if (!historyExpanded) {
       historyMoreEl.append(
         el('p', 'section-note',
-          `Showing the ${HISTORY_PREVIEW} most recent of ${ordered.length.toLocaleString()}.`),
+          `${HISTORY_PREVIEW} of ${ordered.length.toLocaleString()}`),
       );
     }
   }
@@ -464,12 +447,12 @@ function renderHistory(list, nowMs) {
     const joinedMs = Date.parse(joinedIso);
     const joined = el('p', 'proc-meta');
     if (Number.isFinite(joinedMs)) {
-      joined.append(el('span', 'proc-joined', `Joined GABI's knowledge base ${new Date(joinedMs).toLocaleDateString()}`));
+      joined.append(el('span', 'proc-joined', new Date(joinedMs).toLocaleDateString()));
       joined.append(document.createTextNode(` · ${ageOf(joinedIso, nowMs)}`));
     } else {
       // ⚠️ NOT "joined today" and not blank. An unknown date is its own fact,
       // and this is the one label on the page the owner asked for by name.
-      joined.textContent = 'In the knowledge base — the push carried no join date.';
+      joined.textContent = 'date unknown';
     }
     li.append(joined);
 
@@ -530,7 +513,7 @@ function setFailedMsg(text, tone) {
 async function sendBookControl(action, bookId, title, verb) {
   const token = await idToken();
   if (!token) {
-    setFailedMsg('Sign-in lapsed — sign in again, then try that button.', 'warn');
+    setFailedMsg('Signed out. Sign in again.', 'warn');
     return;
   }
   setFailedMsg(`${verb} “${title}”…`);
@@ -542,7 +525,7 @@ async function sendBookControl(action, bookId, title, verb) {
       body: JSON.stringify({ action, book_ids: [bookId] }),
     });
   } catch {
-    setFailedMsg('The auth Worker did not answer (network). Nothing was written — try again shortly.', 'warn');
+    setFailedMsg('Could not connect. Nothing changed.', 'warn');
     return;
   }
   let body = null;
@@ -552,29 +535,25 @@ async function sendBookControl(action, bookId, title, verb) {
     // The route's own sentence, because only the server knows what the document
     // now holds. The tail is this page's own honest caveat about ITS freshness.
     setFailedMsg(
-      `${body?.detail || 'Written to the ingestion control.'} This list is pushed from the home ` +
-        'machine every 15 minutes, so the book below stays listed until the next push — that is this ' +
-        'page being out of date, not the request being ignored.',
+      'Requested. Updates within 15 minutes.',
       'ok',
     );
     return;
   }
   if (res.status === 400) {
-    setFailedMsg(body?.detail || 'That book could not be read — reload the page and try again.', 'warn');
+    setFailedMsg(body?.detail || 'Reload and try again.', 'warn');
   } else if (res.status === 401) {
-    setFailedMsg('Sign-in lapsed — sign in again, then try that button.', 'warn');
+    setFailedMsg('Signed out. Sign in again.', 'warn');
   } else if (res.status === 403) {
     setFailedMsg(
-      'This account does not hold devops, so it cannot change the ingestion queue. ' +
-        'An admin can grant devops from /admin (“Make devops”).',
+      'Needs the devops role. Ask an admin.',
       'warn',
     );
   } else if (res.status === 503) {
-    setFailedMsg(`Not configured yet (${body?.error || 'unset secret'}): ${body?.fix || ''}`, 'warn');
+    setFailedMsg('Not set up yet.', 'warn');
   } else {
     setFailedMsg(
-      `Something went wrong on the server${body?.error ? ` (${body.error})` : ''} — nothing is ` +
-        'guaranteed to have been written. Re-read this list after the next push before pressing it again.',
+      'May not have saved. Check again in 15 minutes.',
       'warn',
     );
   }
@@ -609,16 +588,14 @@ function renderFailed(rows, hasSection, nowMs) {
   if (!hasSection) {
     sayEmpty(
       failedEl,
-      'The last push carried no failed-book list. That is an older pusher, not a clean shelf — it ' +
-        'says nothing about whether anything failed. Check scripts/push-processing-board.mjs on the home machine.',
+      'Failed list unknown.',
     );
     return;
   }
   if (!rows.length) {
     sayEmpty(
       failedEl,
-      'Nothing failed and nothing is deferred — every book the ingester tracks is either done or ' +
-        'still queued. This is a measurement, not an absence of information.',
+      'None.',
     );
     return;
   }
@@ -654,10 +631,10 @@ function renderFailed(rows, hasSection, nowMs) {
     if (str(b.requeued_at)) {
       const again =
         str(b.previous_reason) && str(b.previous_reason) === why
-          ? ' It failed the same way both times, so a third retry is unlikely to help.'
+          ? ' Same failure twice.'
           : '';
       li.append(
-        el('p', 'proc-meta proc-warn', `Already re-queued once (${ageOf(b.requeued_at, nowMs)}).${again}`),
+        el('p', 'proc-meta proc-warn', `Retried ${ageOf(b.requeued_at, nowMs)}.${again}`),
       );
     }
 
@@ -665,17 +642,6 @@ function renderFailed(rows, hasSection, nowMs) {
     if (id) {
       const retry = bookBtn('↻ Re-queue', `Re-queue ${title} for ingestion`, () =>
         sendBookControl('requeue', id, title, 'Queueing a retry for'));
-      if (deferred) {
-        // ⚠️ OFFERED, NOT HIDDEN, AND HONEST ABOUT BEING A NO-OP TODAY. The
-        // processor accepts a retry on a deferred PDF; what it cannot do is
-        // READ one, because the OCR step was never built. Hiding the button
-        // would imply the book is unreachable forever; enabling it silently
-        // would waste the owner's evening. So it stays clickable and says what
-        // will happen, which is nothing until OCR exists.
-        retry.title =
-          'This PDF is a scan and the OCR step has not been built, so re-queuing it will not get it ' +
-          'read today. The row exists so the book is not mistaken for one the shelf simply lacks.';
-      }
       actions.append(retry);
       actions.append(
         bookBtn('⇧ Front of queue', `Move ${title} to the front of the ingestion queue`, () =>
@@ -685,7 +651,7 @@ function renderFailed(rows, hasSection, nowMs) {
       // No id means no button — and the row says why, rather than showing a
       // control that cannot work.
       actions.append(
-        el('p', 'proc-meta', 'No book id in the push, so this one cannot be re-queued from here.'),
+        el('p', 'proc-meta', 'Can’t re-queue from here.'),
       );
     }
     li.append(actions);
@@ -703,8 +669,8 @@ let polling = false;
 /** Every list's "nothing has ever been pushed" wording, in one place — the
  *  state that is NOT an error and must not look like one. */
 function sayNeverPushed() {
-  sayEmpty(inflightEl, 'Nothing has been pushed to the board yet, so there is nothing to show — not "nothing is processing".');
-  sayEmpty(historyEl, 'No history yet — the home machine has not pushed a processing section.');
+  sayEmpty(inflightEl, 'Nothing sent yet.');
+  sayEmpty(historyEl, 'Nothing sent yet.');
   // ⚠️ `false`, not `[]`-as-empty: nothing has ever been pushed, so "nothing
   // failed" is not something this page has been told. Rendering it as a clean
   // shelf would be the page inventing the one reassurance it cannot support.
@@ -740,8 +706,8 @@ async function refreshBoard() {
       // agents/events/usage; the home machine's processing push is unbuilt, so
       // this sentence names the missing PUSHER rather than implying the
       // pipeline is idle.
-      sayEmpty(inflightEl, 'The last board carried no processing section. The home-machine pusher exists and runs every 15 minutes, so this means it is FAILING, not that it was never built — check output_files/processing_push.log on the home machine. It says nothing about whether books are actually being processed.');
-      sayEmpty(historyEl, 'No processing section in the last board, so no history to show.');
+      sayEmpty(inflightEl, 'Home PC stopped reporting.');
+      sayEmpty(historyEl, 'No list yet.');
       renderFailed([], false, now);
       renderQueue([]);
       renderPacks(null, now);

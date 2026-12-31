@@ -254,7 +254,8 @@
         "a page that lost its nav still serves a cheerful 200 and simply strands the reader on one tab with no",
         "way to reach the other three.",
         "mustNotContain pins the REMOVAL half, per the rework precedent: id=ingestion-card is exactly what a",
-        "stale bundle of the pre-split page would still carry while satisfying every marker above."
+        "stale bundle of the pre-split page would still carry while satisfying every marker above.",
+        "The closed <details> marker is the owner's 2026-12-31 answer: the commandments keep every word and start folded."
       ],
       "path": "/status/",
       "mustContain": [
@@ -273,11 +274,13 @@
         "href=\"/status/processing/\"",
         "href=\"/status/pipelines/\"",
         "href=\"/status/agents/\"",
-        "href=\"/status/api/\""
+        "href=\"/status/api/\"",
+        "<details class=\"cmd-details\">"
       ],
       "mustNotContain": [
         "id=\"ingestion-card\"",
-        "id=\"ingestion-pause-until\""
+        "id=\"ingestion-pause-until\"",
+        "cmd-details\" open"
       ]
     },
     {
@@ -297,9 +300,8 @@
         "the page saying which zone the picker is read in.",
         "⚠ ADDED 2026-09-01 with the soft pauses, the recurring blockers and the do-not-disturb list. The",
         "four new ids are the two editors' mounts — a missing one leaves a heading with silence under it,",
-        "which reads as 'you have no blockers' rather than as 'this shipped broken'. 'At latest.' is pinned as",
-        "TEXT for the same reason 'Phoenix time' is: it is the ONE sentence admitting the pause-until picker is",
-        "a ceiling a free GPU can beat, and a card that lost it would be promising a pause it cannot keep.",
+        "which reads as 'you have no blockers' rather than as 'this shipped broken'. The pause-until picker is a",
+        "ceiling a free GPU can beat: pipelines.js says so on the menu ('May end sooner').",
         "⚠ ADDED 2026-09-01 (second pass — the UX condense, owner: 'the time selector is a not my",
         "favorite and its getting to be a lot of menus and buttons'). Every id above SURVIVED the condense,",
         "which is the point of pinning them: the pickers moved behind 'Custom...' and the two editors behind",
@@ -312,7 +314,6 @@
       "mustContain": [
         "GABI Knowledge",
         "class=\"statusnav\"",
-        "Run levers — GitHub Actions",
         "id=\"lever-rows\"",
         "id=\"ingestion-card\"",
         "id=\"ingestion-status\"",
@@ -329,7 +330,7 @@
         "Schedules",
         "Recurring blockers",
         "Do not disturb",
-        "At latest."
+        "GitHub runs"
       ]
     },
     {
@@ -456,7 +457,9 @@
         "createElement('details')",
         "Revoke only this key",
         "STAYS VALID",
-        "Revoke all (leaked)"
+        "Revoke all (leaked)",
+        "Copy it now. It is never shown again.",
+        "Old key works 24 more hours. If it leaked, cancel."
       ]
     },
     {
@@ -464,10 +467,8 @@
         "/status/processing — DATA PROCESSING (2026-08-18, owner: 'which books are being processed right now,",
         "per-book % progress, a history of everything processed, and next to each processed book a label saying",
         "when it became part of GABI's knowledge base').",
-        "⚠ THE HOME-MACHINE PUSHER DOES NOT EXIST YET, so this page's four lists render worded empty states",
-        "rather than data. That is precisely why the markers are the mount ids and the owner's own sentence: they",
-        "prove the page landed, and they would disappear if a later edit 'tidied away' an empty-looking section.",
-        "'Joined GABI's knowledge base' is asserted as TEXT because it is the label he asked for by name."
+        "The markers are the mount ids: they would disappear if a later edit 'tidied away' an empty-looking",
+        "section. 'Not added' is the failed list's short heading, and proves the 2026-12-31 text cut shipped."
       ],
       "path": "/status/processing/",
       "mustContain": [
@@ -479,7 +480,7 @@
         "id=\"proc-packs\"",
         "id=\"proc-history\"",
         "GABI Knowledge",
-        "Joined GABI's knowledge base"
+        "Not added"
       ]
     },
     {
@@ -596,7 +597,7 @@
         "storage-view.js (2026-08-18) — the blob-storage panel's WORDS. Pinned separately from status.js for the",
         "usual ES-module reason: a missing lib/ file takes the importing page's script down at parse time while",
         "the route still serves a cheerful 200.",
-        "⚠ 'not zero' is pinned as a STRING, not as an identifier, and it is the most important marker here. The",
+        "⚠ 'Not measured' is pinned as a STRING, not as an identifier, and it is the most important marker here. The",
         "panel's whole contract is that an unmeasured bucket reads as UNKNOWN — a size of '—' and a sentence",
         "saying so — because rendering a bucket nobody could measure as 0 B is, on the BACKUPS bucket, the most",
         "alarming wrong answer this estate could publish. A refactor that dropped that wording would look",
@@ -609,7 +610,7 @@
         "describeArchive",
         "Restore proven",
         "formatBytes",
-        "not zero"
+        "Not measured"
       ]
     },
     {
@@ -667,7 +668,6 @@
         "renderStorage",
         "renderRowLogs",
         "renderEvents",
-        "no errors",
         "./lib/storage-view.js",
         "ebookLaneVerdict",
         "./lib/ebook-lane.js",
@@ -677,7 +677,8 @@
         "fuse-tripped",
         "indexSourceOrder",
         "catalog-registry.js",
-        "INDEX_CADENCE"
+        "INDEX_CADENCE",
+        "None reported since"
       ],
       "mustNotContain": [
         "const INDEX_SOURCE_ORDER =",

@@ -40,3 +40,29 @@ test('/admin: every sentence the "Can do" column can print stays short', () => {
   assert.ok(words.length >= 12);
   for (const w of words) assert.ok(w.length <= 32, `"${w}" is long enough to make the row tall`);
 });
+
+test('decision 1: a new machine key says once that it is shown once', () => {
+  assert.match(page('status/api/api.js'), /'Copy it now\. It is never shown again\.'/);
+});
+
+test('decision 2: replacing a key names the 24 hours, and the tick box is the way round them', () => {
+  const js = page('status/api/api.js');
+  assert.match(js, /Old key works 24 more hours\. If it leaked, cancel\./);
+  assert.match(js, /It leaked: kill the old key now/);
+});
+
+test('decision 3: killing one of two live keys says the other one stays valid', () => {
+  assert.match(page('status/api/api.js'), /STAYS VALID\. If one leaked, use Revoke all\./);
+});
+
+test('decision 10: the commandments start folded', () => {
+  const html = page('status/index.html');
+  assert.match(html, /<details class="cmd-details">/);
+  assert.match(html, /<ol class="cmd-list">/, 'folded, not removed');
+});
+
+test('/status sub-pages: a gate that got no answer does not say a role is missing', () => {
+  const js = page('status/lib/gate.js');
+  assert.match(js, /catch \{\s*allowed = false;\s*refusal = 'Could not connect\. Try again shortly\.';/);
+  assert.match(js, /setNote\(refusal, 'warn'\)/);
+});

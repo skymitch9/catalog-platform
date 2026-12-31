@@ -156,35 +156,11 @@ export const PROBEABLE_ORIGINS = [
  * What a row says when this page's CSP will not let it ask.
  *
  * ⚠️ GREY AND UNKNOWN, NEVER RED. "We did not look" and "it did not answer" are
- * different facts, and only one of them is true here. The sentence names the
- * limit as this page's own, says the site may be perfectly healthy, and gives
- * the exact one-line fix — no status code, and no implication that anybody's
- * access is wrong.
+ * different facts, and only one of them is true here. The fix for a host that
+ * reads this way is one entry in _headers: the connect-src of both the /status
+ * and /status/ rules, a security-header change and so the owner's call.
  */
-export const NOT_PROBEABLE_DETAIL = 'Not checked — this page is not allowed to open a connection to this host.';
-export const NOT_PROBEABLE_NOTE =
-  'The site may be perfectly healthy; this page simply cannot ask. Which hosts it may reach is fixed by the ' +
-  'Content-Security-Policy served WITH the page, so it cannot be learned from the catalog directory the way ' +
-  'the row itself was. Adding this host is one line in sites/heygabi-home/public/_headers — the connect-src ' +
-  'of both the /status and /status/ rules — and it is a security-header change, so it is the owner’s call ' +
-  'rather than a page’s.';
-
-/**
- * The same withheld-probe state, worded for a WORKER row rather than a site row.
- *
- * ⚠️ ONE SENTENCE PER KIND OF THING, because "the site may be perfectly
- * healthy" is the wrong reassurance about an API host — the reader of a Workers
- * row is asking about a Worker, and a note that talks about a site reads as
- * though the page has confused the two addresses. It has not: for `audiobook`
- * they are genuinely different machines, which is the whole reason `api_host`
- * exists.
- */
-export const NOT_PROBEABLE_API_NOTE =
-  'The Worker may be perfectly healthy; this page simply cannot ask. Which hosts it may reach is fixed by the ' +
-  'Content-Security-Policy served WITH the page, so it cannot be learned from the catalog directory the way ' +
-  'the row itself was. Adding this host is one line in sites/heygabi-home/public/_headers — the connect-src ' +
-  'of both the /status and /status/ rules — and it is a security-header change, so it is the owner’s call ' +
-  'rather than a page’s.';
+export const NOT_PROBEABLE_DETAIL = 'Not checked.';
 
 /**
  * The id of the ONE site row that is not a catalog: the audiobook site's `/dev/`
@@ -210,9 +186,8 @@ export const SITE_REGISTRY_ROW_ID = 'site-registry';
  * it names the failure as an OUTAGE — a person must never be left thinking a
  * blank panel is a permissions problem.
  */
-export const SITE_REGISTRY_UNKNOWN_NAME = 'Catalog sites — the list could not be read';
-export const SITE_REGISTRY_UNKNOWN_DETAIL =
-  'The catalog directory could not be read, so this panel cannot say which sites the estate has.';
+export const SITE_REGISTRY_UNKNOWN_NAME = 'Catalogs';
+export const SITE_REGISTRY_UNKNOWN_DETAIL = 'Catalog list unavailable.';
 
 /** `https://library.heygabi.ai` → `library.heygabi.ai`. Tolerates a bare host. */
 function hostOf(origin) {
@@ -259,8 +234,8 @@ export function siteRowPlan(catalogs, { audioOrigin, unknownShelf = null } = {})
     const blocked = !PROBEABLE_ORIGINS.includes(origin);
     rows.push({
       id: `${SITE_ROW_PREFIX}${cat.id}`,
-      // Same sentence catRow() built by hand for four catalogs: "<label> site — <host>".
-      name: `${label} site — ${cat.host}`,
+      // The host stays: two shelves can share a label (Jamie's books and games).
+      name: `${label} — ${cat.host}`,
       url: blocked ? null : `${origin}/`,
       catalogId: cat.id,
       notice: false,
@@ -294,9 +269,7 @@ function devLaneRow(label, audioOrigin) {
   const blocked = !PROBEABLE_ORIGINS.includes(String(audioOrigin || '').replace(/\/+$/, ''));
   return {
     id: DEV_LANE_ROW_ID,
-    name: label
-      ? `${label} site, /dev/ preview lane`
-      : `Preview lane (/dev/) — ${hostOf(audioOrigin)}`,
+    name: `${label || 'Audiobooks'} preview`,
     url: blocked ? null : `${audioOrigin}/dev/`,
     catalogId: null,
     notice: false,
@@ -317,14 +290,10 @@ export const DEPLOY_ROW_PREFIX = 'dep-';
 export const WORKER_REGISTRY_ROW_ID = 'wk-registry';
 export const DEPLOY_REGISTRY_ROW_ID = 'dep-registry';
 
-export const WORKER_REGISTRY_UNKNOWN_NAME = 'Catalog APIs — the list could not be read';
-export const WORKER_REGISTRY_UNKNOWN_DETAIL =
-  'The catalog directory could not be read, so this panel cannot say which catalogs run an API of their own. ' +
-  'The estate’s own Workers above are unaffected and were checked normally.';
-export const DEPLOY_REGISTRY_UNKNOWN_NAME = 'Catalog Workers — the list could not be read';
-export const DEPLOY_REGISTRY_UNKNOWN_DETAIL =
-  'The catalog directory could not be read, so this panel cannot say which catalog Workers to ask for a version. ' +
-  'The estate’s own Workers above are unaffected and were checked normally.';
+export const WORKER_REGISTRY_UNKNOWN_NAME = 'Catalogs';
+export const WORKER_REGISTRY_UNKNOWN_DETAIL = 'Catalog list unavailable.';
+export const DEPLOY_REGISTRY_UNKNOWN_NAME = 'Catalogs';
+export const DEPLOY_REGISTRY_UNKNOWN_DETAIL = 'Catalog list unavailable.';
 
 /**
  * What a Deployed-versions row calls a catalog whose deployed Worker name the
@@ -336,7 +305,7 @@ export const DEPLOY_REGISTRY_UNKNOWN_DETAIL =
  * The row still exists (it has an API, so it has a version worth asking for);
  * only the parenthetical is honest about being absent.
  */
-export const SERVICE_UNRECORDED = 'deployed Worker name not recorded';
+export const SERVICE_UNRECORDED = 'name unknown';
 
 /**
  * 🔴 THE CATALOGS THAT RUN AN ESTATE API OF THEIR OWN — the shared spine of the
@@ -474,11 +443,5 @@ export function appDisagreement(catalogId, healthDetail) {
   const app = healthDetail && healthDetail.estate ? healthDetail.estate.app : undefined;
   if (typeof app !== 'string' || !app) return null;
   if (app === catalogId) return null;
-  return (
-    `This address answered, but it says it serves the catalog “${app}” while the estate directory lists it ` +
-    `under “${catalogId}”. One of the two is out of date, so nothing below can be trusted to be about the ` +
-    'right shelf and no version is shown. Nothing is broken for anybody using either catalog — this is a ' +
-    'bookkeeping disagreement between the directory and the Worker, and it is fixed by correcting whichever ' +
-    'is wrong: the registry row (estate_catalog.api_host) or the Worker’s own ESTATE_APP.'
-  );
+  return 'Directory and site disagree. Tell Claude.';
 }

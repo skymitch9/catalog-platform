@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>heygabi.ai — API</title>
-<meta name="description" content="Machine credentials for the estate: mint, rotate and check the keys that let outside hardware report in.">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 
@@ -107,13 +106,6 @@
     white-space: pre-wrap; font-family: var(--et-font-mono);
     font-size: var(--et-text-micro); line-height: 1.6;
   }
-
-  .rules {
-    margin: 0 0 var(--et-space-3); padding-left: 1.15rem;
-    display: grid; gap: .3rem;
-    font-size: var(--et-text-small); color: var(--et-fg); text-wrap: pretty;
-  }
-  .rules li::marker { color: var(--et-accent); }
 
   .key-actions { display: flex; align-items: center; gap: var(--et-space-2); flex-wrap: wrap; }
   .key-revoke { display: flex; align-items: center; gap: .45rem; font-size: var(--et-text-small); color: var(--et-fg); }
@@ -239,18 +231,8 @@
     <a href="/status/api/" aria-current="page">API</a>
   </nav>
 
-  <!-- ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 206. The half worth
-       keeping is the CUSTODY claim — no secret is mailed, pasted into a chat or
-       handed to a person — because that is what a reader would otherwise assume
-       and cannot see from the controls. Dropped: what the keys are for, which
-       the heading and the key rows say. -->
-  <p class="sub">
-    Generate a key here and paste it into the machine — no secret is sent to
-    anybody.
-  </p>
-
   <div class="ops-bar">
-    <button id="ops-signin" class="linkbtn" type="button">Sign in to manage keys</button>
+    <button id="ops-signin" class="linkbtn" type="button">Sign in</button>
     <span id="ops-who" hidden></span>
   </div>
   <p id="ops-note" class="ops-note" hidden></p>
@@ -266,42 +248,12 @@
        Every info block starts collapsed, so the page still opens as an index. -->
   <section id="api-section" aria-labelledby="api-h" hidden>
     <h2 id="api-h">Machine keys</h2>
-    <p class="key-body">
-      Every token the estate holds, smallest blast radius first. Open a key to
-      see what it is, where it comes from, how it rotates and how to install it.
-    </p>
-
-    <!-- ⚠️ THESE RULES GOVERN EVERY KEY BELOW, so they sit in the header rather
-         than in a card of their own at the bottom. As one more collapsible at
-         the end they read as a seventh key, and the one thing a reader most
-         needs BEFORE pressing a rotate button was the last thing on the page. -->
-    <ul class="rules">
-      <li><strong>Rotating is safe by default.</strong> The old key keeps working for
-        <strong>24 hours</strong>, so a mistyped paste cannot take a machine down while you fix it.</li>
-      <li><strong>Think it leaked?</strong> Tick <em>kill the old key immediately</em>, or use
-        <em>Revoke all (leaked)</em> where two keys are live. Either way a killed key can
-        work for about a minute more.</li>
-      <li>⚠️ <strong>A key still being used after you rotated means the rotation never finished.</strong>
-        Each live key shows its own <em>Uses</em> and <em>Last used</em> &mdash; that is how you tell.</li>
-      <li><strong>Nothing here can be looked up afterwards.</strong> Only a hash is stored, so a lost
-        key is <em>replaced</em>, never recovered.</li>
-      <li>Every generate, rotate and revoke asks first, and the dialog names the key.
-        These buttons look alike on purpose &mdash; the confirmation is the safeguard.</li>
-      <li>⚠️ &ldquo;No button&rdquo; does not mean &ldquo;do not rotate&rdquo; &mdash; two of these
-        are Google-issued and rotate with a native two-key overlap, no outage window.</li>
-    </ul>
     <div id="keys-mount"></div>
     <p id="keys-status" class="key-status" role="status" aria-live="polite"></p>
 
   </section>
 
   <footer>
-    <p>
-      Keys are generated in the auth Worker and stored as a SHA-256 hash. The
-      value itself is transmitted once, to this page, at the moment you create
-      it &mdash; there is no route that returns it again, so a key that is lost
-      is replaced rather than recovered.
-    </p>
     <p><a href="/status/">&larr; estate health</a> · <a href="/">front door</a></p>
   </footer>
 </main>

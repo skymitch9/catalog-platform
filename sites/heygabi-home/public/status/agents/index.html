@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>heygabi.ai — agents</title>
-<meta name="description" content="Which Claude agents are running, and where the usage figures stand.">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 
@@ -78,18 +77,8 @@
     <a href="/status/api/">API</a>
   </nav>
 
-  <!-- ⚠️ SHORTENED 2026-09-07, grey-paragraph audit item 203. The PROVENANCE
-       half is the load-bearing one and stays: everything below is a snapshot
-       somebody else published, and this page cannot make it fresher. Dropped
-       the "what is running, what has landed, how much budget is left" inventory
-       (the three headings below list themselves) and "says how old that is" —
-       the freshness strip inside the gate says it, in an age. -->
-  <p class="sub">
-    Pushed from the conductor and each project's session — this shows the last published board.
-  </p>
-
   <div class="ops-bar">
-    <button id="ops-signin" class="linkbtn" type="button">Sign in to see agents</button>
+    <button id="ops-signin" class="linkbtn" type="button">Sign in</button>
     <span id="ops-who" hidden></span>
   </div>
   <p id="ops-note" class="ops-note" hidden></p>
@@ -103,8 +92,8 @@
          a live board from one pushed before lunch. Its tone is set by the
          renderer from the Worker's own pushed_at — never guessed here. -->
     <div id="board-fresh" class="freshstrip" data-tone="none">
-      <span class="fresh-age">reading…</span>
-      <span class="fresh-note">Asking the estate Worker for the last pushed board.</span>
+      <span class="fresh-age">Loading…</span>
+      <span class="fresh-note" hidden></span>
     </div>
     <!-- A line stating the auto-refresh interval stood here until 2026-09-07 —
          grey-paragraph audit item 202, CUT on both this page and
@@ -126,9 +115,7 @@
     <h3 class="step-list-h">Recent events</h3>
     <!-- A note giving the feed's sort order, its outcome vocabulary and who
          decides its depth stood here until 2026-09-07 — grey-paragraph audit
-         item 204, CUT. The rows carry their own timestamps and outcome words,
-         and the page subtitle now carries the provenance claim for the whole
-         board (item 203). -->
+         item 204, CUT. The rows carry their own timestamps and outcome words. -->
     <ul id="event-rows" class="feed"></ul>
 
     <!-- ⚠️ THIS PAGE OWNS THE USAGE FIGURES — docs/info/status-pages.md's
@@ -170,20 +157,9 @@
          behaviour cannot drift apart. -->
     <h3 class="step-list-h">Notify me when</h3>
     <div id="notify-prefs"></div>
-
-    <p class="section-note">
-      Pushed with <code>scripts/push-agent-board.mjs</code>. Nothing on this
-      page can start, stop or kill an agent — the write door is a machine
-      bearer this browser does not hold.
-    </p>
   </section>
 
   <footer>
-    <p>
-      This page reads one endpoint on <code>auth.heygabi.ai</code> behind the
-      estate's devops gate. It cannot see a Claude session directly — no Worker
-      can — so everything here is as fresh as the last push and no fresher.
-    </p>
     <p><a href="/status/">← estate health</a> · <a href="/">front door</a></p>
   </footer>
 </main>

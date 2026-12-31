@@ -143,7 +143,7 @@ let lastPipelineStatusDoc = null;
 function buildPipelineNowSection() {
   const ul = document.getElementById('pipeline-now-rows');
   if (!ul) return;
-  ul.appendChild(makeRow('pipe-now', 'Automated Book Pipeline — right now'));
+  ul.appendChild(makeRow('pipe-now', 'Pipeline now'));
 }
 
 /**
@@ -160,7 +160,7 @@ async function loadPipelineNow() {
 
   if (result.status === 404) {
     lastPipelineStatusDoc = null;
-    updateRow('pipe-now', 'nodata', 'The pipeline has never recorded a run.', null, now);
+    updateRow('pipe-now', 'nodata', 'No runs yet.', null, now);
     renderPipelineStepsAvailability(null);
     return null;
   }
@@ -169,8 +169,8 @@ async function loadPipelineNow() {
     updateRow(
       'pipe-now',
       'warn',
-      `Cannot read the pipeline's status (${result.error || `HTTP ${result.status}`}).`,
-      'The step buttons below stay enabled — the home machine’s own single-flight lock is what actually stops two runs, and it holds regardless of this reading.',
+      'Cannot read status.',
+      null,
       now,
     );
     renderPipelineStepsAvailability(null);
@@ -203,24 +203,14 @@ async function loadPipelineNow() {
   if (staleRunning) {
     badge = 'danger';
     // The one reading that means something is WRONG rather than merely busy.
-    note =
-      'This run has been "running" with no heartbeat for over 15 minutes — on the home machine that usually means the process died rather than that a step is slow.';
-  } else if (state === 'running') {
-    note = 'Green because a run in progress is the pipeline working, not a fault. This row turns red only if its heartbeat stops.';
+    note = 'No sign of life for 15 minutes.';
   }
 
-  // ⚠️ An ISO string is not an age. `since 2026-08-18T15:00:21.957279+00:00`
-  // makes a reader do timezone arithmetic to answer the only question the row
-  // is asked; both are printed now, and an unreadable stamp says so.
-  const sinceText = since
-    ? ` since ${Number.isFinite(sinceMs) ? `${formatAge(now - sinceMs)} (${since})` : `${since} — unreadable timestamp`}`
-    : '';
+  const sinceText = !since ? '' : ` ${Number.isFinite(sinceMs) ? formatAge(now - sinceMs) : 'time unknown'}`;
   updateRow(
     'pipe-now',
     badge,
-    `${String(state).toUpperCase()} (trigger ${doc.trigger || 'not recorded'})` +
-      sinceText +
-      (doc.step ? ` · step "${doc.step}"` : ''),
+    `${String(state).toUpperCase()}${sinceText}${doc.step ? ` · ${doc.step}` : ''}`,
     note,
     now,
   );
@@ -232,14 +222,12 @@ async function loadPipelineNow() {
 // The nightly window (blueprint: "nightly-window state (Phoenix clock, next
 // window, GPU guard reading)").
 //
-// ⚠️ TWO OF THE THREE ARE COMPUTABLE HERE AND THE THIRD IS NOT, and the card
-// says which is which rather than blurring them. Phoenix wall clock and
+// ⚠️ TWO OF THE THREE ARE COMPUTABLE HERE AND THE THIRD IS NOT. Phoenix wall clock and
 // whether the 12am–8am window is open follow from a FIXED UTC-7 (Arizona has
 // not observed DST since 1968 — the same constant assets/ingestion-time.js
 // pins and its tests hold at January and July alike), so they are facts. The
 // GPU guard is read on the home machine immediately before a run and has no
-// published surface, so the markup states "not published" instead of leaving
-// a blank that reads as "fine".
+// published surface, so this card says nothing about it.
 //
 // ⚠️ THIS IS A CLOCK, NOT A PROMISE. The window being open does not mean a run
 // will start — ingestion can be paused, the lock can be held, the guard can
@@ -271,24 +259,17 @@ function renderNightlyWindow(nowMs = Date.now()) {
   card.dataset.state = open ? 'open' : 'closed';
   if (open) {
     const minsLeft = (WINDOW_CLOSE_HOUR - hour) * 60 - minute;
-    headline.textContent = `The 12am–8am window is OPEN — ${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m left.`;
+    headline.textContent = `12am–8am window: open, ${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m left`;
   } else {
     const minsUntil = ((24 - hour) % 24) * 60 - minute;
-    headline.textContent = `The 12am–8am window is closed — it opens in ${Math.floor(minsUntil / 60)}h ${minsUntil % 60}m.`;
+    headline.textContent = `12am–8am window: opens in ${Math.floor(minsUntil / 60)}h ${minsUntil % 60}m`;
   }
-  // ⚠️ The disclaimer is part of the sentence, not decoration: an open window
-  // is permission, not a prediction, and the four things that can still stop a
-  // run are named so nobody reads a green card as "it ran".
   line.replaceChildren();
   line.append('Phoenix time now ');
   const strong = document.createElement('span');
   strong.className = 'window-clock';
   strong.textContent = clock;
   line.append(strong);
-  line.append(
-    ' (fixed UTC-7, no DST). An open window means ingestion is ALLOWED to start, not that it will — ' +
-      'a pause above, the single-flight lock, or the GPU guard can each still stop it.',
-  );
 }
 // ---------------------------------------------------------------------------
 // Fine-grained pipeline step controls (owner ask 2026-08-16) — see
@@ -385,17 +366,13 @@ function stepDisabledReason(statusDoc, stepKey) {
   if (statusDoc) {
     const state = statusDoc.state;
     if (state === 'running' || state === 'deferred' || state === 'blocked') {
-      const since = statusDoc.startedAt || statusDoc.updatedAt;
-      const clock = since && Number.isFinite(Date.parse(since))
-        ? new Date(Date.parse(since)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : null;
-      return `pipeline ${state} (${statusDoc.trigger || 'unknown'})${clock ? ` since ${clock}` : ''} — wait for it to finish.`;
+      return 'Running. Wait for it to finish.';
     }
   }
   if (stepKey === 'upload') {
     const toUpload = statusDoc && statusDoc.summary ? statusDoc.summary.toUpload : undefined;
-    if (toUpload === 0) return 'Detect found 0 new files — nothing to upload right now.';
-    if (typeof toUpload !== 'number') return 'Run Detect first so we know what’s new.';
+    if (toUpload === 0) return 'Nothing new to upload.';
+    if (typeof toUpload !== 'number') return 'Run Detect first.';
   }
   return null;
 }
@@ -482,7 +459,7 @@ function renderPipelineStepsAvailability(statusDoc) {
 async function runPipelineStep(step, label) {
   const token = await idToken();
   if (!token) {
-    setStepsMessage('Sign-in lapsed — sign in again.', 'warn');
+    setStepsMessage('Signed out. Sign in again.', 'warn');
     return;
   }
   setStepsMessage(`Requesting "${label}"…`);
@@ -492,22 +469,20 @@ async function runPipelineStep(step, label) {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ step }),
     });
-    let body = null;
-    try { body = await res.json(); } catch { /* status still speaks */ }
     if (res.ok) {
-      setStepsMessage(`${body?.detail || 'Requested.'} Watch the pipeline row at the top of this section.`, 'ok');
+      setStepsMessage('Requested.', 'ok');
       watchForPickup();
     } else if (res.status === 409) {
-      setStepsMessage(body?.detail || 'The pipeline is already busy — try again shortly.', 'warn');
+      setStepsMessage('Busy. Try again shortly.', 'warn');
     } else if (res.status === 503) {
-      setStepsMessage(`Not configured yet (${body?.error || 'unset secret'}): ${body?.fix || ''}`, 'warn');
+      setStepsMessage('Not set up yet.', 'warn');
     } else if (res.status === 403) {
-      setStepsMessage('You need the approver role to trigger a step. Ask an existing approver or an owner.', 'warn');
+      setStepsMessage('Needs the approver role. Ask an owner.', 'warn');
     } else {
-      setStepsMessage(`Something went wrong on the server${body?.error ? ` (${body.error})` : ''}. Try again shortly.`, 'warn');
+      setStepsMessage('Server error. Try again shortly.', 'warn');
     }
   } catch {
-    setStepsMessage('The auth Worker did not answer (network). Try again shortly.', 'warn');
+    setStepsMessage('Could not connect. Try again shortly.', 'warn');
   }
 }
 
@@ -521,7 +496,7 @@ async function runPipelineStep(step, label) {
 function buildShelfUploadSection() {
   const ul = document.getElementById('shelf-upload-rows');
   if (!ul) return;
-  ul.appendChild(makeRow('shelf-upload', 'Shelf upload (last force-upload result)'));
+  ul.appendChild(makeRow('shelf-upload', 'Shelf upload'));
 }
 
 const SHELF_STATE_LABELS = {
@@ -537,12 +512,11 @@ async function loadShelfUploadStatus() {
   if (result.status === 404) {
     // Grey, not amber (2026-08-18): "nobody has ever pressed this button" is
     // an absence, not a run that tried something and failed.
-    updateRow('shelf-upload', 'nodata', 'Never run yet — no force-upload has ever been recorded.',
-      'Grey rather than amber: nothing has failed here. Use the button above once the shelf server exists (see /runbooks/shelf/).', now);
+    updateRow('shelf-upload', 'nodata', 'Never run.', null, now);
     return;
   }
   if (!result.reached || !result.httpOk || !result.body || !result.body.fields) {
-    updateRow('shelf-upload', 'danger', `Did not answer (${result.error || `HTTP ${result.status}`}).`, null, now);
+    updateRow('shelf-upload', 'danger', 'No answer.', null, now);
     return;
   }
   const doc = fsMap(result.body.fields);
@@ -555,14 +529,13 @@ async function loadShelfUploadStatus() {
   // ⚠️ A raw ISO stamp with no age is a stale reading wearing a fresh face.
   const updatedMs = Date.parse(doc.updatedAt || '');
   const attemptNote = doc.updatedAt
-    ? `Last attempt ${Number.isFinite(updatedMs) ? `${formatAge(now - updatedMs)} (${doc.updatedAt})` : `${doc.updatedAt} — unreadable timestamp`}.`
-    : 'The status document carries no attempt time, so how old this result is cannot be said.';
+    ? (Number.isFinite(updatedMs) ? formatAge(now - updatedMs) : 'time unknown')
+    : 'time unknown';
   updateRow(
     'shelf-upload',
     state,
     `${(doc.state || 'no state recorded').toUpperCase()}${doc.message ? ` — ${doc.message}` : ''}`,
-    known ? attemptNote
-      : `${attemptNote} This page has not been taught the state “${doc.state}” — it renders what the pipeline sent rather than guessing a colour for it.`,
+    attemptNote,
     now,
   );
   return doc.updatedAt;
@@ -603,7 +576,7 @@ if (opsForceUploadBtn) {
   opsForceUploadBtn.addEventListener('click', async () => {
     const token = await idToken();
     if (!token) {
-      setForceUploadMsg('Sign-in lapsed — sign in again.', 'warn');
+      setForceUploadMsg('Signed out. Sign in again.', 'warn');
       return;
     }
     opsForceUploadBtn.disabled = true;
@@ -616,19 +589,19 @@ if (opsForceUploadBtn) {
       let body = null;
       try { body = await res.json(); } catch { /* status still speaks */ }
       if (res.ok) {
-        setForceUploadMsg(`${body?.detail || 'Requested.'} Watch the "Shelf upload" row below.`, 'ok');
+        setForceUploadMsg('Requested.', 'ok');
         watchForShelfPickup(body?.requestedAt || new Date().toISOString());
       } else if (res.status === 409) {
-        setForceUploadMsg(body?.detail || 'The pipeline is busy — try again shortly.', 'warn');
+        setForceUploadMsg('Busy. Try again shortly.', 'warn');
       } else if (res.status === 503) {
-        setForceUploadMsg(`Not configured yet (${body?.error || 'unset secret'}): ${body?.fix || ''}`, 'warn');
+        setForceUploadMsg('Not set up yet.', 'warn');
       } else if (res.status === 403) {
-        setForceUploadMsg('You need the approver role to trigger this. Ask an existing approver or an owner.', 'warn');
+        setForceUploadMsg('Needs the approver role. Ask an owner.', 'warn');
       } else {
-        setForceUploadMsg(`Something went wrong on the server${body?.error ? ` (${body.error})` : ''}. Try again shortly.`, 'warn');
+        setForceUploadMsg('Server error. Try again shortly.', 'warn');
       }
     } catch {
-      setForceUploadMsg('The auth Worker did not answer (network). Try again shortly.', 'warn');
+      setForceUploadMsg('Could not connect. Try again shortly.', 'warn');
     } finally {
       opsForceUploadBtn.disabled = false;
     }
@@ -828,7 +801,7 @@ function renderStandingLists(control, nowMs = Date.now()) {
   const blockers = Array.isArray(control?.recurring_windows) ? control.recurring_windows : [];
   if (blockers.length === 0) {
     ingRecurringRowsEl.appendChild(
-      emptyRow('No recurring blockers. Ingestion is free to run at any hour the other controls allow.'),
+      emptyRow('None.'),
     );
   }
   for (const win of blockers) {
@@ -840,7 +813,7 @@ function renderStandingLists(control, nowMs = Date.now()) {
     // ⚠️ A row this page cannot put into words is shown as unreadable rather
     // than skipped: the home machine drops it too, and an owner who set it
     // deserves to see that it is not doing anything.
-    text.textContent = words || 'Unreadable blocker — the home machine ignores it. Delete it.';
+    text.textContent = words || 'Unreadable. Delete it.';
     if (!words) text.dataset.unreadable = 'true';
     li.append(text);
     li.appendChild(
@@ -857,7 +830,7 @@ function renderStandingLists(control, nowMs = Date.now()) {
   const programs = Array.isArray(control?.exempt_processes) ? control.exempt_processes : [];
   if (programs.length === 0) {
     ingProcessRowsEl.appendChild(
-      emptyRow('No programs listed. Nothing on this machine stops a start just by running.'),
+      emptyRow('None.'),
     );
   }
   for (const name of programs) {
@@ -910,12 +883,10 @@ function failIngestion(detail) {
   ingestionKnown = false;
   lastIngestionControl = null;
   ingStatusEl.dataset.state = 'danger';
-  ingHeadlineEl.textContent = 'Cannot tell whether ingestion is paused.';
+  ingHeadlineEl.textContent = 'Pause state unknown.';
   ingLinesEl.innerHTML = '';
   const p = document.createElement('p');
-  p.textContent =
-    `${detail} The controls below still work — this is only the reading. Pause AND Resume are both ` +
-    'offered because nothing here can tell which one you need right now.';
+  p.textContent = detail;
   ingLinesEl.appendChild(p);
   // ⚠️ The contextual primary needs a state, and "we could not read it" is a
   // state — not an excuse to leave the last answer on screen. 'unknown' offers
@@ -933,7 +904,7 @@ function failIngestion(detail) {
   lastStandingSignature = null;
   for (const el of [ingRecurringRowsEl, ingProcessRowsEl]) {
     if (!el) continue;
-    el.replaceChildren(emptyRow('Cannot read this list right now — it is unchanged on the home machine.'));
+    el.replaceChildren(emptyRow('Unavailable.'));
   }
 }
 
@@ -948,28 +919,26 @@ async function loadIngestionControl() {
       cache: 'no-store',
     });
   } catch {
-    failIngestion('The auth Worker did not answer (network).');
+    failIngestion('Could not connect.');
     return;
   }
   if (res.status === 401 || res.status === 403) {
-    failIngestion('This account is not allowed to read the ingestion control.');
+    failIngestion('Needs the devops role. Ask an admin.');
     return;
   }
   if (res.status === 503) {
-    let body = null;
-    try { body = await res.json(); } catch { /* status still speaks */ }
-    failIngestion(`Not configured yet (${body?.error || 'unset secret'}): ${body?.fix || ''}`);
+    failIngestion('Not set up yet.');
     return;
   }
   if (!res.ok) {
-    failIngestion(`The ingestion endpoint answered HTTP ${res.status}.`);
+    failIngestion('No answer. Try again shortly.');
     return;
   }
   let body;
   try {
     body = await res.json();
   } catch {
-    failIngestion('The answer was unreadable.');
+    failIngestion('Unreadable answer.');
     return;
   }
   ingestionKnown = true;
@@ -1000,7 +969,7 @@ function prefillIngestionInputs(control) {
 async function sendIngestionControl(action, until, verb, mode, extra) {
   const token = await idToken();
   if (!token) {
-    setIngestionMsg('Sign-in lapsed — sign in again.', 'warn');
+    setIngestionMsg('Signed out. Sign in again.', 'warn');
     return;
   }
   setIngestionMsg(`${verb}…`);
@@ -1025,7 +994,7 @@ async function sendIngestionControl(action, until, verb, mode, extra) {
       }),
     });
   } catch {
-    setIngestionMsg('The auth Worker did not answer (network). Nothing changed — try again shortly.', 'warn');
+    setIngestionMsg('Could not connect. Nothing changed.', 'warn');
     return;
   }
   let body = null;
@@ -1039,27 +1008,24 @@ async function sendIngestionControl(action, until, verb, mode, extra) {
     // different consequence and only the server knows the resulting document —
     // "Start now" in particular has to admit that a live quiet-hours window
     // still blocks the start. A single generic "Saved." would flatten that into
-    // a claim the page cannot support. The old wording stays as the fallback so
-    // an older Worker deploy still says something true.
-    setIngestionMsg(body?.detail || 'Saved. The home machine reads this before every run.', 'ok');
+    // a claim the page cannot support.
+    setIngestionMsg(body?.detail || 'Saved.', 'ok');
     return;
   }
   if (res.status === 400) {
-    setIngestionMsg(body?.detail || 'That request could not be read — check the time and try again.', 'warn');
+    setIngestionMsg(body?.detail || 'Check the time and try again.', 'warn');
   } else if (res.status === 401) {
-    setIngestionMsg('Sign-in lapsed — sign in again, then set it.', 'warn');
+    setIngestionMsg('Signed out. Sign in again.', 'warn');
   } else if (res.status === 403) {
     setIngestionMsg(
-      'This account does not hold devops, so it cannot pause or resume ingestion. ' +
-        'An admin can grant devops from /admin ("Make devops").',
+      'Needs the devops role. Ask an admin.',
       'warn',
     );
   } else if (res.status === 503) {
-    setIngestionMsg(`Not configured yet (${body?.error || 'unset secret'}): ${body?.fix || ''}`, 'warn');
+    setIngestionMsg('Not set up yet.', 'warn');
   } else {
     setIngestionMsg(
-      `Something went wrong on the server${body?.error ? ` (${body.error})` : ''} — nothing is guaranteed to have changed. ` +
-        'Re-read the status line above before assuming either way.',
+      'May not have saved. Check the line above.',
       'warn',
     );
   }
@@ -1068,13 +1034,13 @@ async function sendIngestionControl(action, until, verb, mode, extra) {
 /** Read a picker as PHOENIX wall-clock and refuse, in words, anything that
  *  is empty or already past — a control that reports success and changes
  *  nothing is the failure mode worth spending two branches on. */
-function readPhoenixPicker(input, what) {
+function readPhoenixPicker(input) {
   const raw = input?.value || '';
-  if (!raw) return { error: `Pick a date and time first — ${what} needs one.` };
+  if (!raw) return { error: 'Pick a date and time.' };
   const iso = phoenixLocalToIso(raw);
-  if (!iso) return { error: 'That date and time could not be read. Pick it again.' };
+  if (!iso) return { error: 'Pick the time again.' };
   if (Date.parse(iso) <= Date.now()) {
-    return { error: `${wordTime(iso, Date.now()) || 'That time'} has already passed — pick a time in the future.` };
+    return { error: 'That time has passed.' };
   }
   return { iso };
 }
@@ -1141,10 +1107,13 @@ function buildPauseMenu(holder) {
     const label = document.createElement('span');
     label.className = 'ing-menu-label';
     label.textContent = entry.label;
-    const detail = document.createElement('span');
-    detail.className = 'ing-menu-detail';
-    detail.textContent = entry.detail;
-    b.append(label, detail);
+    b.append(label);
+    if (entry.detail) {
+      const detail = document.createElement('span');
+      detail.className = 'ing-menu-detail';
+      detail.textContent = entry.detail;
+      b.append(detail);
+    }
     b.addEventListener('click', onPick);
     return b;
   };
@@ -1178,8 +1147,8 @@ function buildPauseMenu(holder) {
   };
   modeRow.append(
     ask,
-    answer('Stop all work until unpaused', 'all', 'Pausing everything'),
-    answer('Let the scheduled window continue', 'manual_only', 'Pausing work started by hand'),
+    answer('Everything', 'all', 'Pausing everything'),
+    answer('Only runs I start', 'manual_only', 'Pausing work started by hand'),
   );
 
   const items = document.createElement('div');
@@ -1308,7 +1277,7 @@ function buildIngestionCard() {
   if (pauseSlot) {
     pauseSlot.appendChild(
       confirmBtn('Set pause', 'quiet', () => {
-        const r = readPhoenixPicker(ingPauseUntilInput, 'the pause');
+        const r = readPhoenixPicker(ingPauseUntilInput);
         if (r.error) { setIngestionMsg(r.error, 'warn'); return; }
         return sendIngestionControl(
           'pause_until',
@@ -1323,7 +1292,7 @@ function buildIngestionCard() {
   if (dontSlot) {
     dontSlot.appendChild(
       confirmBtn('Set check time', 'quiet', () => {
-        const r = readPhoenixPicker(ingDontCheckInput, 'the check time');
+        const r = readPhoenixPicker(ingDontCheckInput);
         if (r.error) { setIngestionMsg(r.error, 'warn'); return; }
         return sendIngestionControl(
           'dont_check_until',
@@ -1443,7 +1412,7 @@ function buildProcessEditor() {
  * legacy per-catalog trigger. Each opens the real surface (GitHub Actions or
  * the audiobook admin page) rather than embedding it — those already have
  * their own auth, and this page holding none of their credentials is the
- * point (footer note).
+ * point.
  *
  * catalog-platform ships ONE "Deploy (manual)" workflow with a `target`
  * choice (index-worker | auth-worker | heygabi-home | all) rather than three
@@ -1456,32 +1425,26 @@ const RUN_LEVERS = [
   {
     label: 'Deploy — index-worker',
     url: 'https://github.com/skymitch9/catalog-platform/actions/workflows/deploy.yml',
-    note: 'catalog-platform · "Deploy (manual)", target=index-worker',
   },
   {
     label: 'Deploy — auth-worker',
     url: 'https://github.com/skymitch9/catalog-platform/actions/workflows/deploy.yml',
-    note: 'catalog-platform · "Deploy (manual)", target=auth-worker',
   },
   {
     label: 'Deploy — heygabi-home',
     url: 'https://github.com/skymitch9/catalog-platform/actions/workflows/deploy.yml',
-    note: 'catalog-platform · "Deploy (manual)", target=heygabi-home (this page)',
   },
   {
     label: 'Backup',
     url: 'https://github.com/skymitch9/catalog-platform/actions/workflows/backup.yml',
-    note: 'catalog-platform · "Backup (manual)"',
   },
   {
     label: 'Promote + Verify',
     url: 'https://github.com/skymitch9/audiobook_catalog/actions/workflows/promote-verified.yml',
-    note: 'audiobook_catalog · dev → prod, verified after landing',
   },
   {
     label: 'Audiobook admin panel',
     url: 'https://audiobooks.heygabi.ai/admin',
-    note: 'legacy per-catalog trigger — the same request doc as the button above, written from that page instead of here',
   },
 ];
 
@@ -1495,10 +1458,7 @@ function buildLeverList() {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.textContent = lever.label;
-    const note = document.createElement('span');
-    note.className = 'lever-note';
-    note.textContent = lever.note;
-    li.append(a, note);
+    li.append(a);
     ul.appendChild(li);
   }
 }
@@ -1555,7 +1515,7 @@ function setOpsRunMsg(text, tone) {
 opsRunBtn.addEventListener('click', async () => {
   const token = await idToken();
   if (!token) {
-    setOpsRunMsg('Sign-in lapsed — sign in again.', 'warn');
+    setOpsRunMsg('Signed out. Sign in again.', 'warn');
     return;
   }
   opsRunBtn.disabled = true;
@@ -1565,25 +1525,18 @@ opsRunBtn.addEventListener('click', async () => {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
-    let body = null;
-    try { body = await res.json(); } catch { /* status still speaks */ }
     if (res.ok) {
-      setOpsRunMsg(
-        `${body?.detail || 'Requested.'} Watch the pipeline row at the top of this section — it flips to RUNNING on pickup.`,
-        'ok',
-      );
+      setOpsRunMsg('Requested.', 'ok');
       watchForPickup();
     } else if (res.status === 503) {
-      setOpsRunMsg(`Not configured yet (${body?.error || 'unset secret'}): ${body?.fix || ''}`, 'warn');
+      setOpsRunMsg('Not set up yet.', 'warn');
     } else if (res.status === 403) {
-      setOpsRunMsg('You need the approver role to trigger a run. Ask an existing approver or an owner.', 'warn');
+      setOpsRunMsg('Needs the approver role. Ask an owner.', 'warn');
     } else {
-      // §1e: never a bare HTTP status alone — say it failed, pass along the
-      // server's own words when it gave any.
-      setOpsRunMsg(`Something went wrong on the server${body?.error ? ` (${body.error})` : ''}. Try again shortly.`, 'warn');
+      setOpsRunMsg('Server error. Try again shortly.', 'warn');
     }
   } catch {
-    setOpsRunMsg('The auth Worker did not answer (network). Try again shortly.', 'warn');
+    setOpsRunMsg('Could not connect. Try again shortly.', 'warn');
   } finally {
     opsRunBtn.disabled = false;
   }

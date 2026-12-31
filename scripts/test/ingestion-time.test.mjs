@@ -137,8 +137,8 @@ test('wordTime: unreadable input is null, so a caller can say so instead of prin
 test('describeIngestion: a MISSING document is worded, not blank', () => {
   const d = describeIngestion(null, AT_7_30_PM);
   assert.equal(d.state, 'unknown');
-  assert.ok(d.headline.length > 0);
-  assert.ok(d.lines.join(' ').includes('runs on its normal schedule'));
+  assert.equal(d.headline, 'Not paused.');
+  assert.deepEqual(d.lines, []);
 });
 
 test('describeIngestion: tonight’s seeded 7pm–midnight pause renders as the owner asked', () => {
@@ -156,8 +156,7 @@ test('describeIngestion: tonight’s seeded 7pm–midnight pause renders as the 
   assert.equal(d.state, 'paused');
   assert.equal(d.badge, 'warn');
   assert.equal(d.headline, 'Paused until midnight tonight.');
-  assert.ok(d.lines.some((l) => l.includes('restarts by itself')));
-  assert.ok(d.lines.some((l) => l.includes('nightly-ingestion')));
+  assert.deepEqual(d.lines, ['Changed by nightly-ingestion 7:00 PM today']);
 });
 
 test('describeIngestion: ⚠️ the HARD FLAG outranks a timer, exactly as control_blocks_start does', () => {
@@ -173,8 +172,8 @@ test('describeIngestion: ⚠️ the HARD FLAG outranks a timer, exactly as contr
     AT_7_30_PM,
   );
   assert.equal(d.state, 'paused');
-  assert.equal(d.headline, 'Paused, with no end time set.');
-  assert.ok(d.lines.some((l) => l.includes('overrides it and outlives it')));
+  assert.equal(d.headline, 'Paused until you resume.');
+  assert.ok(!d.lines.join(' ').includes('midnight'), 'the timer must not be promised anywhere');
 });
 
 test('describeIngestion: a pause window seeded for tonight renders while it is in force', () => {
@@ -190,7 +189,7 @@ test('describeIngestion: a pause window seeded for tonight renders while it is i
     AT_7_30_PM,
   );
   assert.equal(d.state, 'window');
-  assert.equal(d.headline, 'Paused by a scheduled window — waiting until midnight tonight.');
+  assert.equal(d.headline, 'Paused until midnight tonight.');
 });
 
 test('describeIngestion: an indefinite pause says there is no timer to end it', () => {
@@ -199,8 +198,7 @@ test('describeIngestion: an indefinite pause says there is no timer to end it', 
     AT_7_30_PM,
   );
   assert.equal(d.state, 'paused');
-  assert.equal(d.headline, 'Paused, with no end time set.');
-  assert.ok(d.lines.join(' ').includes('Resume'));
+  assert.equal(d.headline, 'Paused until you resume.');
 });
 
 // ---------------------------------------------------------------------------
@@ -217,13 +215,11 @@ test('describeIngestion: an indefinite pause says there is no timer to end it', 
 
 const PAUSED_BASE = { paused: true, paused_until: null, dont_check_until: null, pause_windows: [] };
 
-test('describeIngestion: a “stop everything” pause still says nothing overrides it', () => {
+test('describeIngestion: a “stop everything” pause ends only on Resume', () => {
   const d = describeIngestion({ ...PAUSED_BASE, pause_mode: 'all' }, AT_7_30_PM);
   assert.equal(d.state, 'paused');
   assert.equal(d.pauseMode, 'all');
-  assert.equal(d.headline, 'Paused, with no end time set.');
-  assert.match(d.lines.join(' '), /Nothing overrides it/);
-  assert.match(d.lines.join(' '), /not the scheduled 12am–8am window/);
+  assert.equal(d.headline, 'Paused until you resume.');
 });
 
 test('describeIngestion: ⚠️ a “window may continue” pause must NOT read like a total stop', () => {
@@ -231,19 +227,13 @@ test('describeIngestion: ⚠️ a “window may continue” pause must NOT read 
   assert.equal(d.state, 'paused', 'it is still a pause — the badge must not go green');
   assert.equal(d.badge, 'warn');
   assert.equal(d.pauseMode, 'manual_only');
-  assert.equal(d.headline, 'Paused for work started by hand — the scheduled window may continue.');
-  assert.match(d.lines.join(' '), /12am–8am window runs as if nothing were paused/);
-  assert.ok(
-    !d.lines.join(' ').includes('Nothing overrides it'),
-    'the total-stop sentence would be a lie about the nightly run',
-  );
+  assert.equal(d.headline, 'Paused for runs you start.');
 });
 
 test('describeIngestion: the two answers never produce the same headline', () => {
   const strict = describeIngestion({ ...PAUSED_BASE, pause_mode: 'all' }, AT_7_30_PM);
   const lenient = describeIngestion({ ...PAUSED_BASE, pause_mode: 'manual_only' }, AT_7_30_PM);
   assert.notEqual(strict.headline, lenient.headline);
-  assert.notEqual(strict.lines.join(' '), lenient.lines.join(' '));
 });
 
 test('describeIngestion: ⚠️ an ABSENT mode reads as “stop everything”, like every old pause', () => {
@@ -252,14 +242,14 @@ test('describeIngestion: ⚠️ an ABSENT mode reads as “stop everything”, l
   // them would be describing a machine that is more paused than it says.
   const d = describeIngestion(PAUSED_BASE, AT_7_30_PM);
   assert.equal(d.pauseMode, 'all');
-  assert.equal(d.headline, 'Paused, with no end time set.');
+  assert.equal(d.headline, 'Paused until you resume.');
 });
 
 test('describeIngestion: an unrecognised mode fails closed in the wording too', () => {
   for (const junk of ['manual-only', 'MANUAL_ONLY', '', 1, true, null, undefined]) {
     const d = describeIngestion({ ...PAUSED_BASE, pause_mode: junk }, AT_7_30_PM);
     assert.equal(d.pauseMode, 'all', JSON.stringify(junk));
-    assert.equal(d.headline, 'Paused, with no end time set.', JSON.stringify(junk));
+    assert.equal(d.headline, 'Paused until you resume.', JSON.stringify(junk));
   }
 });
 
@@ -276,9 +266,7 @@ test('describeIngestion: a TIMED pause carries its mode into the wording too', (
   );
   assert.equal(d.state, 'paused');
   assert.equal(d.pauseMode, 'manual_only');
-  assert.match(d.headline, /work started by hand/);
-  assert.match(d.lines.join(' '), /restarts by itself/);
-  assert.match(d.lines.join(' '), /only work started by hand is refused/);
+  assert.equal(d.headline, 'Paused until midnight tonight for runs you start.');
 });
 
 test('describeIngestion: the mode never softens a SCHEDULED pause window', () => {
@@ -296,7 +284,7 @@ test('describeIngestion: the mode never softens a SCHEDULED pause window', () =>
     AT_7_30_PM,
   );
   assert.equal(d.state, 'window');
-  assert.equal(d.headline, 'Paused by a scheduled window — waiting until midnight tonight.');
+  assert.equal(d.headline, 'Paused until midnight tonight.');
 });
 
 test('describeIngestion: an unpaused control is unaffected by either mode', () => {
@@ -354,7 +342,7 @@ test('describeIngestion: "don’t even check until" is its own state when nothin
     AT_7_30_PM,
   );
   assert.equal(d.state, 'not-checking');
-  assert.equal(d.headline, 'Not checking whether to start until 8:00 AM tomorrow.');
+  assert.equal(d.headline, 'Not checking until 8:00 AM tomorrow.');
 });
 
 test('describeIngestion: a paused card still mentions a check-time set alongside it', () => {
@@ -368,7 +356,7 @@ test('describeIngestion: a paused card still mentions a check-time set alongside
     AT_7_30_PM,
   );
   assert.equal(d.state, 'paused');
-  assert.ok(d.lines.some((l) => l.includes('not even check')));
+  assert.ok(d.lines.some((l) => l === 'Not checking until 8:00 AM tomorrow.'));
 });
 
 test('describeIngestion: nothing set at all reads green and says so plainly', () => {
@@ -378,7 +366,7 @@ test('describeIngestion: nothing set at all reads green and says so plainly', ()
   );
   assert.equal(d.state, 'running');
   assert.equal(d.badge, 'ok');
-  assert.equal(d.headline, 'Running — nothing here is pausing ingestion.');
+  assert.equal(d.headline, 'Not paused.');
 });
 
 test('describeIngestion: a live timer outranks a window, so the earlier end is not over-promised', () => {
@@ -494,18 +482,14 @@ test('⚠️ validateRecurringWindow REFUSES start === end in words — the read
   // owner would see it listed and believe those hours were blocked.
   const r = validateRecurringWindow({ days: [1], from: '18:30', until: '18:30' });
   assert.equal(r.window, undefined);
-  assert.match(r.error, /same time/i);
-  assert.match(r.error, /no minutes or the whole day/i);
-  // ⚠️ And it teaches the crossing form, because "set the end EARLIER" is the
-  // opposite of what anyone guesses.
-  assert.match(r.error, /EARLIER than the start/);
+  assert.equal(r.error, 'Start and end can’t be the same.');
 });
 
 test('validateRecurringWindow: the other two refusals are kept APART, because the fixes differ', () => {
   const noDays = validateRecurringWindow({ days: [], from: '18:30', until: '22:15' });
   assert.match(noDays.error, /at least one day/i);
   const badTime = validateRecurringWindow({ days: [1], from: '6:30', until: '22:15' });
-  assert.match(badTime.error, /real time of day/i);
+  assert.match(badTime.error, /a start and an end/i);
   const nothing = validateRecurringWindow(undefined);
   assert.match(nothing.error, /at least one day/i);
 });
@@ -515,7 +499,7 @@ test('validateExemptProcess: trims, keeps capitals, refuses blank and over-long 
   for (const bad of ['', '   ', null, 7, 'x'.repeat(201)]) {
     const r = validateExemptProcess(bad);
     assert.equal(r.name, undefined, JSON.stringify(bad));
-    assert.match(r.error, /image name/i, JSON.stringify(bad));
+    assert.match(r.error, /program file/i, JSON.stringify(bad));
   }
 });
 
@@ -611,11 +595,7 @@ test('⚠️ describeIngestion: a SOFT pause never promises the timer — it say
   assert.equal(d.state, 'paused');
   assert.equal(d.badge, 'warn');
   assert.equal(d.softPause, true);
-  assert.equal(d.headline, 'Paused for now — until midnight tonight at the latest.');
-  const all = d.lines.join(' ');
-  assert.match(all, /resumes itself once the GPU has been quiet for ~4 minutes — at latest midnight tonight/);
-  // Q4, answered "block everything": while it waits, nothing runs at all.
-  assert.match(all, /CPU work is stopped too/);
+  assert.equal(d.headline, 'Paused until midnight tonight at latest.');
 });
 
 test('⚠️ describeIngestion: the soft pause and the OLD timed pause do not read the same', () => {
@@ -627,8 +607,8 @@ test('⚠️ describeIngestion: the soft pause and the OLD timed pause do not re
   assert.equal(hardCeiling.headline, 'Paused until midnight tonight.');
   assert.notEqual(soft.headline, hardCeiling.headline);
   assert.ok(
-    !hardCeiling.lines.join(' ').includes('GPU'),
-    'a document without the flag must not be described as GPU-released',
+    !hardCeiling.headline.includes('at latest'),
+    'a document without the flag must not be described as able to end early',
   );
 });
 
@@ -648,30 +628,26 @@ test('describeIngestion: a junk soft flag fails CLOSED — the string "true" is 
 
 test('⚠️ describeIngestion: a don’t-check time DELAYS the soft release, and says so', () => {
   // A don't-check is a spend-nothing instruction and polling is spending, so
-  // the home machine will not look at the GPU at all while one is set. Without
-  // this sentence the owner would expect a release that cannot happen.
+  // the home machine will not look at the GPU at all while one is set.
   const d = describeIngestion(
     { ...SOFT_BASE, dont_check_until: '2026-08-19T15:00:00.000Z' },
     AT_7_30_PM,
   );
   const all = d.lines.join(' ');
-  assert.match(all, /delays even that/);
-  assert.match(all, /does not poll the GPU at all/);
-  // ⚠️ And it is said ONCE: the generic "it will not even check" sentence must
-  // not follow the specific one that already explained it.
+  assert.match(all, /Not checking until 8:00 AM tomorrow/);
   assert.equal(all.match(/8:00 AM tomorrow/g).length, 1, 'the same fact stated twice reads as two facts');
 });
 
 test('describeIngestion: a do-not-disturb program HOLDS the soft release, and the card says which', () => {
   const d = describeIngestion({ ...SOFT_BASE, exempt_processes: ['Wow.exe'] }, AT_7_30_PM);
-  assert.match(d.lines.join(' '), /will not release while Wow\.exe is running/);
+  assert.match(d.lines.join(' '), /Won’t end while Wow\.exe is running/);
 });
 
 // --- describeIngestion: recurring blockers --------------------------------
 
 const IN_FORCE = { days: [2], from: '18:30', until: '22:15' }; // Tuesday evening
 
-test('⚠️ describeIngestion: a blocker in force is its own state, and says it is absolute', () => {
+test('⚠️ describeIngestion: a blocker in force is its own state, and names its hours', () => {
   const d = describeIngestion(
     {
       paused: false,
@@ -685,16 +661,8 @@ test('⚠️ describeIngestion: a blocker in force is its own state, and says it
   );
   assert.equal(d.state, 'blocker');
   assert.equal(d.badge, 'warn', 'a blocked machine is not green');
-  assert.equal(d.headline, 'Paused by a recurring blocker — Tue, 6:30 PM – 10:15 PM.');
+  assert.equal(d.headline, 'Blocked: Tue, 6:30 PM – 10:15 PM.');
   assert.deepEqual(d.blocker, IN_FORCE);
-  const all = d.lines.join(' ');
-  assert.match(all, /absolute while they are in force/);
-  // ⚠️ The consequence the design said to state to his face.
-  assert.match(all, /beats the scheduled 12am–8am window/);
-  // ⚠️ AND IT NAMES THE DISCLOSURE (2026-09-01). The row is one tap away
-  // rather than on screen, so "delete it below" would point at a collapsed box
-  // — an instruction the reader cannot follow.
-  assert.match(all, /Open “Schedules & exemptions” below to delete it/);
 });
 
 test('⚠️ describeIngestion: a blocker OUT of force does not pause the card', () => {
@@ -721,50 +689,12 @@ test('⚠️ describeIngestion: a soft pause AND a blocker both render — the p
   // blocker will still be holding when it does.
   const d = describeIngestion({ ...SOFT_BASE, recurring_windows: [IN_FORCE] }, AT_7_30_PM);
   assert.equal(d.state, 'paused', 'the pause is the headline, as on the home machine');
-  assert.match(d.headline, /Paused for now/);
+  assert.match(d.headline, /at latest/);
   assert.deepEqual(d.blocker, IN_FORCE);
   assert.match(
     d.lines.join(' '),
-    /A recurring blocker is also in force right now \(Tue, 6:30 PM – 10:15 PM\)/,
+    /Also blocked: Tue, 6:30 PM – 10:15 PM/,
   );
-});
-
-test('describeIngestion: the do-not-disturb list is stated even on a GREEN card', () => {
-  // A guard nobody can see is a guard nobody remembers setting — and this one
-  // stops starts at every moment, not only while something is paused.
-  const d = describeIngestion(
-    {
-      paused: false,
-      paused_until: null,
-      dont_check_until: null,
-      pause_windows: [],
-      recurring_windows: [],
-      exempt_processes: ['Wow.exe', 'WowClassic.exe'],
-    },
-    AT_7_30_PM,
-  );
-  assert.equal(d.state, 'running');
-  assert.equal(d.badge, 'ok');
-  assert.match(
-    d.lines.join(' '),
-    /Do not disturb: nothing new starts while Wow\.exe or WowClassic\.exe is running/,
-  );
-  assert.match(d.lines.join(' '), /never killed/);
-});
-
-test('describeIngestion: an empty do-not-disturb list says NOTHING rather than “none”', () => {
-  const d = describeIngestion(
-    {
-      paused: false,
-      paused_until: null,
-      dont_check_until: null,
-      pause_windows: [],
-      recurring_windows: [],
-      exempt_processes: [],
-    },
-    AT_7_30_PM,
-  );
-  assert.ok(!d.lines.join(' ').includes('Do not disturb'));
 });
 
 test('⚠️ describeIngestion: the HARD flag still outranks everything, soft flag included', () => {
@@ -774,8 +704,8 @@ test('⚠️ describeIngestion: the HARD flag still outranks everything, soft fl
   const d = describeIngestion({ ...SOFT_BASE, paused: true }, AT_7_30_PM);
   assert.equal(d.state, 'paused');
   assert.equal(d.softPause, false);
-  assert.equal(d.headline, 'Paused, with no end time set.');
-  assert.ok(!d.lines.join(' ').includes('GPU'));
+  assert.equal(d.headline, 'Paused until you resume.');
+  assert.ok(!d.headline.includes('at latest'));
 });
 
 // ---------------------------------------------------------------------------
@@ -871,15 +801,14 @@ test('pausePresets: a chip writes a real UTC instant, Phoenix-correct in January
   }
 });
 
-test('the pause MENU is four distinct answers, each naming its own consequence', () => {
-  // ⚠️ The detail sentence is what lets the answer BE the confirmation instead
-  // of demanding a third tap — a menu of bare verbs would have condensed
-  // nothing. Every entry must carry one.
+test('the pause MENU is four distinct answers, saying what ends it', () => {
+  // Three carry the one thing their label cannot: what ends them. The fourth
+  // says it in the label.
   assert.deepEqual(PAUSE_MENU.map((m) => m.key), ['for_now', 'until_time', 'hard', 'dont_check']);
   assert.equal(new Set(PAUSE_MENU.map((m) => m.label)).size, 4);
-  for (const entry of PAUSE_MENU) {
-    assert.ok(entry.detail.length > 20, `${entry.key} has no consequence sentence`);
-  }
+  assert.deepEqual(PAUSE_MENU.map((m) => m.detail), [
+    'Ends itself when the PC is free', 'May end sooner', 'Only Resume ends it', undefined,
+  ]);
   // The two that open the time drawer say so with an ellipsis; the two that
   // write immediately do not.
   assert.ok(PAUSE_MENU[1].label.endsWith('…'));
@@ -887,13 +816,12 @@ test('the pause MENU is four distinct answers, each naming its own consequence',
   assert.ok(!PAUSE_MENU[0].label.endsWith('…'));
   assert.ok(!PAUSE_MENU[2].label.endsWith('…'));
   // ⚠️ The ceiling is admitted in the menu itself, not only in the drawer.
-  assert.match(PAUSE_MENU[1].detail, /At latest/);
-  assert.match(PAUSE_MENU[2].detail, /Nothing but Resume/);
+  assert.match(PAUSE_MENU[1].label, /or sooner/);
 });
 
 test('whenTitleWords: each drawer says which control it is about, and refuses to guess', () => {
-  assert.equal(whenTitleWords('pause_until'), 'Pause until… (at latest)');
-  assert.equal(whenTitleWords('dont_check_until'), 'Don’t even check to start until…');
+  assert.equal(whenTitleWords('pause_until'), 'Until (at latest)');
+  assert.equal(whenTitleWords('dont_check_until'), 'Don’t check until');
   assert.equal(whenTitleWords('something_else'), null);
   assert.equal(PRESET_CUSTOM_LABEL, 'Custom…');
 });
@@ -930,7 +858,7 @@ test('⚠️ standingSummaryWords: a blocker IN FORCE leads the line and flags i
     { recurring_windows: [IN_FORCE], exempt_processes: ['Wow.exe'] },
     AT_7_30_PM,
   );
-  assert.equal(s.text, 'Blocker in force until 10:15 PM · 1 blocker · 1 exemption');
+  assert.equal(s.text, 'Blocked until 10:15 PM · 1 blocker · 1 exemption');
   assert.equal(s.inForce, true);
 });
 
@@ -941,7 +869,7 @@ test('standingSummaryWords: a blocker OUT of force is only counted, never announ
 });
 
 test('a FAILED read says so — never “none set”, which is a stronger and falser claim', () => {
-  assert.match(STANDING_UNKNOWN_WORDS, /Cannot read/);
+  assert.equal(STANDING_UNKNOWN_WORDS, 'Unavailable.');
   assert.ok(!STANDING_UNKNOWN_WORDS.includes('none'));
 });
 

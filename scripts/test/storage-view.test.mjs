@@ -59,7 +59,7 @@ test('describeBucket: a measured bucket says size, objects, cost and last write'
 
 test('⚠️ an unreported last write SAYS SO rather than being left blank', () => {
   const d = describeBucket({ objects: 2, bytes: 1_550_000, cost_usd_month: 0.00002325 }, null);
-  assert.match(d.detail, /last write not reported/);
+  assert.match(d.detail, /last write unknown/);
   // ...and a sub-cent cost still shows as sub-cent, not as free.
   assert.match(d.detail, /<\$0\.01/);
 });
@@ -71,14 +71,13 @@ test('⚠️ A FAILED BUCKET KEEPS ITS ROW — it must never silently vanish', (
   );
   assert.equal(d.tone, 'nodata');
   assert.equal(d.size, '—', 'not 0 B');
-  assert.match(d.detail, /Could not be measured: wrangler exited 1/);
-  assert.match(d.sub, /box art/);
-  assert.match(d.sub, /Board_Game_Catalog repo/, 'says where it is bound, so the reader knows why');
+  assert.match(d.detail, /Not measured: wrangler exited 1/);
+  assert.equal(d.sub, 'box art');
 });
 
 test('⚠️ a missing object count is "unknown", not zero', () => {
   const d = describeBucket({ bytes: 1000, cost_usd_month: 0 }, null);
-  assert.match(d.detail, /object count unknown/);
+  assert.match(d.detail, /count unknown/);
   assert.doesNotMatch(d.detail, /0 objects/);
 });
 
@@ -97,23 +96,22 @@ test('describeTotals: everything measured', () => {
   assert.equal(t.headline, '84.4 GB');
   assert.match(t.detail, /4,183 objects/);
   assert.match(t.detail, /\$1\.27 a month/);
-  assert.match(t.detail, /all 8 buckets measured/);
+  assert.doesNotMatch(t.detail, /measured/);
 });
 
-test('⚠️ A PARTIAL TOTAL SAYS SO, and says the rest are not counted as empty', () => {
+test('⚠️ A PARTIAL TOTAL SAYS SO', () => {
   const t = describeTotals({
     total_bytes: 5_000_000_000, total_objects: 500, total_cost_usd_month: 0.075, measured: 6, of: 8,
   });
   assert.equal(t.tone, 'warn');
-  assert.match(t.detail, /covers only 6 of 8 buckets/);
-  assert.match(t.detail, /NOT counted as empty/);
+  assert.match(t.detail, /only 6 of 8 measured/);
 });
 
-test('⚠️ nothing measurable -> the size is UNKNOWN, explicitly not zero', () => {
+test('⚠️ nothing measurable -> the size is UNKNOWN, never a zero', () => {
   const t = describeTotals({ total_bytes: null, total_objects: null, total_cost_usd_month: null, measured: 0, of: 8 });
   assert.equal(t.tone, 'nodata');
   assert.equal(t.headline, '—');
-  assert.match(t.detail, /unknown from here — not zero/);
+  assert.equal(t.detail, 'Storage size unknown.');
 });
 
 test('describeTotals/describeBucket survive a board shape nobody has invented yet', () => {
@@ -158,7 +156,7 @@ test('⚠️ an unrecognised verdict SHOWS THE WORD rather than guessing at it',
 test('⚠️ NEVER PROVEN is the default and says so in words', () => {
   for (const bad of [null, undefined, {}, { verdict: 'ok' }, { at: 'nonsense', verdict: 'ok' }]) {
     const v = describeRestore(bad, Date.now());
-    assert.match(v, /never — nothing has been read back out of the bucket/);
+    assert.match(v, /^never tested$/);
   }
 });
 
@@ -169,8 +167,7 @@ test('⚠️ a proof stamped in the FUTURE says the clock disagrees, not "unknow
   const now = Date.now();
   const v = describeRestore({ at: new Date(now + 43 * 60_000).toISOString(), verdict: 'ok' }, now);
   assert.match(v, /^✓ passed/, 'a clock gap must not turn a pass into a failure');
-  assert.match(v, /in the FUTURE/);
-  assert.match(v, /clock is ahead/);
+  assert.match(v, /clock mismatch/);
 });
 
 test('a small clock skew reads as "just now" rather than shouting', () => {
@@ -236,8 +233,9 @@ test('describeTotals: nothing measured for want of a login says so, not "unknown
   assert.equal(t.detail, 'Not measured on this machine (needs a Cloudflare login).');
 });
 
-test('describeTotals: a partial total names why the rest were not measured', () => {
+test('describeTotals: a partial total says so when a login is why', () => {
   const t = describeTotals({ total_bytes: 2_940_000_000, total_cost_usd_month: 0.04, measured: 1, of: 8, not_measured: WHY });
   assert.equal(t.headline, '2.94 GB');
-  assert.match(t.detail, /the other 7 were not measured on this machine \(needs a Cloudflare login\), and are NOT counted as empty/);
+  assert.match(t.detail, /only 1 of 8 measured/);
+  assert.equal(t.tone, 'warn');
 });

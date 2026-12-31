@@ -45,7 +45,7 @@ test('⚠️ questionDefault: public / access / money NEVER show a default, what
   for (const kind of ['public', 'access', 'money', 'MONEY']) {
     const d = questionDefault({ text: 'q', kind, default: 'go ahead' });
     assert.equal(d.hasDefault, false, kind);
-    assert.match(d.text, /no default/);
+    assert.equal(d.text, 'Waiting on you');
     assert.ok(!d.text.includes('go ahead'));
   }
 });
@@ -62,16 +62,16 @@ test('questionDefault: reversible + a default shows it; reversible without one s
 test('⚠️ questionDefault: an UNMARKED or unknown kind is not known to be reversible — no default', () => {
   const unmarked = questionDefault({ text: 'q', default: 'ship it' });
   assert.equal(unmarked.hasDefault, false);
-  assert.match(unmarked.text, /only a question marked reversible/);
+  assert.ok(!unmarked.text.includes('ship it'));
   assert.equal(questionDefault({ kind: 'weird', default: 'x' }).hasDefault, false);
   assert.equal(questionDefault(null).hasDefault, false);
 });
 
-test('updatedLine: the Worker stamp wins; the push clock is named as such; neither says so', () => {
+test('updatedLine: the Worker stamp wins, then the push clock; neither says so', () => {
   assert.deepEqual(updatedLine(iso(4 * MIN), { updated_at: iso(90 * MIN) }, NOW), { text: 'updated 4m ago', source: 'worker' });
   const push = updatedLine(undefined, { updated_at: iso(90 * MIN) }, NOW);
   assert.equal(push.source, 'push');
-  assert.match(push.text, /1h 30m ago — by the project's own clock/);
+  assert.equal(push.text, 'updated 1h 30m ago');
   assert.equal(updatedLine('garbage', {}, NOW).source, 'none');
   assert.match(updatedLine(null, null, NOW).text, /unknown/);
 });
@@ -124,16 +124,16 @@ test('render: two projects become two groups, each with the four panels in order
   assert.match(mount.byClass('proj-summary')[0].textContent, /^2 projects/);
 });
 
-test('⚠️ render: ABSENT and EMPTY are different sentences, per panel', () => {
+test('⚠️ render: ABSENT and EMPTY are different words, per panel', () => {
   const absent = texts(render({ project_a: { name: 'A' } }));
-  assert.ok(absent.includes('The last push did not list agents.'));
-  assert.ok(absent.includes('The last push did not say whether anything is stuck.'));
-  assert.ok(absent.includes('The last push did not list questions.'));
-  assert.ok(absent.includes('The last push did not list deliverables.'));
+  assert.ok(absent.includes('Agents: unknown.'));
+  assert.ok(absent.includes('Stuck: unknown.'));
+  assert.ok(absent.includes('Questions: unknown.'));
+  assert.ok(absent.includes('Latest: unknown.'));
   assert.ok(absent.some((t) => /update time unknown/.test(t)));
 
   const empty = texts(render({ project_a: { name: 'A', agents: [], stuck: [], questions: [], deliverables: [] } }));
-  assert.ok(empty.includes('Nothing running — the last push listed no agents.'));
+  assert.ok(empty.includes('Nothing running.'));
   assert.ok(empty.includes('Nothing stuck.'));
   assert.ok(empty.includes('Nothing waiting on you.'));
   assert.ok(empty.includes('Nothing delivered yet.'));
@@ -141,15 +141,14 @@ test('⚠️ render: ABSENT and EMPTY are different sentences, per panel', () =>
 
 test('render: a non-object section and a non-list field are worded, never blank or thrown', () => {
   const t = texts(render({ project_x: 42, project_y: { agents: 'lots' } }));
-  assert.ok(t.some((s) => /"project_x" section is not an object/.test(s)));
-  assert.ok(t.some((s) => /"agents" is not a list/.test(s)));
+  assert.equal(t.filter((s) => s === 'Unreadable.').length, 2, 'one for the section, one for the list');
 });
 
-test('render: no project sections at all says no project has pushed — not "no projects"', () => {
+test('render: no project sections at all is one short line', () => {
   const t = texts(render({ agents: [] }));
   assert.equal(t.length, 1);
-  assert.match(t[0], /No project has pushed a card yet/);
-  assert.match(texts(render(null))[0], /No project has pushed/);
+  assert.equal(t[0], 'No projects yet.');
+  assert.equal(texts(render(null))[0], 'No projects yet.');
 });
 
 test('render: a full project draws agents, stuck, questions with the no-default rule, and newest-first deliverables', () => {
@@ -175,7 +174,7 @@ test('render: a full project draws agents, stuck, questions with the no-default 
   assert.ok(t.includes('session 4% / weekly 32% / Fable 2%'));
   assert.ok(t.includes('started 40m ago · 120,000 tokens'));
   assert.ok(t.includes('since 3h ago · owner word'));
-  assert.ok(t.includes('Waiting on you — no default (public choices never get one)'));
+  assert.ok(t.includes('Waiting on you'));
   assert.ok(t.includes("If you don't answer: opus"));
   assert.ok(!t.some((s) => s.includes("If you don't answer: yes")), 'the public question never shows its default');
 

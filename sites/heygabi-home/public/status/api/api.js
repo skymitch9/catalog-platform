@@ -94,7 +94,7 @@ async function authedFetch(url, init) {
 function showOnce(host, data) {
   host.textContent = '';
   const box = el('div', 'once-box');
-  box.append(el('p', 'once-h', 'Copy this now — it is never shown again.'));
+  box.append(el('p', 'once-h', 'Copy it now. It is never shown again.'));
 
   const val = el('code', 'once-val', data.env_line || data.token);
   val.setAttribute('tabindex', '-1');
@@ -116,21 +116,19 @@ function showOnce(host, data) {
       const sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(r);
-      note.textContent = 'Could not copy automatically — it is selected, press Ctrl/Cmd+C.';
+      note.textContent = 'Press Ctrl+C to copy.';
       note.dataset.tone = 'err';
     }
   });
 
-  const done = el('button', 'linkbtn', 'I have saved it — hide');
+  const done = el('button', 'linkbtn', 'Saved it, hide');
   done.type = 'button';
   done.addEventListener('click', () => { host.textContent = ''; loadKeys(); });
 
   actions.append(copyBtn, done, note);
   box.append(actions);
 
-  box.append(el('p', 'key-body', data.previous_valid_until
-    ? `The previous key keeps working until ${when(data.previous_valid_until)}, so nothing breaks if this paste goes wrong.`
-    : 'Any previous key is revoked. It can work for about a minute more.'));
+  if (!data.previous_valid_until) box.append(el('p', 'key-body', 'Old key dies within a minute.'));
 
   host.append(box);
   val.focus();
@@ -144,7 +142,7 @@ function renderSelfService(card, key) {
   if (!rotating) {
     const facts = el('ul', 'key-facts key-state');
     facts.append(factRow('Status', key.legacy_present
-      ? 'running on the original hand-installed key'
+      ? 'using the original key'
       : 'no key yet'));
     card.append(facts);
   } else {
@@ -159,9 +157,7 @@ function renderSelfService(card, key) {
     // other keeps working, and the previous one even stops expiring.
     if (active.length > 1) {
       card.append(revokeControl(key, 'all', 'Revoke all (leaked)',
-        'Revoke EVERY ' + key.label + ' key ('
-        + active.map((k) => k.fingerprint + '\u2026').join(' and ') + ')?\n\n'
-        + 'Within about a minute they all stop working. ' + nothingLeft(key)));
+        'Revoke every ' + key.label + ' key? They stop within a minute.' + nothingLeft(key)));
     }
   }
 
@@ -172,7 +168,7 @@ function renderSelfService(card, key) {
   const revokeWrap = el('label', 'key-revoke');
   const revoke = document.createElement('input');
   revoke.type = 'checkbox';
-  revokeWrap.append(revoke, document.createTextNode(' Kill the old key immediately'));
+  revokeWrap.append(revoke, document.createTextNode(' It leaked: kill the old key now'));
   revokeWrap.hidden = !rotating;
 
   const status = el('span', 'key-status');
@@ -188,16 +184,10 @@ function renderSelfService(card, key) {
     // because an unnamed "are you sure?" on the wrong card confirms the wrong thing.
     const killNow = rotating && revoke.checked;
     const prompt = killNow
-      ? 'Kill the old ' + key.label + ' key immediately?\n\n'
-        + 'Whatever is using it stops working, within about a minute, until the new '
-        + 'key is installed at:\n  ' + key.livesAt + '\n\nUse this only if you think it leaked.'
+      ? 'Kill the ' + key.label + ' key now? Then install at ' + key.livesAt + '.'
       : rotating
-        ? 'Rotate the ' + key.label + ' key?\n\n'
-          + 'A new value is generated and shown ONCE. The current key keeps working for '
-          + '24 hours, so install the new one at:\n  ' + key.livesAt + '\n\nbefore then.'
-        : 'Generate a key for ' + key.label + '?\n\n'
-          + 'The value is shown ONCE and cannot be looked up afterwards by anyone. '
-          + 'You will need to install it at:\n  ' + key.livesAt;
+        ? 'Replace the ' + key.label + ' key?\n\nOld key works 24 more hours. If it leaked, cancel.'
+        : 'Make a key for ' + key.label + '?';
     if (!window.confirm(prompt)) return;
 
     gen.disabled = true;
@@ -212,26 +202,26 @@ function renderSelfService(card, key) {
     });
     gen.disabled = false;
 
-    if (r.authLapsed) { status.textContent = 'Sign-in lapsed \u2014 sign in again, then retry.'; status.dataset.tone = 'err'; return; }
+    if (r.authLapsed) { status.textContent = 'Signed out. Sign in again.'; status.dataset.tone = 'err'; return; }
     if (r.networkError) {
-      status.textContent = 'Could not reach the key service. Reload before trying again \u2014 the key may have been created.';
+      status.textContent = 'Lost connection. Reload: it may have worked.';
       status.dataset.tone = 'err';
       return;
     }
     if (r.res.status === 401 || r.res.status === 403) {
-      status.textContent = 'Only devops accounts can generate keys. Ask Skylar for the devops role.';
+      status.textContent = 'Needs the devops role. Ask Skylar.';
       status.dataset.tone = 'err';
       return;
     }
     let data = null;
     try { data = await r.res.json(); } catch (e) { /* handled below */ }
     if (!r.res.ok) {
-      status.textContent = (data && data.detail) || 'The key was not created. Try again shortly.';
+      status.textContent = (data && data.detail) || 'Not created. Try again shortly.';
       status.dataset.tone = 'err';
       return;
     }
     if (!data || typeof data.token !== 'string' || !data.token) {
-      status.textContent = 'The key was created but the answer was unreadable \u2014 reload and check the fingerprint before generating another.';
+      status.textContent = 'Key made but unreadable. Reload, then regenerate.';
       status.dataset.tone = 'err';
       return;
     }
@@ -242,11 +232,11 @@ function renderSelfService(card, key) {
   });
 }
 
-/** What is true once no minted key is left. */
+/** The tail of a confirm box: nothing to add while the original key still works. */
 function nothingLeft(key) {
   return key.legacy_present
-    ? 'No minted key will remain \u2014 only the original hand-installed secret still works.'
-    : 'NOTHING will be able to authenticate until you generate and install a new one.';
+    ? ''
+    : '\n\nNothing works until you install a new one.';
 }
 
 /** One live key: what it is, how it has been used, and a way to kill just it.
@@ -258,7 +248,7 @@ function activeKeyRow(key, k, other) {
   line.append(el('code', 'akey-fp', k.fingerprint + '\u2026'));
   line.append(el('span', 'akey-slot', k.slot === 'current'
     ? 'current'
-    : 'previous \u2014 valid until ' + when(k.valid_until)));
+    : 'previous, until ' + when(k.valid_until)));
   box.append(line);
 
   const meta = el('ul', 'key-facts akey-meta');
@@ -272,13 +262,10 @@ function activeKeyRow(key, k, other) {
   box.append(meta);
 
   const tail = other
-    ? 'The ' + other.slot + ' key (' + other.fingerprint + '\u2026) STAYS VALID'
-      + (other.slot === 'previous' ? ' and no longer expires' : '')
-      + '.\n\nIf a key leaked, cancel and use "Revoke all (leaked)".'
+    ? '\n\nOther key (' + other.fingerprint + '\u2026) STAYS VALID. If one leaked, use Revoke all.'
     : nothingLeft(key);
   box.append(revokeControl(key, k.slot, other ? 'Revoke only this key' : 'Revoke this key',
-    'Revoke ' + (other ? 'ONLY ' : '') + 'the ' + k.slot + ' ' + key.label + ' key ('
-    + k.fingerprint + '\u2026)?\n\nIt stops working within about a minute. ' + tail, k.fingerprint));
+    'Revoke ' + key.label + ' key ' + k.fingerprint + '\u2026?' + tail, k.fingerprint));
   return box;
 }
 
@@ -306,16 +293,16 @@ function revokeControl(key, slot, label, question, fingerprint) {
     });
     kill.disabled = false;
 
-    if (r.authLapsed) { kstatus.textContent = 'Sign-in lapsed \u2014 sign in again.'; kstatus.dataset.tone = 'err'; return; }
+    if (r.authLapsed) { kstatus.textContent = 'Signed out. Sign in again.'; kstatus.dataset.tone = 'err'; return; }
     if (r.networkError) {
-      kstatus.textContent = 'Could not reach the key service. Reload before retrying \u2014 it may already be revoked.';
+      kstatus.textContent = 'Lost connection. Reload to check.';
       kstatus.dataset.tone = 'err';
       return;
     }
     let d = null;
     try { d = await r.res.json(); } catch (e) { /* below */ }
     if (!r.res.ok) {
-      kstatus.textContent = (d && d.detail) || 'That did not revoke. Try again shortly.';
+      kstatus.textContent = (d && d.detail) || 'Not revoked. Try again.';
       kstatus.dataset.tone = 'err';
       return;
     }
@@ -336,8 +323,8 @@ function revokeControl(key, slot, label, question, fingerprint) {
  * how the wrong credential gets rotated), then a collapsible info block nested
  * inside an always-open card (two levels of disclosure to reach one fact).
  * Now the header IS the control: closed, the page is a seven-line index of
- * what exists; open, you get everything about that one key — what it is, where
- * it comes from, how it rotates, its current state, and its button — with no
+ * what exists; open, you get everything about that one key — what it is, how it
+ * rotates, its current state, and its button — with no
  * second thing to expand.
  *
  * Native <details> means collapsing needs no JS and survives this script
@@ -353,28 +340,27 @@ function renderKey(key) {
   sum.append(h);
   sum.append(el('span', 'key-tag', key.mode === 'self-service'
     ? 'rotate here'
-    : key.mode === 'paired' ? 'rotate by hand — two sides' : 'rotate by hand — console'));
+    : key.mode === 'paired' ? 'rotate by hand' : 'rotate by hand — console'));
   card.append(sum);
 
   // Always visible once the card is open — no second disclosure to click.
   const facts = el('ul', 'key-facts');
   facts.append(factRow('What it is', key.body));
-  facts.append(factRow('Comes from', key.origin || 'not recorded'));
   facts.append(factRow('Lives at', key.livesAt));
   facts.append(factRow('If it leaks', key.blast));
-  facts.append(factRow('Rotate', key.rotateHow || 'not recorded'));
+  // The button is the whole procedure for a self-service key.
+  if (key.mode !== 'self-service') facts.append(factRow('Rotate', key.rotateHow || 'not recorded'));
   // PER-KEY, not one shared accordion. The shared one could only describe the
   // shelf server concretely and left the other two as an exercise, and generic
   // instructions for a specific credential are how a key lands in the wrong file.
   if (key.installHow) facts.append(factRow('Install it', key.installHow, false, true));
-  if (key.manualWhy) facts.append(factRow('No button because', key.manualWhy));
   card.append(facts);
 
   if (key.manualFix) card.append(el('pre', 'cmd', key.manualFix));
 
   if (key.corrupt) {
     // Must never read as "no key yet" — that would look like a fresh install.
-    const bad = el('p', 'key-status', 'The stored record for this key is unreadable. Do not generate over it before someone looks — tell Skylar.');
+    const bad = el('p', 'key-status', 'Record unreadable. Tell Skylar.');
     bad.dataset.tone = 'err';
     card.append(bad);
     return card;
@@ -387,17 +373,17 @@ function renderKey(key) {
 async function loadKeys() {
   setPageStatus('Loading…', '');
   const r = await authedFetch(KEYS_URL);
-  if (r.authLapsed) { setPageStatus('Sign-in lapsed — sign in again.', 'err'); return; }
-  if (r.networkError) { setPageStatus('Could not reach the key service (network). Try again shortly.', 'err'); return; }
+  if (r.authLapsed) { setPageStatus('Signed out. Sign in again.', 'err'); return; }
+  if (r.networkError) { setPageStatus('Could not connect. Try again shortly.', 'err'); return; }
   if (r.res.status === 401 || r.res.status === 403) {
-    setPageStatus('Only devops accounts can manage keys. Ask Skylar for the devops role.', 'err');
+    setPageStatus('Needs the devops role. Ask Skylar.', 'err');
     return;
   }
-  if (!r.res.ok) { setPageStatus('Could not read the key registry. Try again shortly.', 'err'); return; }
+  if (!r.res.ok) { setPageStatus('No answer. Try again shortly.', 'err'); return; }
 
   let data;
-  try { data = await r.res.json(); } catch { setPageStatus('The answer was unreadable.', 'err'); return; }
-  if (!data || !Array.isArray(data.keys)) { setPageStatus('The answer carried no keys.', 'err'); return; }
+  try { data = await r.res.json(); } catch { setPageStatus('Unreadable answer.', 'err'); return; }
+  if (!data || !Array.isArray(data.keys)) { setPageStatus('No keys.', 'err'); return; }
 
   // Every key, in registry order (blast radius smallest first), each carrying
   // its own collapsed info and — where there is one — its own button.

@@ -189,35 +189,28 @@ export const PAUSE_MENU = [
   {
     key: 'for_now',
     label: 'For now',
-    detail:
-      'Ends itself as soon as the GPU has been quiet for about four minutes, or when the 12am ' +
-      'window opens — whichever comes first.',
+    detail: 'Ends itself when the PC is free',
   },
   {
     key: 'until_time',
-    label: 'Until a time…',
-    detail:
-      'The same pause with a ceiling. At latest — a quiet GPU or the 12am window can still end ' +
-      'it sooner.',
+    label: 'Until a time or sooner…',
+    detail: 'May end sooner',
   },
   {
     key: 'hard',
     label: 'Until I unpause',
-    detail: 'Nothing but Resume ends it: no timer, no GPU reading, no window. Asks what it should stop.',
+    detail: 'Only Resume ends it',
   },
   {
     key: 'dont_check',
     label: 'Don’t even check until a time…',
-    detail:
-      'Not a pause — a spend-nothing instruction. The home machine will not so much as poll the ' +
-      'GPU until then.',
   },
 ];
 
 /** The heading over the chips, so the drawer says which control it is about. */
 export function whenTitleWords(intent) {
-  if (intent === 'pause_until') return 'Pause until… (at latest)';
-  if (intent === 'dont_check_until') return 'Don’t even check to start until…';
+  if (intent === 'pause_until') return 'Until (at latest)';
+  if (intent === 'dont_check_until') return 'Don’t check until';
   return null;
 }
 
@@ -375,26 +368,17 @@ export function validateRecurringWindow(input) {
       )
     : [];
   if (days.length === 0) {
-    return { error: 'Pick at least one day of the week for this blocker.' };
+    return { error: 'Pick at least one day.' };
   }
   if (typeof raw.from !== 'string' || !HHMM_RE.test(raw.from) ||
       typeof raw.until !== 'string' || !HHMM_RE.test(raw.until)) {
-    return {
-      error:
-        'Both times need to be a real time of day, like 6:30 PM. Set the start and the end, then add it.',
-    };
+    return { error: 'Set a start and an end time.' };
   }
   // ⚠️ THE READER REFUSES from === until AS AMBIGUOUS (no minutes, or the
   // whole day?), so the card refuses it here rather than letting the owner add
   // a row the home machine will silently ignore.
   if (raw.from === raw.until) {
-    return {
-      error:
-        'A blocker that starts and ends at the same time means nothing — it could be no minutes or ' +
-        'the whole day, and the home machine refuses it rather than guess. Pick an end time that is ' +
-        'different from the start. (To block from an evening into the next morning, set the end ' +
-        'EARLIER than the start — 10:00 PM to 2:00 AM, say.)',
-    };
+    return { error: 'Start and end can’t be the same.' };
   }
   return { window: { days, from: raw.from, until: raw.until } };
 }
@@ -405,11 +389,7 @@ export function validateRecurringWindow(input) {
 export function validateExemptProcess(raw) {
   const text = typeof raw === 'string' ? raw.trim() : '';
   if (!text || text.length > 200) {
-    return {
-      error:
-        'Type the program’s name as Windows lists it — the image name, like “Wow.exe”. ' +
-        'It cannot be blank or longer than 200 characters.',
-    };
+    return { error: 'Type the program file, like Wow.exe.' };
   }
   return { name: text };
 }
@@ -498,14 +478,14 @@ export function standingSummaryWords(control, nowMs) {
   const active = activeRecurringWindow(blockers, nowMs);
   if (active) {
     const until = hhmmWords(active.until);
-    return { text: `Blocker in force until ${until} · ${counts}`, inForce: true };
+    return { text: `Blocked until ${until} · ${counts}`, inForce: true };
   }
   return { text: counts, inForce: false };
 }
 
 /** What the summary says when the control could not be READ — never "none
  *  set", which would be a stronger and falser claim than "we cannot see it". */
-export const STANDING_UNKNOWN_WORDS = 'Cannot read these right now — they are unchanged on the home machine.';
+export const STANDING_UNKNOWN_WORDS = 'Unavailable.';
 
 /** A pause window covering `nowMs`, or null. Windows without a usable
  *  `until` are ignored rather than treated as open-ended — an unreadable
@@ -588,11 +568,8 @@ export function describeIngestion(control, nowMs) {
     return {
       state: 'unknown',
       badge: 'warn',
-      headline: 'No ingestion control has ever been set.',
-      lines: [
-        'There is no control document yet, so nothing here is pausing ingestion — it runs on its ' +
-          'normal schedule. The first “Pause” creates the document.',
-      ],
+      headline: 'Not paused.',
+      lines: [],
       // Nothing to resume, so the card offers the one thing that can be done.
       primary: 'pause',
       showStartNow: false,
@@ -620,9 +597,6 @@ export function describeIngestion(control, nowMs) {
   const blockerWords = blocker ? recurringWindowWords(blocker) : null;
   const programs = processListWords(control.exempt_processes);
   const lines = [];
-  // Set by the soft branch when it has already explained the don't-check
-  // interaction, so the generic sentence further down does not repeat it.
-  let saidDontCheck = false;
 
   let state;
   let badge;
@@ -638,65 +612,23 @@ export function describeIngestion(control, nowMs) {
     badge = 'warn';
     // ⚠️ THE TWO ANSWERS MUST NOT READ THE SAME. Before this field existed the
     // card said "It stays paused until someone presses Resume" and that was
-    // the whole truth; under 'manual_only' that sentence would be a lie about
-    // the nightly run. The headline carries the difference, not a footnote —
+    // the whole truth; under 'manual_only' it would be a lie about the nightly
+    // run. The headline carries the difference, not a footnote —
     // this line is what the owner reads to know which button he pressed.
-    headline = manualOnly
-      ? 'Paused for work started by hand — the scheduled window may continue.'
-      : 'Paused, with no end time set.';
-    lines.push(
-      manualOnly
-        ? 'The 12am–8am window runs as if nothing were paused. Anything started by hand is ' +
-            'refused until someone presses Resume — no timer will restart it.'
-        : 'It stays paused until someone presses Resume — no timer will restart it. Nothing ' +
-            'overrides it: not the scheduled 12am–8am window, not a run started by hand.',
-    );
-    if (until !== null) {
-      lines.push(
-        `A pause-until time (${wordTime(control.paused_until, nowMs)}) is also on the document, but the ` +
-          'hard pause overrides it and outlives it. Resume clears both.',
-      );
-    }
+    headline = manualOnly ? 'Paused for runs you start.' : 'Paused until you resume.';
   } else if (until !== null && until > nowMs && softRelease) {
     // ⚠️ THE SOFT PAUSE, AND THE ONE THING ITS WORDING MUST NEVER DO IS
     // PROMISE THE TIMER. "Paused until midnight" over a document a free GPU
-    // can clear at 9pm is the card lying about the machine — so every
-    // sentence here says "at latest", and the release condition comes FIRST
-    // because it is the one that usually fires.
+    // can clear at 9pm is the card lying about the machine — so the headline
+    // says "at latest".
     state = 'paused';
     badge = 'warn';
-    headline = `Paused for now — until ${wordTime(control.paused_until, nowMs)} at the latest.`;
-    lines.push(
-      'It resumes itself once the GPU has been quiet for ~4 minutes — at latest ' +
-        `${wordTime(control.paused_until, nowMs)}. Nobody has to press anything.`,
-    );
-    lines.push(
-      'Nothing runs while it waits — the CPU work is stopped too. The GPU reading is only what ' +
-        'releases it.',
-    );
+    headline = `Paused until ${wordTime(control.paused_until, nowMs)} at latest.`;
     if (programs) {
       // ⚠️ A do-not-disturb program HOLDS the release: a game paused on a menu
       // reads under 50% for a moment, and without this the pause would end in
       // the middle of it — the exact incident that created the list.
-      lines.push(
-        `It will not release while ${programs} is running, however quiet the GPU goes — that is ` +
-          'what the do-not-disturb list under “Schedules & exemptions” below is for.',
-      );
-    }
-    if (dont !== null && dont > nowMs) {
-      // ⚠️ A don't-check is a SPEND-NOTHING instruction and polling is
-      // spending, so the home machine will not even look at the GPU while one
-      // is set. That delays the release past the don't-check time, which is
-      // surprising unless it is said out loud.
-      lines.push(
-        `The “don’t check until” time (${wordTime(control.dont_check_until, nowMs)}) delays even that: ` +
-          'while it is set the home machine does not poll the GPU at all, so nothing can release ' +
-          'this pause before then.',
-      );
-      saidDontCheck = true;
-    }
-    if (manualOnly) {
-      lines.push('Until then the 12am–8am window runs as usual; only work started by hand is refused.');
+      lines.push(`Won’t end while ${programs} is running.`);
     }
   } else if (until !== null && until > nowMs) {
     // A timer with the flag OFF is the correct encoding of a timed pause —
@@ -708,16 +640,12 @@ export function describeIngestion(control, nowMs) {
     state = 'paused';
     badge = 'warn';
     headline = manualOnly
-      ? `Paused until ${wordTime(control.paused_until, nowMs)} for work started by hand — the scheduled window may continue.`
+      ? `Paused until ${wordTime(control.paused_until, nowMs)} for runs you start.`
       : `Paused until ${wordTime(control.paused_until, nowMs)}.`;
-    lines.push('It restarts by itself at that time — nobody has to press anything.');
-    if (manualOnly) {
-      lines.push('Until then the 12am–8am window runs as usual; only work started by hand is refused.');
-    }
   } else if (win) {
     state = 'window';
     badge = 'warn';
-    headline = `Paused by a scheduled window — waiting until ${wordTime(win.until, nowMs)}.`;
+    headline = `Paused until ${wordTime(win.until, nowMs)}.`;
   } else if (blocker) {
     // ⚠️ A RECURRING BLOCKER IS ABSOLUTE WHILE IT IS IN FORCE — the same rule
     // as a one-shot pause window, and for the same reason: a standing block
@@ -725,23 +653,15 @@ export function describeIngestion(control, nowMs) {
     // window too, which is the consequence worth stating rather than burying.
     state = 'blocker';
     badge = 'warn';
-    headline = `Paused by a recurring blocker — ${blockerWords}.`;
-    lines.push(
-      'Blockers are absolute while they are in force: no GPU reading releases one, a pause “for ' +
-        'now” does not outrank it, and it beats the scheduled 12am–8am window for any hours they ' +
-        // ⚠️ NAMES THE DISCLOSURE since 2026-09-01 — the row is one tap away
-        // rather than on screen, and "delete it below" pointing at a collapsed
-        // box is an instruction the reader cannot follow.
-        'overlap. Open “Schedules & exemptions” below to delete it if you want these hours back.',
-    );
+    headline = `Blocked: ${blockerWords}.`;
   } else if (dont !== null && dont > nowMs) {
     state = 'not-checking';
     badge = 'warn';
-    headline = `Not checking whether to start until ${wordTime(control.dont_check_until, nowMs)}.`;
+    headline = `Not checking until ${wordTime(control.dont_check_until, nowMs)}.`;
   } else {
     state = 'running';
     badge = 'ok';
-    headline = 'Running — nothing here is pausing ingestion.';
+    headline = 'Not paused.';
   }
 
   // ⚠️ THE CARD RENDERS BOTH WHEN BOTH ARE TRUE, deliberately differing from
@@ -750,51 +670,21 @@ export function describeIngestion(control, nowMs) {
   // showing the whole document, and an owner looking at a soft pause needs to
   // know a blocker will still be holding when it releases.
   if (blocker && state !== 'blocker') {
-    lines.push(
-      `A recurring blocker is also in force right now (${blockerWords}) — it blocks new starts on ` +
-        'its own, whatever else this card says.',
-    );
+    lines.push(`Also blocked: ${blockerWords}.`);
   }
-  if (dont !== null && dont > nowMs && state !== 'not-checking' && !saidDontCheck) {
-    lines.push(`It will not even check whether to start until ${wordTime(control.dont_check_until, nowMs)}.`);
+  if (dont !== null && dont > nowMs && state !== 'not-checking') {
+    lines.push(`Not checking until ${wordTime(control.dont_check_until, nowMs)}.`);
   }
-  if (dont !== null && dont <= nowMs) {
-    lines.push(
-      `The “don’t check until” time (${wordTime(control.dont_check_until, nowMs)}) has already passed; ` +
-        'it clears itself the next time any control here is set.',
-    );
-  }
-  // ⚠️ AN EXPIRED "pause until" GETS NO LINE — grey-paragraph audit item 230,
-  // cut 2026-09-07. It said the pause had finished, that ingestion was free to
-  // start again, and that the stale timer clears itself the next time a control
-  // is set. All three are housekeeping the card demonstrates: the headline and
-  // badge above already read as running, which IS "the pause has finished", and
-  // the self-clearing is invisible bookkeeping nobody has to act on.
-  // ⚠️ The sibling branch above it — an expired "don't check until" — is left
-  // ALONE, and that is not an oversight either way: the audit listed only this
-  // branch, and an expired dont_check_until is the stronger posture of the two
-  // (it suppresses the check itself, not just the start), so it was not cut on
-  // this one's reasoning. If it should go too, that is a new decision.
+  // An expired timer gets no line, whichever of the two it is: the headline
+  // already says nothing is paused, and the stale value clears itself.
   if (soon) {
     const from = wordTime(soon.from, nowMs);
     const to = wordTime(soon.until, nowMs);
-    lines.push(`A scheduled pause window opens at ${from}${to ? ` and ends at ${to}` : ''}.`);
-  }
-  // The do-not-disturb list changes what happens at EVERY moment, not only
-  // while something is paused, so it gets a line whenever it is non-empty —
-  // including on a green card. A guard nobody can see is a guard nobody
-  // remembers setting.
-  if (programs) {
-    lines.push(
-      `Do not disturb: nothing new starts while ${programs} is running — window or no window, ` +
-        'GPU or CPU. A book already being transcribed is never killed.',
-    );
+    lines.push(`Next pause: ${from}${to ? ` – ${to}` : ''}`);
   }
   if (control.updated_by || control.updated_at) {
     const when = wordTime(control.updated_at, nowMs);
-    lines.push(
-      `Last changed${control.updated_by ? ` by ${control.updated_by}` : ''}${when ? ` at ${when}` : ''}.`,
-    );
+    lines.push(`Changed${control.updated_by ? ` by ${control.updated_by}` : ''}${when ? ` ${when}` : ''}`);
   }
 
   // ⚠️ WHICH ONE CONTROL THE CARD OFFERS (owner ask 2026-09-01: "its getting
