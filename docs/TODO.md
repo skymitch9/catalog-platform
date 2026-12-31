@@ -26,8 +26,8 @@
 
 Default is CUT. A sentence survives only if the owner approves it. Content (book and game data, reviews, runbook bodies) is not in scope. Errors stay but get short; the four access causes stay distinct.
 
-- ☐ Audit, read-only, one report per site: portal, audiobooks/ebooks, library (three instances), board games (two instances)
-- ☐ Owner approves or vetoes the exceptions, one numbered list per site
+- ☑ Audit done 2026-12-31 14:10 Phoenix, by reading the code only (reports are local, not in this repo). Approximate words now → after: portal 14,240 → 3,155 (plus about 2,900 sent by the auth Worker), audiobooks/ebooks 3,890 → 1,170, library 8,800 → 2,100, board games 4,400 → 870
+- ☐ 🧑 Owner approves or vetoes the 21 exceptions (one numbered list, sent 2026-12-31)
 - ☐ Stage 1: portal (`sites/heygabi-home`)
 - ☐ Stage 2: audiobooks (`/dev/` first, then promote)
 - ☐ Stage 3: library, all three instances in one sitting
