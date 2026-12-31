@@ -80,3 +80,32 @@ test('the CSP of /admin and /admin/ lets the page reach every one of those sites
     for (const a of apps) assert.ok(csp.match(/connect-src ([^;]*)/)?.[1].split(' ').includes(a.origin), `${path}: ${a.origin}`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Books and Games headings. Two shelves share a name on purpose (`!Sky`,
+// `Jamie`), so a name alone does not say which site a row grants (owner,
+// 2026-12-31: "I can't tell which one is which").
+// ---------------------------------------------------------------------------
+
+const kinds = Object.fromEntries([...(js.match(/const SITE_KINDS = \{([^}]*)\}/)?.[1] ?? '').matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]]));
+
+test('every app-backed row has a kind, and rows, chips and role filters are grouped the same way', () => {
+  const ids = rows.filter((r) => r[3] === 'app').map((r) => r[1]);
+  assert.deepEqual(Object.keys(kinds).sort(), [...ids].sort());
+  const seen = ids.map((id) => kinds[id]).filter((k, i, a) => k !== a[i - 1]);
+  assert.deepEqual(seen, ['Books', 'Games'], 'each heading appears once');
+  assert.deepEqual(chips.filter((c) => kinds[c]), ids);
+  assert.deepEqual([...html.matchAll(/id="f-role-([^"]+)"/g)].map((m) => m[1]).filter((c) => kinds[c]), ids);
+});
+
+test('a name outside its heading says Books or Games, and the summary groups them', () => {
+  const src = js.match(/const SITE_KINDS = [\s\S]*?\n\/\*\* Catalog ids as one grouped line[\s\S]*?\n\}\r?\n/)?.[0];
+  assert.ok(src, 'the naming helpers were not found in admin.js');
+  const labels = { audiobook: 'Shared audiobooks', library: '!Sky', games: '!Sky', library2: 'Diva' };
+  const { siteName, groupedNames } = new Function('CATALOG_LABELS', `${src}; return { siteName, groupedNames };`)(labels);
+  assert.equal(siteName('library'), 'Books: !Sky');
+  assert.equal(siteName('games'), 'Games: !Sky');
+  assert.equal(siteName('audiobook'), 'Shared audiobooks');
+  assert.equal(groupedNames(['audiobook', 'library', 'games', 'library2']), 'Shared audiobooks · Books: !Sky, Diva · Games: !Sky');
+  assert.equal(groupedNames([]), '');
+});

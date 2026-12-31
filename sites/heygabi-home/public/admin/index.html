@@ -263,6 +263,8 @@ ul.users-list { list-style: none; margin: .55rem 0 0; padding: 0; display: grid;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
+.perm-kind { padding: .9rem 0 .2rem; font-weight: 700; color: var(--et-accent); }
+.chip-kind { margin-left: .5rem; font-size: var(--et-text-small); font-weight: 700; }
 .perm-name { font-weight: 600; }
 .perm-vis { display: flex; flex-wrap: wrap; gap: .1rem .7rem; }
 .perm-box { display: inline-flex; align-items: center; gap: .35rem; min-height: 30px; color: var(--et-muted); cursor: pointer; }
@@ -947,7 +949,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
            match the row names; `data-cat` is the wire vocabulary and is
            untouched. -->
       <!-- ⚠️ CHIP ORDER = GRID ROW ORDER, since 2026-08-17. The chips read
-           Audiobooks · Ebooks · Library · Games · Sam's library, which is the
+           Audiobooks · Ebooks · then Books · then Games, which is the
            order (and the grouping) of the rows inside every member's
            permission grid and of the subsections in the map above. The wire
            order is untouched: the visibility ARRAY is still built from
@@ -961,18 +963,17 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
              opens the shelf. The label is a UI string; the wire vocabulary
              stays `ebooks`. -->
         <button type="button" class="chip" data-cat="ebooks" aria-pressed="false">Ebooks</button>
-        <button type="button" class="chip" data-cat="library" aria-pressed="false">Library</button>
-        <button type="button" class="chip" data-cat="games" aria-pressed="false">Games</button>
-        <!-- library2 (0007): the second library instance. Visibility DEFAULTS
-             TO 0 on the directory — every row starts unchecked here. The
-             label is a UI string; the wire vocabulary stays `library2`. -->
-        <button type="button" class="chip" data-cat="library2" data-catalog-id="library2" aria-pressed="false">Samantha</button>
-        <!-- Jamie's two catalogs (2026-12-08). Every catalog in
-             catalogs.generated.js needs a chip here: these two were missing
-             and the whole member list came up blank until 2026-12-30.
-             Pinned by scripts/test/admin-catalog-chips.test.mjs. -->
-        <button type="button" class="chip" data-cat="games2" data-catalog-id="games2" aria-pressed="false">Jamie</button>
+        <!-- Grouped by kind: two shelves can share one name. The names are
+             fallbacks, replaced by the registry's. Every catalog in
+             catalogs.generated.js needs a chip here (a missing one blanked the
+             whole member list until 2026-12-30): admin-catalog-chips.test.mjs. -->
+        <span class="chip-kind">Books</span>
+        <button type="button" class="chip" data-cat="library" data-catalog-id="library" aria-pressed="false">!Sky</button>
+        <button type="button" class="chip" data-cat="library2" data-catalog-id="library2" aria-pressed="false">Diva</button>
         <button type="button" class="chip" data-cat="library3" data-catalog-id="library3" aria-pressed="false">Jamie</button>
+        <span class="chip-kind">Games</span>
+        <button type="button" class="chip" data-cat="games" data-catalog-id="games" aria-pressed="false">!Sky</button>
+        <button type="button" class="chip" data-cat="games2" data-catalog-id="games2" aria-pressed="false">Jamie</button>
       </div>
       <div class="cats-row-actions">
         <span id="count" class="count" aria-live="polite"></span>
@@ -1054,35 +1055,32 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
               <select id="f-role-audiobook" class="ctl-input"><option value="any">any</option></select>
               <span class="adv-site-note">one ladder, both shelves</span>
             </label>
+            <!-- Same order and kinds as the rows. Each <select> is filled from
+                 that site's own /api/admin/users, never hardcoded. -->
             <label class="ctl adv-site">
-              <span class="ctl-label">Library</span>
+              <span class="ctl-label">Books: <span data-catalog-id="library">!Sky</span></span>
               <select id="f-role-library" class="ctl-input"><option value="any">any</option></select>
               <span class="adv-site-note">library.heygabi.ai</span>
             </label>
             <label class="ctl adv-site">
-              <span class="ctl-label">Games</span>
-              <select id="f-role-games" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">boardgames.heygabi.ai</span>
-            </label>
-            <!-- library2 (0007) — the second library instance. Same Worker
-                 code as library.heygabi.ai, so the same role vocabulary; the
-                 <select> is populated from THAT instance's own
-                 /api/admin/users, never hardcoded. Last, matching the
-                 canonical catalog order. -->
-            <label class="ctl adv-site">
-              <span class="ctl-label" data-catalog-id="library2">Samantha</span>
+              <span class="ctl-label">Books: <span data-catalog-id="library2">Diva</span></span>
               <select id="f-role-library2" class="ctl-input"><option value="any">any</option></select>
               <span class="adv-site-note">padhard.heygabi.ai</span>
             </label>
             <label class="ctl adv-site">
-              <span class="ctl-label" data-catalog-id="games2">Jamie</span>
-              <select id="f-role-games2" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">bamie-games.heygabi.ai</span>
-            </label>
-            <label class="ctl adv-site">
-              <span class="ctl-label" data-catalog-id="library3">Jamie</span>
+              <span class="ctl-label">Books: <span data-catalog-id="library3">Jamie</span></span>
               <select id="f-role-library3" class="ctl-input"><option value="any">any</option></select>
               <span class="adv-site-note">bamie.heygabi.ai</span>
+            </label>
+            <label class="ctl adv-site">
+              <span class="ctl-label">Games: <span data-catalog-id="games">!Sky</span></span>
+              <select id="f-role-games" class="ctl-input"><option value="any">any</option></select>
+              <span class="adv-site-note">boardgames.heygabi.ai</span>
+            </label>
+            <label class="ctl adv-site">
+              <span class="ctl-label">Games: <span data-catalog-id="games2">Jamie</span></span>
+              <select id="f-role-games2" class="ctl-input"><option value="any">any</option></select>
+              <span class="adv-site-note">bamie-games.heygabi.ai</span>
             </label>
           </div>
           <p class="adv-site-note">

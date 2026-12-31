@@ -228,19 +228,48 @@ const CANONICAL_ORIGIN = 'https://heygabi.ai';
  */
 const CATALOG_LABELS = {
   audiobook: 'Audiobooks',
-  library: 'Library',
-  games: 'Games',
+  library: '!Sky',
+  games: '!Sky',
   // ⚠️ "Sam's library" until 2026-09-05 — one of SEVEN disagreeing spellings of
   // this one shelf across the estate (survey F2), and not what she or the
   // registry calls it. Corrected here as well as replaced below, so the
   // outage fallback and the live answer say the same thing. "Samantha" since
-  // 2026-09-27 by owner order (migration 0023) — same reason, same rule.
-  library2: 'Samantha',
+  // 2026-09-27 (migration 0023), then "Diva" by owner order 2026-12-30.
+  library2: 'Diva',
   ebooks: 'Ebooks',
   // Jamie's two catalogs, provisioned 2026-12-08 — the request rows' display names.
   games2: 'Jamie',
   library3: 'Jamie',
 };
+
+/**
+ * Two sites may share one name on purpose (`!Sky` and `Jamie` are each a book
+ * shelf AND a games shelf), so the page groups them under these headings and
+ * says the kind wherever a name stands alone (owner, 2026-12-31: "I can't tell
+ * which one is which"). The names themselves stay bare. A catalog with no kind
+ * here is the shared audiobook/ebook site.
+ */
+const SITE_KINDS = { library: 'Books', library2: 'Books', library3: 'Books', games: 'Games', games2: 'Games' };
+
+/** A site's name outside its heading: `Books: !Sky`. */
+function siteName(id) {
+  const label = CATALOG_LABELS[id] || id;
+  return SITE_KINDS[id] ? `${SITE_KINDS[id]}: ${label}` : label;
+}
+
+/** Catalog ids as one grouped line: `Shared audiobooks · Books: !Sky, Diva · Games: !Sky`. */
+function groupedNames(ids) {
+  const groups = new Map();
+  for (const id of ids) {
+    const kind = SITE_KINDS[id] ?? '';
+    if (!groups.has(kind)) groups.set(kind, []);
+    groups.get(kind).push(CATALOG_LABELS[id] || id);
+  }
+  return ['', 'Books', 'Games']
+    .filter((kind) => groups.has(kind))
+    .map((kind) => `${kind ? `${kind}: ` : ''}${groups.get(kind).join(', ')}`)
+    .join(' · ');
+}
 
 /**
  * 🔴 THE REGISTRY SUPPLIES THE NAMES AND NOTHING ELSE ON THIS PAGE, and the
@@ -349,11 +378,27 @@ const APPS = [
 const SITE_ROWS = [
   { id: 'audiobook', label: 'Audiobooks/Ebooks', catKeys: MERGED_ROW, roleSource: 'audiobook' },
   { id: 'library', get label() { return CATALOG_LABELS.library; }, catKeys: ['library'], roleSource: 'app' },
-  { id: 'games', get label() { return CATALOG_LABELS.games; }, catKeys: ['games'], roleSource: 'app' },
   { id: 'library2', get label() { return CATALOG_LABELS.library2; }, catKeys: ['library2'], roleSource: 'app' },
-  { id: 'games2', get label() { return CATALOG_LABELS.games2; }, catKeys: ['games2'], roleSource: 'app' },
   { id: 'library3', get label() { return CATALOG_LABELS.library3; }, catKeys: ['library3'], roleSource: 'app' },
+  { id: 'games', get label() { return CATALOG_LABELS.games; }, catKeys: ['games'], roleSource: 'app' },
+  { id: 'games2', get label() { return CATALOG_LABELS.games2; }, catKeys: ['games2'], roleSource: 'app' },
 ];
+
+/** A row's name outside its heading. The merged audiobook row names itself. */
+function rowName(row) {
+  return SITE_KINDS[row.id] ? siteName(row.id) : row.label;
+}
+
+/** Walk SITE_ROWS, calling `heading('Books')` / `heading('Games')` as each group starts. */
+function forEachRowByKind(heading, each) {
+  let kind = '';
+  for (const row of SITE_ROWS) {
+    const next = SITE_KINDS[row.id] ?? '';
+    if (next && next !== kind) heading(next);
+    kind = next;
+    each(row);
+  }
+}
 
 /**
  * What each rung MEANS, one line each — the derived capability column, and the
@@ -503,7 +548,7 @@ const openGroups = new Map();
 const NO_ACCOUNT = '__none__'; // per-app role filter: "no row in that app's roster yet" (audiobook: "no site role")
 /** Every column with a role filter: the audiobook site-roles federation + the
  *  app Workers, in canonical CATALOGS order (new ones append last). */
-const ROLE_FILTER_KEYS = ['audiobook', 'library', 'games', 'library2', 'games2', 'library3'];
+const ROLE_FILTER_KEYS = ['audiobook', 'library', 'library2', 'library3', 'games', 'games2'];
 const SORT_KEYS = ['name', 'email', 'status', 'first_seen', 'decided', 'breadth'];
 const STATUS_RANK = { pending: 0, approved: 1, revoked: 2 }; // the existing pending-first instinct, made sortable
 const DEFAULT_DIR_FOR_KEY = { // the sensible starting direction when a sort key is first picked
@@ -764,7 +809,7 @@ async function patchAppRole(app, appUserId, role) {
       body: JSON.stringify({ role }),
     });
   } catch (e) {
-    setStatus(`The ${app.label} catalog did not answer — the role is unchanged.`, 'warn');
+    setStatus(`${siteName(app.key)} did not answer — the role is unchanged.`, 'warn');
     return false;
   }
   if (res.ok) {
@@ -776,7 +821,7 @@ async function patchAppRole(app, appUserId, role) {
     body = await res.json();
   } catch (e) { /* the status code still speaks */ }
   const detail = typeof body?.detail === 'string' ? body.detail : null;
-  setStatus(`${app.label}: ${detail || `role change refused (${res.status})`}`, 'warn');
+  setStatus(`${siteName(app.key)}: ${detail || `role change refused (${res.status})`}`, 'warn');
   return false;
 }
 
@@ -1733,7 +1778,7 @@ function spendFeaturesFor(site) {
 function describeSpendKey(key) {
   const [featureId, site] = key.split('|');
   const f = (billingDir?.features ?? []).find((x) => x.id === featureId);
-  return `${f ? f.label : featureId} on ${CATALOG_LABELS[site] || site}`;
+  return `${f ? f.label : featureId} on ${siteName(site)}`;
 }
 
 /**
@@ -1914,7 +1959,7 @@ async function savePermissions(u, saveBtn) {
     });
     if (data) {
       for (const cat of visKeys) {
-        saved.push(`${CATALOG_LABELS[cat] || cat} ${e.vis[cat] ? 'visible' : 'hidden'}`);
+        saved.push(`${siteName(cat)} ${e.vis[cat] ? 'visible' : 'hidden'}`);
       }
       u.visibility = visibility; // keep the row truthful until the reload lands
       e.vis = {};
@@ -1945,15 +1990,15 @@ async function savePermissions(u, saveBtn) {
     } else {
       // The row it would have written to is gone (the site went unreachable, or
       // the person's account row vanished) — say so rather than posting blind.
-      serverWords ||= `${row.label}: there is no account row there to change right now.`;
+      serverWords ||= `${rowName(row)}: there is no account row there to change right now.`;
     }
 
     if (ok) {
-      saved.push(`${row.label} role ${want}`);
+      saved.push(`${rowName(row)} role ${want}`);
       delete e.roles[rowId];
     } else {
       serverWords ||= statusEl.textContent;
-      refused.push(`the ${row.label} role`);
+      refused.push(`the ${rowName(row)} role`);
     }
   }
 
@@ -2154,7 +2199,7 @@ function roleCell(u, row, onStage) {
 
   const shown = effectiveRole(u, row);
   const select = document.createElement('select');
-  select.setAttribute('aria-label', `${row.label} role for ${u.email}`);
+  select.setAttribute('aria-label', `${rowName(row)} role for ${u.email}`);
   for (const role of options) {
     const opt = document.createElement('option');
     opt.value = role;
@@ -2362,7 +2407,7 @@ function spendCell(u, row, onStage) {
   const head = document.createElement('p');
   head.className = 'perm-drawer-head';
   head.textContent =
-    `What ${u.display_name || u.email} may spend on ${CATALOG_LABELS[site] || site}. ` +
+    `What ${u.display_name || u.email} may spend on ${siteName(site)}. ` +
     'Unticking one switches it off for this person only; ticking it back removes the rule. ' +
     'Nothing is written until you Save this card, and a change takes effect within 10 minutes — the same delay as a revocation.';
   drawer.appendChild(head);
@@ -2431,7 +2476,7 @@ function spendLine(u, row, site, feature, onStage) {
   label.className = 'perm-box';
   const box = document.createElement('input');
   box.type = 'checkbox';
-  box.setAttribute('aria-label', `${feature.label} on ${CATALOG_LABELS[site] || site} for ${u.email}`);
+  box.setAttribute('aria-label', `${feature.label} on ${siteName(site)} for ${u.email}`);
   label.append(box, ' may spend');
 
   const whyLabel = document.createElement('label');
@@ -2589,7 +2634,13 @@ function permGrid(u, afterStage) {
     afterStage?.();
   };
 
-  for (const row of SITE_ROWS) {
+  const kindHeading = (kind) => {
+    const h = document.createElement('div');
+    h.className = 'perm-kind';
+    h.textContent = kind;
+    grid.appendChild(h);
+  };
+  forEachRowByKind(kindHeading, (row) => {
     const line = document.createElement('div');
     line.className = 'perm-row';
 
@@ -2607,7 +2658,7 @@ function permGrid(u, afterStage) {
         box.dataset.cat = catKey;
         box.checked = effectiveVis(u, catKey);
         box.classList.toggle('perm-staged', stagedVis(u, catKey) !== undefined);
-        box.setAttribute('aria-label', `${CATALOG_LABELS[catKey] || catKey} visible to ${u.email}`);
+        box.setAttribute('aria-label', `${siteName(catKey)} visible to ${u.email}`);
         box.addEventListener('change', () => {
           // STAGE ONLY — the Save button owns the network (see the grammar).
           editsFor(u).vis[catKey] = box.checked;
@@ -2648,7 +2699,7 @@ function permGrid(u, afterStage) {
 
     grid.appendChild(line);
     if (spend.drawer) grid.appendChild(spend.drawer);
-  }
+  });
 
   // ⚠️ THE `estate` SITE HAS NO ROW HERE, AND THE PAGE SAYS SO RATHER THAN
   // LOOKING COMPLETE. This grid is one row per CATALOG — a place somebody is
@@ -2709,13 +2760,13 @@ function permGrid(u, afterStage) {
 
 /** The collapsed one-liner: what this member can see and be, at a glance. */
 function permScanLine(u) {
-  const sees = CATALOGS.filter((cat) => truthVis(u, cat)).map((cat) => CATALOG_LABELS[cat] || cat);
+  const sees = groupedNames(CATALOGS.filter((cat) => truthVis(u, cat)));
   const roles = [];
   for (const row of SITE_ROWS) {
     const truth = roleTruth(u, row);
-    if (truth.state === 'role' && truth.role && truth.role !== 'none') roles.push(`${truth.role} on ${row.label}`);
+    if (truth.state === 'role' && truth.role && truth.role !== 'none') roles.push(`${truth.role} on ${rowName(row)}`);
   }
-  const bits = [sees.length ? `sees ${sees.join(', ')}` : 'sees nothing yet'];
+  const bits = [sees ? `sees ${sees}` : 'sees nothing yet'];
   if (roles.length) bits.push(roles.join(' · '));
   // ⚠️ A per-person spending deny is otherwise INVISIBLE until somebody opens
   // the card and then opens the drawer, which is two gestures too many for a
@@ -2989,9 +3040,15 @@ function renderPermissionMap() {
   details.hidden = false;
   body.innerHTML = '';
 
-  for (const row of SITE_ROWS) {
+  const kindHeading = (kind) => {
+    const h = document.createElement('div');
+    h.className = 'perm-kind';
+    h.textContent = kind;
+    body.appendChild(h);
+  };
+  forEachRowByKind(kindHeading, (row) => {
     body.appendChild(row.roleSource === 'audiobook' ? audiobookLadder(row) : appLadder(row));
-  }
+  });
 
   const note = document.createElement('p');
   note.className = 'role-tree-note';
@@ -3085,7 +3142,7 @@ function renderSpendingPanel() {
   const hrow = document.createElement('tr');
   for (const h of ['Money path', 'The code’s own estimate', ...billingDir.sites]) {
     const th = document.createElement('th');
-    th.textContent = h === 'Money path' || h.startsWith('The code') ? h : (CATALOG_LABELS[h] || h);
+    th.textContent = h === 'Money path' || h.startsWith('The code') ? h : siteName(h);
     hrow.appendChild(th);
   }
   thead.appendChild(hrow);
@@ -3155,7 +3212,7 @@ function spendingCell(feature, site) {
     const span = document.createElement('span');
     span.className = 'spend-na';
     span.textContent = 'n/a';
-    span.title = `${feature.label} does not exist on ${CATALOG_LABELS[site] || site}.`;
+    span.title = `${feature.label} does not exist on ${siteName(site)}.`;
     td.appendChild(span);
     return td;
   }
@@ -3186,7 +3243,7 @@ function spendingCell(feature, site) {
   }
 
   btn.title = shown
-    ? `Switch ${feature.label} off for ${CATALOG_LABELS[site] || site}.`
+    ? `Switch ${feature.label} off for ${siteName(site)}.`
     : state.why
       ? `Switched off — “${state.why}”. Click to turn it back on.`
       : `Switched off. Click to turn it back on.`;
@@ -4642,7 +4699,7 @@ function renderSeedGaps(estateUsers) {
     const extras = [...dir.byEmail.keys()].filter((e) => !known.has(e));
     if (extras.length) {
       lines.push(
-        `The ${app.label} catalog also lists ${extras.join(', ')} — not in the estate directory (a seed gap; re-run the seed).`,
+        `${siteName(app.key)} also lists ${extras.join(', ')} — not in the estate directory (a seed gap; re-run the seed).`,
       );
     }
   }
