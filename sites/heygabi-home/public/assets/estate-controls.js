@@ -45,29 +45,51 @@ export function actionBtn(label, className, onClick) {
 export function confirmBtn(label, className, onClick, extraClass) {
   const b = document.createElement('button');
   b.type = 'button';
-  const baseClass = `btn small ${className || ''} ${extraClass || ''}`.trim();
-  b.className = baseClass;
+  b.className = `btn small ${className || ''} ${extraClass || ''}`.trim();
   b.textContent = label;
-  let armed = false;
-  let disarmTimer = null;
-  const disarm = () => {
-    armed = false;
-    clearTimeout(disarmTimer);
-    b.textContent = label;
-    b.className = baseClass;
-  };
-  b.addEventListener('click', async () => {
-    if (!armed) {
-      armed = true;
-      b.textContent = `Tap again to ${label.toLowerCase()}`;
-      b.className = `btn small danger`;
-      disarmTimer = setTimeout(disarm, 4000);
-      return;
-    }
-    disarm();
-    b.disabled = true;
-    await onClick();
-    b.disabled = false;
+  twoTap(b, {
+    armedLabel: `Tap again to ${label.toLowerCase()}`,
+    armedClass: 'btn small danger',
+    onConfirm: async () => {
+      b.disabled = true;
+      await onClick();
+      b.disabled = false;
+    },
   });
   return b;
+}
+
+/**
+ * The arm-then-act half of confirmBtn, for a button that keeps its own look
+ * and says something other than "Tap again to …" (/series, the one merge with
+ * no undo). `armedAria` replaces the button's aria-label while it is armed.
+ * Returns `disarm`, so a page can relax one button when another is armed.
+ */
+export function twoTap(b, { armedLabel, armedClass, armedAria, onArm, onConfirm }) {
+  const label = b.textContent;
+  const baseClass = b.className;
+  const name = armedAria ? b.getAttribute('aria-label') : null;
+  let armed = false;
+  let timer = null;
+  const disarm = () => {
+    armed = false;
+    clearTimeout(timer);
+    b.textContent = label;
+    b.className = baseClass;
+    if (armedAria) b.setAttribute('aria-label', name || label);
+  };
+  b.addEventListener('click', () => {
+    if (!armed) {
+      if (onArm) onArm();
+      armed = true;
+      b.textContent = armedLabel;
+      b.className = armedClass;
+      if (armedAria) b.setAttribute('aria-label', armedAria);
+      timer = setTimeout(disarm, 4000);
+      return undefined;
+    }
+    disarm();
+    return onConfirm();
+  });
+  return disarm;
 }

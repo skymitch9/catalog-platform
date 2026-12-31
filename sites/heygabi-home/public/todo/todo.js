@@ -55,11 +55,11 @@ function resetBoard() {
 async function loadBoard() {
   const token = await idToken();
   if (!token) {
-    setGateStatus('Sign-in lapsed — sign in again.');
+    setGateStatus('Signed out. Sign in again.');
     return;
   }
 
-  setGateStatus('Loading the board…');
+  setGateStatus('Loading…');
 
   let res;
   try {
@@ -71,23 +71,20 @@ async function loadBoard() {
     // network error — say the likely cause instead of "failed to fetch",
     // same idiom as admin.js's api().
     if (location.origin !== CANONICAL_ORIGIN) {
-      setGateStatus(
-        `The auth Worker did not answer. Its board API only accepts calls from ${CANONICAL_ORIGIN} — ` +
-        `this page is running on ${location.origin}, so use ${CANONICAL_ORIGIN}/todo instead.`,
-      );
+      setGateStatus('Open this page at heygabi.ai/todo.');
     } else {
-      setGateStatus('The auth Worker did not answer (network). Try again shortly.');
+      setGateStatus('Could not connect. Try again shortly.');
     }
     return;
   }
 
   if (res.status === 401 || res.status === 403) {
-    setGateStatus('This board is for the estate’s admins.');
+    setGateStatus(res.status === 401 ? 'Signed out. Sign in again.' : 'Needs an admin account. Ask an owner.');
     return;
   }
   if (!res.ok) {
     // §1e: never a bare HTTP status alone.
-    setGateStatus('The board did not load. Try again shortly.');
+    setGateStatus('Could not load. Try again shortly.');
     return;
   }
 
@@ -95,11 +92,11 @@ async function loadBoard() {
   try {
     data = await res.json();
   } catch (e) {
-    setGateStatus('The board answer was unreadable. Try again shortly.');
+    setGateStatus('Could not load. Try again shortly.');
     return;
   }
   if (typeof data.html !== 'string' || !data.html) {
-    setGateStatus('The board answer was empty. Try again shortly.');
+    setGateStatus('Could not load. Try again shortly.');
     return;
   }
 
@@ -145,7 +142,7 @@ function renderAuthState() {
     whoEl.hidden = true;
     whoEl.innerHTML = '';
     if (boardLoaded) resetBoard();
-    setGateStatus('This board is for the estate’s admins.');
+    setGateStatus('Sign in to see the board.');
   }
 }
 

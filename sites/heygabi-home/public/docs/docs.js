@@ -119,16 +119,16 @@ function describeFailure(status, body) {
     return { text: body.detail, tone: status === 403 || status === 401 ? 'refused' : 'outage' };
   }
   if (status === 401) {
-    return { text: 'Your sign-in has lapsed. Sign in again to search the docs.', tone: null };
+    return { text: 'Signed out. Sign in again.', tone: null };
   }
   if (status === 403) {
     return {
-      text: 'The estate docs are limited to devops-class members, and your account isn’t one. Ask an approver in /admin if you need it — that’s a deliberate line, not a glitch.',
+      text: 'Needs the devops role. Ask an approver.',
       tone: 'refused',
     };
   }
   return {
-    text: 'The docs service did not answer — that’s a problem on our side, not your permissions. Try again in a minute.',
+    text: 'Server error. Try again shortly.',
     tone: 'outage',
   };
 }
@@ -148,7 +148,7 @@ function renderAuthState() {
     snapstrip.hidden = true;
     setGate(
       authResolved
-        ? 'The estate docs are for devops-class members. Sign in and I’ll search them for you.'
+        ? 'Sign in to search the docs.'
         : 'Checking sign-in…',
       null,
     );
@@ -189,12 +189,6 @@ function renderSnapshot(snapshot) {
   b.textContent = label;
   stamp.append(b);
   parts.push(stamp);
-
-  if (typeof snapshot.files === 'number') {
-    const c = document.createElement('span');
-    c.append(`${snapshot.files.toLocaleString()} documents · ${(snapshot.sections ?? 0).toLocaleString()} sections`);
-    parts.push(c);
-  }
 
   // ⚠️ The warning is the Worker's sentence, verbatim. This page decides
   // nothing about when a snapshot is stale — one threshold, server-side.
@@ -262,11 +256,8 @@ function markText(str, terms) {
 /**
  * One cheap call the moment a devops-class person arrives, before they type.
  *
- * ⚠️ FOUND LIVE, NOT REASONED (2026-08-18, first signed-in run): the snapshot
- * strip only appeared after a search, so the footer's own sentence — "anything
- * written since the date above is not in it yet" — pointed at a date that was
- * not on screen. A page that talks about its own freshness must show it before
- * it is asked to.
+ * The snapshot's date must be on screen before anyone searches: it is the only
+ * thing saying how old these results are.
  *
  * It earns its keep twice: the empty-query answer is also the earliest moment a
  * signed-in NON-devops visitor can be refused in words. Before this, they were
@@ -283,7 +274,7 @@ async function runSearch(query, opts = {}) {
 
   const token = await idToken();
   if (!token) {
-    setGate('Your sign-in has lapsed. Sign in again to search the docs.', null);
+    setGate('Signed out. Sign in again.', null);
     return;
   }
 
@@ -300,8 +291,8 @@ async function runSearch(query, opts = {}) {
     // auth.heygabi.ai in connect-src. Say what is actually known.
     setGate(
       location.origin !== CANONICAL_ORIGIN
-        ? `The docs service did not answer. It only accepts calls from ${CANONICAL_ORIGIN} — this page is running on ${location.origin}.`
-        : 'The docs service did not answer (network). That’s a problem on our side, not your permissions — try again shortly.',
+        ? 'Open this page at heygabi.ai/docs.'
+        : 'Could not connect. Try again shortly.',
       'outage',
     );
     return;
@@ -345,8 +336,8 @@ function renderResults(body) {
   const total = body.total ?? lastResults.length;
   count.textContent =
     lastResults.length === 0
-      ? 'No matching sections'
-      : `${lastResults.length} of ${total.toLocaleString()} matching section${total === 1 ? '' : 's'}`;
+      ? '0 results'
+      : `${lastResults.length} of ${total.toLocaleString()}`;
   searchmeta.append(count);
 
   // ⚠️ A loose match must never be presented as an exact one. The Worker falls
@@ -356,7 +347,7 @@ function renderResults(body) {
   if (body.matched === 'any' && lastResults.length > 0) {
     const loose = document.createElement('span');
     loose.className = 'loose';
-    loose.textContent = 'closest matches — not every word appears together';
+    loose.textContent = 'Closest matches';
     searchmeta.append(loose);
   }
   searchmeta.hidden = false;
@@ -365,11 +356,7 @@ function renderResults(body) {
     emptyEl.replaceChildren();
     const p = document.createElement('p');
     p.style.margin = '0';
-    // The Worker's own absence sentence when it sent one — absence reported as
-    // absence, never an answer from general knowledge dressed as an estate fact.
-    p.textContent =
-      body.detail ||
-      'I don’t have anything on that in the docs snapshot — that means it is not in the estate’s docs, not that it is not true.';
+    p.textContent = 'Nothing found.';
     emptyEl.append(p);
     emptyEl.hidden = false;
     seedsEl.hidden = false;
@@ -425,7 +412,7 @@ function shortPath(path) {
 async function openSection(id) {
   const token = await idToken();
   if (!token) {
-    setGate('Your sign-in has lapsed. Sign in again to read this.', null);
+    setGate('Signed out. Sign in again.', null);
     return;
   }
 
@@ -435,7 +422,7 @@ async function openSection(id) {
       headers: { authorization: `Bearer ${token}` },
     });
   } catch {
-    setGate('The docs service did not answer (network). That’s on our side, not your permissions.', 'outage');
+    setGate('Could not connect. Try again shortly.', 'outage');
     return;
   }
 
@@ -470,11 +457,10 @@ function renderReader(section, snapshot) {
   const whenLabel = when && !Number.isNaN(when.getTime())
     ? when.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
     : snapshot?.generated_at || 'an unknown date';
-  const parts = [`From ${section.title} — section ${section.id.split('#').pop()} of ${section.of_sections}.`,
-                 `As published on ${whenLabel}.`];
+  const parts = [`Published ${whenLabel}.`];
   if (snapshot?.stale && snapshot.warning) parts.push(snapshot.warning);
   if (section.truncated) {
-    parts.push('⚠️ This section was longer than the 8 KB ceiling and has been cut — read the file itself for the rest.');
+    parts.push('Cut short. Open the file.');
   }
   el('reader-when').textContent = parts.join(' ');
 

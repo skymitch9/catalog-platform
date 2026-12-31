@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>heygabi.ai — series</title>
-<meta name="description" content="Every series the estate holds — volume by volume, who has which one in which format, and which book nobody has.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f4ed">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b09">
@@ -217,6 +216,7 @@ h2::after {
   margin: .45rem 0 0;
 }
 .ser-pending-keep, .ser-pending-separate { text-align: left; }
+.ser-pending-keep.armed { color: var(--et-danger); font-weight: 700; }
 .ser-pending-row .ser-pending-actions button[disabled] { opacity: .55; cursor: default; }
 
 /* ---- the filter box ------------------------------------------------------
@@ -494,14 +494,11 @@ footer a { color: var(--et-accent); }
        nothing on this page can change it. -->
   <!-- A subtitle restating what this page lists stood here until 2026-09-07 —
        grey-paragraph audit item 186, CUT. The <h1>, the "Browse by series"
-       heading and the rows themselves say it. ⚠️ A near-identical sentence
-       SURVIVES ON PURPOSE as this page's <meta name="description"> at the top of
-       the file, which is where a search engine needs it and a reader does not —
-       so a grep for that wording is expected to hit once, in the head. -->
+       heading and the rows themselves say it. -->
 
   <h2 id="browse-h">Browse by series</h2>
   <p id="ser-who" hidden></p>
-  <button id="ser-signin" class="find-btn" type="button" hidden>Sign in to see the series</button>
+  <button id="ser-signin" class="find-btn" type="button" hidden>Sign in</button>
   <p id="ser-status" hidden></p>
 
   <!-- The confirm queue's announcement. EMPTY AND HIDDEN IN THE MARKUP, and
@@ -514,40 +511,26 @@ footer a { color: var(--et-accent); }
        step with the Worker's OWNER_EMAILS, and a member who cannot act on the
        queue is never told a queue exists. -->
   <section id="ser-pending" class="ser-pending" aria-labelledby="ser-pending-h" hidden>
-    <h2 id="ser-pending-h" class="ser-pending-h">A decision is waiting</h2>
+    <h2 id="ser-pending-h" class="ser-pending-h">Name matches</h2>
     <p id="ser-pending-detail" class="ser-pending-detail"></p>
     <p class="ser-pending-actions">
-      <button id="ser-pending-open" class="find-linkbtn" type="button">Show me which series</button>
+      <button id="ser-pending-open" class="find-linkbtn" type="button">Show</button>
     </p>
     <div id="ser-pending-body" hidden></div>
   </section>
 
   <div class="ser-filter" id="ser-filter" hidden>
     <label class="sr-only" for="ser-filter-input">Filter series by name</label>
-    <input id="ser-filter-input" type="search" autocomplete="off" placeholder="Filter these series by name…">
+    <input id="ser-filter-input" type="search" autocomplete="off" placeholder="Filter">
     <span class="ser-count" id="ser-count"></span>
   </div>
 
   <ul id="ser-list" class="ser-list" aria-label="Estate series"></ul>
 
   <footer>
-    <p>
-      A volume listed means it is in a catalog — some entries are wanted, not
-      owned. Tap through to the owning catalog for owned-versus-wanted.
-    </p>
-    <!-- Both footer paragraphs are HONESTY MARKERS and survive every trim: the
-         first stops "listed" being read as "owned", the second stops a gap being
-         read as an estate-wide fact rather than a fact about your own view.
-         ⚠️ 2026-09-07, grey-paragraph audit item 187: THIS IS THE ONE SURVIVING
-         COPY of the "wanted, not owned" caveat. Three others were cut the same
-         day — series/series.js's per-result find-caveat, and the pair on
-         /universes (universes/index.html's footer and universes/universes.js's
-         find-caveat). One fact, one home; a marker repeated four times stops
-         being read at all. Do not re-add it elsewhere. -->
-    <p>
-      “Nobody has this one” means nobody on the shelves <em>you</em> can see — a
-      catalog you cannot reach is never consulted, and never counted against.
-    </p>
+    <p>Some are wanted, not owned.</p>
+    <!-- Owner, 2026-12-31: this line stays. A volume listed is in a catalog,
+         which is not the same as owned. This is /series' one copy of it. -->
     <p><a href="/universes">universes</a> · <a href="/">&larr; back to the front door</a></p>
   </footer>
 </main>

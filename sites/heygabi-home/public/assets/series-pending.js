@@ -14,9 +14,10 @@
  * So the rule this file draws: the DECISION lives here and is exercised; the
  * page keeps the wiring (which element, which token, which fetch).
  *
- * ⚠️ IT IMPORTS NOTHING, ON PURPOSE. Every collaborator arrives as an argument
- * — `sourceLabel`, and a `resolve` that performs the POST — so a test drives
- * the real module with a stub DOM and a stub fetch rather than a copy of it.
+ * ⚠️ IT IMPORTS ONLY `twoTap`, the estate's one two-tap confirmation. Every
+ * collaborator arrives as an argument — `sourceLabel`, and a `resolve` that
+ * performs the POST — so a test drives the real module with a stub DOM and a
+ * stub fetch rather than a copy of it.
  *
  * ⚠️ AND IT NEVER DECIDES WHO MAY ACT. `GET /api/series` omits the queue's
  * fields entirely for non-approvers and `GET /api/series/pending` is behind
@@ -32,6 +33,8 @@
  *                                                            of the row's two
  *   {"action":"separate"}                                  — they stay two
  */
+
+import { twoTap } from './estate-controls.js';
 
 /** The known path, used when the API hands back one that is not a plain API path. */
 export const PENDING_PATH_FALLBACK = '/api/series/pending';
@@ -100,24 +103,15 @@ function countOrNull(n) {
 /**
  * The card's own count sentence, recomputed after every resolve so the header
  * decrements instead of standing at the number the page loaded with.
- *
- * ⚠️ It says what the Worker's `pending_detail` says — nothing was merged, the
- * series stay separate — because a bare number on a coloured card reads as a
- * fault, and no fault has occurred.
  */
 export function queueSentence(open) {
   const n = Number(open) || 0;
-  if (n <= 0) return 'Nothing is waiting any more — every near miss has been decided.';
-  return (
-    `${n} near ${n === 1 ? 'miss is' : 'misses are'} waiting on a decision. ` +
-    'Nothing was merged — these series stay separate until you resolve them.'
-  );
+  if (n <= 0) return 'Nothing waiting.';
+  return `${n} name ${n === 1 ? 'match' : 'matches'} to decide`;
 }
 
 /** Shown when the queue read itself is refused for standing. Never a bare 403. */
-export const NOT_APPROVER_NOTE =
-  'Resolving is for approvers. Every series stays visible to you — it is the merge decision that is gated, ' +
-  'and the estate owner is the approver on the index.';
+export const NOT_APPROVER_NOTE = 'Only Skylar can merge series.';
 
 /**
  * A refusal, in words, with OUTAGE and PERMISSION kept apart.
@@ -128,56 +122,31 @@ export const NOT_APPROVER_NOTE =
  * `transport` is set by the caller when the fetch itself never landed — no
  * status, no body, so nothing about standing was learned.
  */
-export function resolveFailureNote({ transport, status, code, detail } = {}) {
-  if (transport) {
-    return (
-      'The index did not answer, so nothing was decided — this is a connection problem, not a permissions one. ' +
-      'The queue is unchanged; try again shortly.'
-    );
-  }
+export function resolveFailureNote({ transport, code } = {}) {
+  if (transport) return 'Could not connect. Nothing changed.';
   switch (code) {
     case 'approver_only':
-      return `Nothing was decided. ${NOT_APPROVER_NOTE}`;
+      return 'Nothing changed. Only Skylar can merge.';
     case 'already_resolved':
-      return (
-        'Somebody already decided this one, so nothing changed. Reload the page for the current queue — ' +
-        'a decision is kept on purpose, so it is never asked twice.'
-      );
     case 'unknown_pending':
-      return 'That queue entry is no longer there — it was decided or removed since this page loaded. Reload for the current queue.';
+      return 'Already decided. Reload.';
     case 'invalid_target':
-      return 'Nothing was decided: a merge can only join these two spellings, never a third series.';
     case 'unknown_series':
-      return 'Nothing was decided: that spelling is no longer in the registry. Reload for the current queue.';
+      return 'Nothing changed. Reload.';
     case 'unauthenticated':
-      return 'Nothing was decided — the index did not accept the sign-in. Sign out and back in, then try again.';
+      return 'Nothing changed. Sign in again.';
     case 'estate_unreachable':
-      return (
-        'Nothing was decided: the estate directory did not answer, so your standing could not be checked. ' +
-        'This is an outage, not a refusal — try again shortly.'
-      );
+      return 'Could not check your access. Nothing changed.';
     default:
-      return (
-        `Nothing was decided${code ? ` (${code})` : status ? ` (the index answered ${status})` : ''}. ` +
-        (detail ? `${detail} ` : '') +
-        'The queue is unchanged.'
-      );
+      return 'Nothing changed. Try again shortly.';
   }
 }
 
 /** The sentence shown in place of a resolved row, so a click is never silent. */
 export function resolvedNote(data) {
-  if (data && data.resolved_as === 'separate') {
-    return typeof data.detail === 'string' && data.detail
-      ? data.detail
-      : 'Kept as two series. The queue will not ask again.';
-  }
-  const moved = Number(data && data.rows_repointed) || 0;
-  const kept = (data && data.surviving_display) || (data && data.surviving_slug) || 'the surviving spelling';
-  return (
-    `Merged. ${moved === 1 ? '1 entry now reads' : `${moved} entries now read`} “${kept}”` +
-    `${moved === 0 ? ' — the absorbed spelling held none, so this only closed the question' : ''}.`
-  );
+  if (data && data.resolved_as === 'separate') return 'Kept apart.';
+  const kept = (data && data.surviving_display) || (data && data.surviving_slug);
+  return kept ? `Merged into “${kept}”.` : 'Merged.';
 }
 
 /**
@@ -207,9 +176,9 @@ export function pendingCard(row, opts = {}) {
     .slice(0, 3);
   const sources = (Array.isArray(row.sources) ? row.sources : []).filter(Boolean);
   const bits = [];
-  if (sources.length) bits.push(`on ${joinWords(sources.map((s) => sourceLabel(s)))}`);
-  if (samples.length) bits.push(`for example ${joinWords(samples.map((t) => `“${t}”`))}`);
-  if (bits.length) wrap.appendChild(note(doc, `${bits.join(', ')}.`, 'ser-pending-meta'));
+  if (sources.length) bits.push(joinWords(sources.map((s) => sourceLabel(s))));
+  if (samples.length) bits.push(samples.join(', '));
+  if (bits.length) wrap.appendChild(note(doc, bits.join(' · '), 'ser-pending-meta'));
 
   const status = note(doc, '', 'ser-pending-meta');
   status.setAttribute('role', 'status');
@@ -218,6 +187,7 @@ export function pendingCard(row, opts = {}) {
   const actions = doc.createElement('p');
   actions.className = 'ser-pending-actions';
   const buttons = [];
+  const disarms = [];
 
   for (const cand of candidatesFor(row)) {
     const btn = doc.createElement('button');
@@ -234,7 +204,17 @@ export function pendingCard(row, opts = {}) {
       'aria-label',
       `Keep “${cand.display}” and fold the other spelling into it`,
     );
-    btn.addEventListener('click', () => act(mergeBody(cand.slug)));
+    // Owner, 2026-12-31: a merge cannot be undone, so it takes a second tap.
+    // Arming one relaxes the other: two armed buttons would read the same.
+    disarms.push(
+      twoTap(btn, {
+        armedLabel: 'Merge? Can’t be undone.',
+        armedClass: `${btn.className} armed`,
+        armedAria: `Merge into “${cand.display}”? Can’t be undone.`,
+        onArm: () => disarms.forEach((d) => d()),
+        onConfirm: () => act(mergeBody(cand.slug)),
+      }),
+    );
     buttons.push(btn);
     actions.appendChild(btn);
   }
@@ -242,9 +222,12 @@ export function pendingCard(row, opts = {}) {
   const sep = doc.createElement('button');
   sep.type = 'button';
   sep.className = 'find-linkbtn ser-pending-separate';
-  sep.textContent = 'They are different series';
+  sep.textContent = 'Keep both';
   sep.setAttribute('aria-label', 'Keep both spellings — they are genuinely different series');
-  sep.addEventListener('click', () => act(separateBody()));
+  sep.addEventListener('click', () => {
+    disarms.forEach((d) => d());
+    return act(separateBody());
+  });
   buttons.push(sep);
   actions.appendChild(sep);
 
@@ -258,7 +241,7 @@ export function pendingCard(row, opts = {}) {
     inFlight = true;
     for (const b of buttons) b.disabled = true;
     status.hidden = false;
-    status.textContent = body.action === 'separate' ? 'Recording the decision…' : 'Merging…';
+    status.textContent = body.action === 'separate' ? 'Saving…' : 'Merging…';
 
     let r;
     try {
@@ -285,7 +268,7 @@ export function pendingCard(row, opts = {}) {
     for (const b of buttons) b.disabled = false;
     status.textContent = r && r.error
       ? resolveFailureNote({ transport: true })
-      : resolveFailureNote({ status: r && r.status, code: r && r.code });
+      : resolveFailureNote({ code: r && r.code });
   }
 
   return wrap;

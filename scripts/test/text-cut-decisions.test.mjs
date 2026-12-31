@@ -66,3 +66,25 @@ test('/status sub-pages: a gate that got no answer does not say a role is missin
   assert.match(js, /catch \{\s*allowed = false;\s*refusal = 'Could not connect\. Try again shortly\.';/);
   assert.match(js, /setNote\(refusal, 'warn'\)/);
 });
+
+test('decision 7: /series says once that some entries are wanted, not owned', () => {
+  assert.equal(page('series/index.html').split('Some are wanted, not owned.').length - 1, 1);
+});
+
+test('decision 8: the shelf connection form still warns about pasting a key', () => {
+  const html = page('runbooks/shelf-migration/index.html');
+  const warn = html.indexOf('Never paste a password or private key here.');
+  assert.ok(warn > html.indexOf('id="f-shelf-host"') && warn < html.indexOf('id="facts-save"'), 'inside the form, above Save');
+});
+
+test('decision 9: the privacy page is whole', () => {
+  const html = page('privacy/index.html');
+  assert.match(html, /One household uses it, with its own Google account/);
+  assert.ok(html.match(/<li>|<p>/g).length >= 5);
+});
+
+test('/series: a gap is a fact about your own shelves, never about the whole estate', () => {
+  const js = page('series/series.js');
+  assert.match(js, /: not on your shelves`/);
+  assert.doesNotMatch(js, /nobody in the estate/);
+});

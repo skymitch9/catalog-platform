@@ -194,9 +194,10 @@
         "action: 'merge'",
         "action: 'separate'",
         "Keep “",
-        "Resolving is for approvers",
-        "connection problem, not a permissions one",
-        "export function pendingCard"
+        "export function pendingCard",
+        "Only Skylar can merge",
+        "Could not connect. Nothing changed.",
+        "Merge? Can’t be undone."
       ]
     },
     {
@@ -913,9 +914,9 @@
         "markText",
         "renderMarkdown",
         "describeFailure",
-        "not your permissions",
         "snapshot.warning",
-        "primeSnapshot"
+        "primeSnapshot",
+        "Could not connect. Try again shortly."
       ],
       "mustNotContain": [
         ".innerHTML ="
@@ -971,14 +972,14 @@
       ],
       "path": "/series/series.js",
       "mustContain": [
-        "nobody in the estate has this one",
         "/api/series/",
         "pending_detail",
         "catalog-registry.js",
         "holdingLabel",
         "REGISTRY_DOWN_NOTICE",
         "series-pending.js",
-        "async function postIndex"
+        "async function postIndex",
+        "not on your shelves"
       ],
       "mustNotContain": [
         "const SOURCE_LABELS =",

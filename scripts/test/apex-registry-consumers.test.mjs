@@ -77,7 +77,7 @@ describe('series.js — three hand-kept maps, and a comment that was measured FA
   });
 
   it('says the directory is unreachable rather than listing shelves it cannot name', () => {
-    assert.ok(live.includes('if (!registryOk) return REGISTRY_DOWN_NOTICE;'));
+    assert.ok(live.includes("return registryOk ? '' : REGISTRY_DOWN_NOTICE;"));
   });
 });
 
