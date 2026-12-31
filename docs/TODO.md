@@ -28,7 +28,7 @@ Default is CUT. A sentence survives only if the owner approves it. Content (book
 
 - ☑ Audit done 2026-12-31 14:10 Phoenix, by reading the code only (reports are local, not in this repo). Approximate words now → after: portal 14,240 → 3,155 (plus about 2,900 sent by the auth Worker), audiobooks/ebooks 3,890 → 1,170, library 8,800 → 2,100, board games 4,400 → 870
 - ☑ Owner approved all 22 recommendations 2026-12-31 (*"All your picks"*): 20 short sentences stay or are added, 2 go, everything else is cut or shortened
-- ☐ Stage 1: portal (`sites/heygabi-home`)
+- ☑ Stage 1: portal (`sites/heygabi-home`) and the auth Worker, live 2026-12-31
 - ☐ Stage 2: audiobooks (`/dev/` first, then promote)
 - ☐ Stage 3: library, all three instances in one sitting
 - ☐ Stage 4: board games, both instances in one sitting
