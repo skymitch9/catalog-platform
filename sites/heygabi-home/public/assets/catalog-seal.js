@@ -153,19 +153,18 @@ export async function sealSecret(plaintext, opts) {
   if (!sealSupported()) {
     throw new SealError(
       'unsupported',
-      'This browser can’t seal a key here, so the field was left out. Nothing else is affected.',
+      'This browser can’t add a key.',
     );
   }
   const text = String(plaintext == null ? '' : plaintext).trim();
   if (!text) {
-    throw new SealError('empty', 'There’s nothing in the key field to seal.');
+    throw new SealError('empty', 'Paste a key first.');
   }
   const bytes = new TextEncoder().encode(text);
   if (bytes.length > CATALOG_SEAL_MAX_PLAINTEXT_BYTES) {
     throw new SealError(
       'too_long',
-      `That key is ${bytes.length} bytes long and the limit is ${CATALOG_SEAL_MAX_PLAINTEXT_BYTES}. ` +
-        'Check you pasted a key and not a whole file — nothing was sent.',
+      'Too long for a key, so nothing was sent.',
     );
   }
 
@@ -202,7 +201,7 @@ export async function sealSecret(plaintext, opts) {
     // any fragment of what was being sealed.
     throw new SealError(
       'failed',
-      'The key could not be sealed in this browser, so it was not sent. Your request is otherwise unaffected.',
+      'Key not sent. Try again.',
     );
   }
 }

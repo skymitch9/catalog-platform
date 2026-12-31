@@ -74,12 +74,8 @@ const POPUP_UNAVAILABLE = new Set([
 
 /** The owner-action console step, said as an instruction. */
 export function ownerActionMessage() {
-  return (
-    'Sign-in is blocked because heygabi.ai is not yet an authorised domain for the ' +
-    'shared Firebase project. Owner action (console only): Firebase → project ' +
-    'audiobook-catalog → Authentication → Settings → Authorised domains → add heygabi.ai. ' +
-    'Nothing else is broken — this page will work the moment that entry exists.'
-  );
+  // ⚠️ Pages look for 'authorised domain' in this sentence: keep those words.
+  return 'Sign-in blocked. Skylar must add heygabi.ai as an authorised domain in Firebase.';
 }
 
 /**
@@ -97,7 +93,7 @@ export async function handleRedirectResult() {
       answer = ownerActionMessage();
     } else {
       console.warn('[estate-auth] redirect result error:', e);
-      answer = 'Sign-in did not complete. Try again.';
+      answer = 'Sign-in failed. Try again.';
     }
   }
   // ⚠️ The estate-SSO bootstrap is hooked HERE on purpose, and this is the

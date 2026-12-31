@@ -16,7 +16,7 @@
  *     registry label — 🔴 this is the line that read **`!Sky`** on the live
  *     front door until today (survey F5);
  *   - writes the card's `.holds` line: *"Skylar's · physical copies"*,
- *     *"Shared across the estate · digital"*, *"Skylar's and Samantha's ·
+ *     *"Shared"*, *"Skylar's and Samantha's ·
  *     physical copies"* — the designation itself;
  *   - appends a ROW COUNT to that line, but only for a signed-in member and
  *     only for the catalogs their own grants admit, because that is all the
@@ -89,19 +89,13 @@ export function holdsLine(cats) {
     const n = countOf(cats[0]);
     return designation(cats[0]) + (n === null ? '' : ` · ${items(n)}`);
   }
-  const who = joinWords(
+  return joinWords(
     cats.map((c) => {
-      const base = c.shared ? 'Shared' : c.owner ? `${c.owner}’s` : 'holder not recorded';
+      const base = designation(c);
       const n = countOf(c);
       return n === null ? base : `${base} (${n.toLocaleString()})`;
     }),
   );
-  const holding = cats.every((c) => c.holding === 'physical')
-    ? 'physical copies'
-    : cats.every((c) => c.holding === 'digital')
-      ? 'digital'
-      : 'mixed holdings';
-  return `${who} · ${holding}`;
 }
 
 /**
@@ -159,14 +153,6 @@ function newCard(cat) {
   name.className = 'name';
   name.textContent = cat.label;
   a.appendChild(name);
-
-  // ⚠️ NO p.what ON A REGISTRY CARD — grey-paragraph audit item 220, cut
-  // 2026-09-07. It announced that the card had been written from the estate's
-  // own catalog registry, which described the MECHANISM that produced the card
-  // rather than the catalog the card points at. The five
-  // hand-written cards' taglines went the same day (item 179); only the Admin
-  // card keeps one, because it states a gate. A new card should look like the
-  // others, so do not reintroduce this line here either.
 
   const holds = document.createElement('p');
   holds.className = 'holds';

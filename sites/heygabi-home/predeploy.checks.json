@@ -66,12 +66,15 @@
         "data-catalog-card=\"audiobook\"",
         "data-catalog-card=\"ebooks\"",
         "id=\"cat-notice\"",
-        "One question, every shelf"
+        ">Search</h2>",
+        "Skylar’s, Samantha’s and Jamie’s<"
       ],
       "mustNotContain": [
         ">!Sky<",
         "One question, three shelves",
-        ">Paper-and-ebook shelves"
+        ">Paper-and-ebook shelves",
+        "physical copies",
+        "Three shelves, one household"
       ]
     },
     {
@@ -91,7 +94,8 @@
         "_scopeIsEverything",
         "a shelf we cannot name",
         "esCatalogForEntry",
-        "not a permissions problem"
+        "Some are wanted, not owned.",
+        "Catalog list unavailable."
       ],
       "mustNotContain": [
         "const FULL_SCOPE_SIZE =",
@@ -134,7 +138,7 @@
         "export const UNKNOWN_SHELF",
         "export function designation",
         "export function catalogForEntry",
-        "not a permissions problem"
+        "Catalog list unavailable."
       ],
       "mustNotContain": [
         "const FULL_SCOPE_SIZE"
@@ -149,9 +153,7 @@
         "script without the sheet would draw an unstyled bell in the middle of the signed-in line, which is exactly",
         "the shape of failure a cheerful 200 hides.",
         "The route strings are the contract this file is built against (§8.7); the outage sentence is pinned because",
-        "a network failure worded as a permissions problem is the defect this whole file exists to catch; and the",
-        "opt-out's honesty sentence is pinned because §8.5's second refusal — an opt-out means the notice is never",
-        "WRITTEN, not stored-and-hidden — is a promise to a person and is only visible in that one string."
+        "a network failure worded as a permissions problem is the defect this whole file exists to catch."
       ],
       "path": "/assets/apex-notices.js",
       "mustContain": [
@@ -159,9 +161,8 @@
         "/api/estate/notifications/read-all",
         "who-extra",
         "estate-search:auth",
-        "outage, not a permissions problem",
-        "stops writing that notice at all",
-        "export function probeVerdict"
+        "export function probeVerdict",
+        "Could not connect. Try again shortly."
       ]
     },
     {
@@ -211,10 +212,11 @@
         "/api/estate/catalogs/requests",
         "buildReview",
         "Requested — pending review",
-        "that’s an outage, not a permissions problem",
         "me?.status !== 'approved'",
         "./catalog-seal.js",
-        "sealed_key"
+        "sealed_key",
+        "Could not connect. Try again shortly.",
+        "blank, Skylar pays."
       ]
     },
     {

@@ -43,14 +43,13 @@ export function isPermissionStatus(status) {
 export function describeHttpFailure(status, body, opts) {
   const o = opts || {};
   if (status === 401) {
-    return o.unauthenticated || 'Your sign-in has lapsed — sign in again.';
+    return o.unauthenticated || 'Signed out. Sign in again.';
   }
   if (status === 403) {
     if (o.forbidden) return o.forbidden;
-    const need = o.need ? ` That needs ${o.need}.` : '';
-    return `You don't have permission to do that.${need} Ask an admin.`;
+    return o.need ? `Needs ${o.need}. Ask an admin.` : 'You don’t have access to this. Ask an admin.';
   }
   const serverSaid = body && (body.detail || body.error);
   if (serverSaid) return o.fallback ? `${o.fallback} (${serverSaid})` : String(serverSaid);
-  return o.fallback || 'Something went wrong on the server. Try again shortly.';
+  return o.fallback || 'Server error. Try again shortly.';
 }

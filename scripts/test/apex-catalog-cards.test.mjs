@@ -111,16 +111,16 @@ function installDom() {
     return li;
   };
 
-  add('audiobook', { holds: 'Shared across the estate · digital', host: 'audiobooks.heygabi.ai' });
-  add('ebooks', { holds: 'Shared across the estate · digital', host: 'ebooks.heygabi.ai' });
+  add('audiobook', { holds: 'Shared', host: 'audiobooks.heygabi.ai' });
+  add('ebooks', { holds: 'Shared', host: 'ebooks.heygabi.ai' });
   add('library library2', {
-    holds: 'Skylar’s and Samantha’s · physical copies',
+    holds: 'Skylar’s and Samantha’s',
     links: [
       ['https://library.heygabi.ai', 'library', 'Skylar’s library'],
       ['https://padhard.heygabi.ai', 'library2', 'Samantha'],
     ],
   });
-  add('games', { holds: 'Skylar’s · physical copies', host: 'boardgames.heygabi.ai' });
+  add('games', { holds: 'Skylar’s', host: 'boardgames.heygabi.ai' });
 
   const admin = new StubNode('li');
   admin.id = 'admin-card-li';
@@ -231,10 +231,10 @@ describe('the front door reads the registry', () => {
   it('designates every shelf: whose it is for physical, "shared" for digital', async () => {
     const t = await boot(OK);
     try {
-      assert.equal(t.dom.holdsOf('audiobook'), 'Shared across the estate · digital');
-      assert.equal(t.dom.holdsOf('ebooks'), 'Shared across the estate · digital');
-      assert.equal(t.dom.holdsOf('games'), 'Skylar’s · physical copies');
-      assert.equal(t.dom.holdsOf('library library2'), 'Skylar’s and Samantha’s · physical copies');
+      assert.equal(t.dom.holdsOf('audiobook'), 'Shared');
+      assert.equal(t.dom.holdsOf('ebooks'), 'Shared');
+      assert.equal(t.dom.holdsOf('games'), 'Skylar’s');
+      assert.equal(t.dom.holdsOf('library library2'), 'Skylar’s and Samantha’s');
     } finally {
       t.done();
     }
@@ -273,10 +273,10 @@ describe('counts — a member’s, in scope, and absent is never zero', () => {
       await t.dom.search.dispatch('estate-search:auth', { detail: { user: { uid: 'u1' } } });
       for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0));
 
-      assert.equal(t.dom.holdsOf('audiobook'), 'Shared across the estate · digital · 1,251 items');
-      assert.equal(t.dom.holdsOf('games'), 'Skylar’s · physical copies · 838 items');
-      assert.equal(t.dom.holdsOf('library library2'), 'Skylar’s (497) and Samantha’s · physical copies');
-      assert.equal(t.dom.holdsOf('ebooks'), 'Shared across the estate · digital',
+      assert.equal(t.dom.holdsOf('audiobook'), 'Shared · 1,251 items');
+      assert.equal(t.dom.holdsOf('games'), 'Skylar’s · 838 items');
+      assert.equal(t.dom.holdsOf('library library2'), 'Skylar’s (497) and Samantha’s');
+      assert.equal(t.dom.holdsOf('ebooks'), 'Shared',
         'ebooks rows ride the audiobook source — printing that total would say the ebook shelf holds every audiobook');
       assert.ok(!t.dom.holdsOf('ebooks').includes('0 '), 'an absent count is not zero');
       assert.equal(t.fetches.calls[1].init.headers.Authorization, 'Bearer tok');
@@ -324,12 +324,12 @@ describe('when the index cannot be reached', () => {
       try {
         assert.equal(t.dom.notice.hidden, false, 'a silent failure is the whole bug this replaces');
         const said = t.dom.notice.textContent;
-        assert.ok(said.includes('outage'), said);
-        assert.ok(said.includes('not a permissions problem'), said);
-        assert.ok(said.includes('may be out of date'), said);
+        assert.match(said, /unavailable/);
+        assert.match(said, /may be out of date/);
+        assert.doesNotMatch(said, /sign in|access|permission/i, 'an outage must not read as a refusal');
         assert.ok(!/\b\d{3}\b/.test(said), `a person must never see a bare status: ${said}`);
         // The hand-written fallback is untouched — and still correct.
-        assert.equal(t.dom.holdsOf('games'), 'Skylar’s · physical copies');
+        assert.equal(t.dom.holdsOf('games'), 'Skylar’s');
         assert.ok(!t.dom.linkTexts().join(' ').includes('!Sky'));
       } finally {
         t.done();
@@ -346,7 +346,7 @@ describe('a catalog the page has never heard of', () => {
       const added = t.dom.list.children.find((li) => li.getAttribute('data-catalog-card') === 'library3');
       assert.ok(added, 'no cell was appended for the new catalog');
       assert.ok(added.textContent.includes("Justin's library"));
-      assert.ok(added.textContent.includes('Justin’s · physical copies'));
+      assert.ok(added.textContent.includes('Justin’s'));
       assert.ok(added.textContent.includes('l3.heygabi.ai'));
       assert.equal(added.querySelector('.card').getAttribute('href'), 'https://l3.heygabi.ai');
       const idx = t.dom.list.children.indexOf(added);
@@ -362,7 +362,7 @@ describe('a catalog the page has never heard of', () => {
     // which is a much bigger claim than "the registry has not caught up".
     const t = await boot({ 'GET /api/catalogs': { status: 200, body: body(FIVE.filter((c) => c.id !== 'games')) } });
     try {
-      assert.equal(t.dom.holdsOf('games'), 'Skylar’s · physical copies');
+      assert.equal(t.dom.holdsOf('games'), 'Skylar’s');
       assert.equal(t.dom.list.children.filter((li) => li.getAttribute('data-catalog-card') === 'games').length, 1);
     } finally {
       t.done();
@@ -391,13 +391,13 @@ describe('the markup itself', () => {
   });
 
   it('the fallback words state an ownership, never a shelf that holds ebooks', () => {
-    assert.ok(shipped.includes('Skylar’s and Jamie’s · physical copies'), 'the games cell must designate its owners');
-    assert.ok(shipped.includes('Skylar’s, Samantha’s and Jamie’s · physical copies'));
+    assert.ok(shipped.includes('Skylar’s and Jamie’s'), 'the games cell must designate its owners');
+    assert.ok(shipped.includes('Skylar’s, Samantha’s and Jamie’s'));
     assert.ok(!shipped.includes('Paper-and-ebook shelves'), 'ebooks are the shared pool with their own card — F5');
   });
 
   it('the heading carries no shelf count to go stale', () => {
     assert.ok(!shipped.includes('One question, three shelves'));
-    assert.ok(shipped.includes('One question, every shelf'));
+    assert.ok(shipped.includes('<h2 id="find-h">Search</h2>'));
   });
 });

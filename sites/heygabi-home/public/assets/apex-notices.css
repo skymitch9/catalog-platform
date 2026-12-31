@@ -234,7 +234,6 @@
 .nx-pref input { margin-top: .2rem; flex: none; }
 .nx-pref-text { display: flex; flex-direction: column; gap: .1rem; }
 .nx-pref-label { font-size: var(--et-text-small, .875rem); font-weight: 600; }
-.nx-pref-detail { color: var(--et-muted); font-size: .8125rem; text-wrap: pretty; }
 
 /* Every refusal this panel speaks uses one class, so none of them can be missed. */
 .nx-note {
@@ -243,8 +242,6 @@
   font-size: .8125rem;
   text-wrap: pretty;
 }
-.nx-honesty { margin-top: .15rem; }
-
 @media (prefers-reduced-motion: reduce) {
   .nx-bell { transition: none; }
 }

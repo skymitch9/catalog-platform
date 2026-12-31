@@ -81,15 +81,10 @@ export const UNKNOWN_SHELF = 'a shelf we cannot name';
 /**
  * The sentence a surface shows when the fetch FAILED — an outage, in words.
  *
- * ⚠️ An outage is not a permission failure, and saying so is not optional:
- * mislabelling one sends people asking for access they already have. Same
- * shape as apex-notices.js's own refusal wording, whose "outage, not a
- * permissions problem" phrase is pinned by predeploy.checks.json.
+ * ⚠️ An outage is not a permission failure: this names what is down and never
+ * suggests signing in or asking for access.
  */
-export const REGISTRY_DOWN_NOTICE =
-  'We couldn’t reach the estate index just now, so the shelves below are named from this page’s own ' +
-  'copy and may be out of date. That’s an outage on our side, not a permissions problem — nothing is ' +
-  'wrong with your account and there is nothing to sign in to.';
+export const REGISTRY_DOWN_NOTICE = 'Catalog list unavailable. Names may be out of date.';
 
 /* ------------------------------------------------------------------ *
  * Parsing — validated, not trusted
@@ -270,11 +265,11 @@ export function labelForCatalog(catalogs, id) {
  */
 export function designation(cat) {
   if (!cat) return UNKNOWN_SHELF;
-  if (cat.shared) return `Shared across the estate · ${cat.holding}`;
-  if (cat.owner) return `${cat.owner}’s · ${cat.holding} copies`;
+  if (cat.shared) return 'Shared';
+  if (cat.owner) return `${cat.owner}’s`;
   // A private catalog with no owner name recorded. Say what is known and no
   // more — inventing a holder here is the failure this whole build is about.
-  return `${cat.holding} copies · holder not recorded`;
+  return 'owner unknown';
 }
 
 /**

@@ -422,7 +422,7 @@ describe('the opt-out', () => {
     }
   });
 
-  it('🔴 says out loud that OFF means the notice is never written', async () => {
+  it('the opt-out switches carry the Worker’s own label', async () => {
     const t = await mount({
       'GET /api/estate/notifications': listAnswer([]),
       'GET /api/estate/notifications/prefs': { status: 200, body: { prefs: { verse_decided: true }, classes: CLASSES } },
@@ -431,13 +431,7 @@ describe('the opt-out', () => {
       await t.signIn();
       t.bell().click();
       await settle();
-      const honesty = t.dialog().byClass('nx-honesty')[0];
-      assert.ok(honesty, 'the sentence exists');
-      assert.ok(honesty.textContent.includes('stops writing'));
-      assert.ok(honesty.textContent.includes('does not hide'), '“off” must not read as “hide these”');
-      // The label is the WORKER's, not a second copy of it on the page.
       assert.ok(t.dialog().textContent.includes(CLASSES[0].label));
-      assert.ok(t.dialog().textContent.includes(CLASSES[0].detail));
     } finally {
       t.restore();
     }
@@ -559,8 +553,8 @@ describe('the pure helpers', () => {
       const { said } = t.mod;
       assert.equal(said({ kind: 'answered', body: { detail: 'the door said this' } }, 'fallback'), 'the door said this');
       assert.equal(said({ kind: 'answered', body: {} }, 'fallback'), 'fallback');
-      assert.ok(said({ kind: 'network' }, 'fallback').includes('outage, not a permissions problem'));
-      assert.ok(said({ kind: 'lapsed' }, 'fallback').includes('sign-in has lapsed'));
+      assert.ok(said({ kind: 'network' }, 'fallback').startsWith('Could not connect.'));
+      assert.ok(said({ kind: 'lapsed' }, 'fallback').startsWith('Signed out.'));
     } finally {
       t.restore();
     }

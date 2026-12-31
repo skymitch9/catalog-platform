@@ -26,10 +26,9 @@
   delete rows — belongs to the Worker that owns the fact, and is documented
   there.
 
-  ⚠️ THIS PAGE IS NEVER THE ONLY WAY IN. OWNER_EMAILS on the auth Worker is
-  the break-glass: an owner email is answered `approved` + approver
-  regardless of table state, and the Cloudflare D1 console can edit the
-  directory directly. If this page is broken, nothing is locked.
+  ⚠️ THIS PAGE IS NEVER THE ONLY WAY IN. The auth Worker's owner list is the
+  break-glass: an owner email is answered `approved` + approver regardless of
+  table state, and the Cloudflare D1 console can edit the directory directly.
 
   Styling: the estate theme system (assets/estate-theme.css + theme.js) —
   tokens only; same cog, same localStorage keys as the front door (one
