@@ -106,6 +106,6 @@ test('a name outside its heading says Books or Games, and the summary groups the
   assert.equal(siteName('library'), 'Books: !Sky');
   assert.equal(siteName('games'), 'Games: !Sky');
   assert.equal(siteName('audiobook'), 'Shared audiobooks');
-  assert.equal(groupedNames(['audiobook', 'library', 'games', 'library2']), 'Shared audiobooks · Books: !Sky, Diva · Games: !Sky');
+  assert.equal(groupedNames(['audiobook', 'library', 'games', 'library2']), 'Shared audiobooks; Books: !Sky, Diva; Games: !Sky');
   assert.equal(groupedNames([]), '');
 });

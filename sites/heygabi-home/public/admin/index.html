@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>heygabi.ai — estate members</title>
-<meta name="description" content="The estate's member directory: approve, revoke, promote.">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 
@@ -58,10 +57,10 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
            env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-main { max-width: 44rem; margin: 0 auto; padding: var(--et-space-4) 1.15rem var(--et-space-5); }
+main { max-width: 60rem; margin: 0 auto; padding: var(--et-space-4) 1.15rem var(--et-space-5); }
 
 h1 {
-  margin: 0 0 .3rem;
+  margin: 0 0 var(--et-space-3);
   font-family: var(--et-font-display);
   font-size: var(--et-text-title);
   font-weight: 700;
@@ -70,8 +69,6 @@ h1 {
   color: var(--et-heading-color);
   text-shadow: var(--et-glow-title);
 }
-.sub { margin: 0 0 var(--et-space-3); color: var(--et-muted); font-size: var(--et-text-small); text-wrap: pretty; }
-.sub a { color: var(--et-accent); }
 
 .bar {
   display: flex;
@@ -209,18 +206,11 @@ ul.users-list { list-style: none; margin: .55rem 0 0; padding: 0; display: grid;
 .user-meta { margin: .3rem 0 .55rem; color: var(--et-muted); font-size: var(--et-text-small); }
 .user-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 
-/* A worded FACT standing where a control would be (0011, dev access): an
-   owner's rank, or the dev lane held implicitly through devops/approver.
-   Deliberately re-uses .perm-owner / .perm-note — the page has ONE vocabulary
-   for "this is not a control, and here is why" (see the grid block below), and
-   a second one invented here is exactly the drift §9 exists to stop. */
-.user-fact { font-size: var(--et-text-small); }
-
 /* ═══ THE PERMISSION GRID ═══════════════════════════════════════════════
    One member's whole permission map, rendered by admin.js (permGrid) inside
    a per-card disclosure. FIVE COLUMNS, THE SAME FIVE FOR EVERY SITE:
 
-     site · visible · role · what that role can do · spending
+     site · visible · role · can do · spending
 
    ⚠️ SPENDING ARRIVED 2026-09-05 (llm-billing-control-design.md §7.2). It is
    the per-PERSON axis of the Spending panel above — same table, same write
@@ -250,10 +240,11 @@ ul.users-list { list-style: none; margin: .55rem 0 0; padding: 0; display: grid;
 .perm-grid { display: grid; gap: 0; margin-top: .45rem; font-size: var(--et-text-small); }
 .perm-row {
   display: grid;
-  grid-template-columns: 8.6rem minmax(8rem, auto) minmax(9rem, auto) 1fr minmax(7.5rem, auto);
-  gap: .3rem .8rem;
+  /* Fixed widths: every row is its own grid, so `auto` would not line up. */
+  grid-template-columns: 9rem 6.8rem 11rem minmax(0, 1fr) 11.5rem;
+  gap: .2rem .7rem;
   align-items: center;
-  padding: .38rem 0;
+  padding: .15rem 0;
   border-bottom: 1px solid var(--et-hairline);
 }
 .perm-head {
@@ -282,6 +273,9 @@ ul.users-list { list-style: none; margin: .55rem 0 0; padding: 0; display: grid;
 .perm-role select:focus-visible { outline: 2px solid var(--et-accent); outline-offset: 2px; }
 .perm-role select:disabled { opacity: .5; }
 .perm-cap { color: var(--et-muted); text-wrap: pretty; }
+/* No account there yet, or no answer: the words take the empty column too. */
+.perm-short .perm-role { grid-column: 3 / 5; }
+.perm-spend { grid-column: 5; }
 .perm-note { color: var(--et-muted); }
 .perm-warn { color: var(--et-warn); }
 /* An owner's role is a FACT, not a control (owner decision 2026-08-16).
@@ -305,24 +299,21 @@ ul.users-list { list-style: none; margin: .55rem 0 0; padding: 0; display: grid;
 .perm-spend { display: inline-flex; align-items: baseline; gap: .3rem; flex-wrap: wrap; }
 .perm-drawer { padding: .5rem 0 .7rem 1rem; border-bottom: 1px solid var(--et-hairline); }
 .perm-drawer-head { margin: 0 0 .5rem; color: var(--et-muted); font-size: var(--et-text-micro); text-wrap: pretty; }
-.perm-drawer .perm-drawer-head:last-child { margin: .6rem 0 0; }
 .spend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
 .spend-line { display: grid; gap: .12rem; }
 .spend-line .perm-box { align-items: baseline; min-height: 0; }
 .spend-line-why { margin-top: .25rem; max-width: 34rem; }
 
-/* Phone: the four columns stack, and each cell names its own column so a
-   stacked row is still readable as the same grid. */
-@media (max-width: 46rem) {
-  .perm-row { grid-template-columns: 1fr; gap: .15rem; padding: .5rem 0; }
+/* Phone: the cells wrap on as few lines as they need; the checkbox, the
+   dropdown and the words name themselves. */
+@media (max-width: 58rem) {
+  .perm-row { display: flex; flex-wrap: wrap; gap: .1rem .8rem; padding: .35rem 0; }
   .perm-row.perm-head { display: none; }
+  .perm-name { flex: 1 0 100%; }
+  .perm-short .perm-name { flex: 0 0 auto; }
   .perm-cell[data-col]::before {
     content: attr(data-col) ' ';
     color: var(--et-muted);
-    font-size: var(--et-text-micro);
-    font-weight: 700;
-    letter-spacing: .04em;
-    text-transform: uppercase;
   }
 }
 
@@ -463,6 +454,8 @@ ul.users-list { list-style: none; margin: .55rem 0 0; padding: 0; display: grid;
   text-wrap: pretty;
 }
 .cat-list { display: grid; gap: .6rem; margin-top: .5rem; }
+/* A long command scrolls inside its own box instead of widening the page. */
+.cat-list > *, .cat-row > *, .cat-panel > * { min-width: 0; }
 .cat-row {
   display: grid;
   gap: .25rem;
@@ -675,7 +668,6 @@ ul.users-list { list-style: none; margin: .55rem 0 0; padding: 0; display: grid;
    symmetry the permission grid keeps (2026-08-17). */
 .adv-sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem .9rem; }
 .adv-site { gap: .25rem; }
-.adv-site-note { margin: .1rem 0 0; color: var(--et-muted); font-size: var(--et-text-micro); }
 .sort-controls { display: flex; align-items: center; gap: .4rem; }
 
 footer {
@@ -761,35 +753,15 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
     heygabi.ai
   </a>
   <h1>Estate members</h1>
-  <!-- ⚠️ TRIMMED 2026-08-17 on the owner's order ("Let's get less text at
-       the top of admin — I think what we have is self explanatory"). The
-       three explanatory paragraphs that lived here (estate-wide approval
-       semantics, three-sections note, the two-gesture grammar) are not
-       lost: the interaction grammar's home of record is
-       docs/access/estate-auth.md §9, and the page's own controls carry
-       their meanings in tooltips and worded refusals. Do not grow this
-       header back — one line, that is the owner's stated appetite. -->
-  <!-- ⚠️ SHORTENED AGAIN 2026-09-07 — grey-paragraph audit item 182, owner rule
-       "less grey paragraphs". Dropped: "revoking shuts every door in minutes"
-       (a claim about the estate, not about this page's controls) and "status
-       buttons take two taps" (the second tap says so itself). What stays is the
-       one thing the controls cannot say: a grant is STAGED, not applied. -->
-  <p class="sub">
-    One approval admits estate-wide. Grants stage until
-    <strong>Save permissions</strong>.
-  </p>
+  <!-- No text under the title (owner orders 2026-08-17 and 2026-12-31). The two
+       gestures (staged Save, two-tap status) are documented in
+       docs/access/estate-auth.md §9; new controls must pick one of them. -->
 
   <!-- ⚠️ THE THREE SECTIONS, stated where the person using the page reads it
        (owner order 2026-08-17: "lets move these to a revoked section, lets
        also make the effort to have a pending area too... make pending,
        revoked, and current members list all collapsable"). The CSS block for
        .dir-group holds the long version. -->
-
-  <!-- ⚠️ THE INTERACTION GRAMMAR (two gestures — staged Save, two-tap
-       status) is deliberately NO LONGER prose on this page (owner trim,
-       2026-08-17); the one-line sub above carries it. The grammar's home of
-       record stays docs/access/estate-auth.md §9, with the rule that new
-       controls must pick one gesture, not invent a third. -->
 
   <div class="bar">
 <!-- Ships hidden: the sign-in-flash rule (find.js's fix, applied here after the
@@ -818,14 +790,10 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
 
        🔴 ACCEPT NEVER DEPLOYS. Standing up a catalog is ~10 manual steps across
        three consoles (design §7); Accept records a decision and hands the owner
-       a pre-filled runbook. The panel says so in words, on the Accept panel and
-       again on every accepted row, because a green button that looks like it did
-       the whole job is how an owner ends up believing a catalog exists.
+       a pre-filled runbook. The button and the row's badge say so.
 
        ⚠️ ONE SECTION HOLDING BOTH KINDS, BADGED — not two sections. The Books /
-       Games badge is a FACT about the row, not a filter chip and not a control,
-       and on a Games row it carries a real cost difference: the second-instance
-       machinery that games provisioning needs is not built yet (design §8).
+       Games badge is a FACT about the row, not a filter chip and not a control.
 
        Collapsed by default; hidden entirely for a non-approver, and for an
        approver whose directory answered but whose queue route did not, it
@@ -833,7 +801,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
        network failure is never rendered as a refusal). -->
   <details id="catalog-queue" class="adv" hidden>
     <summary class="adv-summary">
-      <span class="ctl-label">Catalog requests — what is waiting on your decision</span>
+      <span class="ctl-label">Catalog requests</span>
       <span id="catalog-queue-count" class="adv-count" hidden></span>
     </summary>
     <div id="catalog-queue-body"></div>
@@ -854,7 +822,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
        subsection, not the map. -->
   <details id="permission-map" class="adv" hidden>
     <summary class="adv-summary">
-      <span class="ctl-label">Permission map — every site's ladder</span>
+      <span class="ctl-label">Permission map</span>
     </summary>
     <div id="permission-map-body"></div>
   </details>
@@ -883,7 +851,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
        route does not answer, exactly like the permission map above. -->
   <details id="spending-panel" class="adv" hidden>
     <summary class="adv-summary">
-      <span class="ctl-label">Spending — what may bill the model, and where</span>
+      <span class="ctl-label">AI spending</span>
     </summary>
     <div id="spending-panel-body"></div>
   </details>
@@ -897,8 +865,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
 
        🔴 APPROVING RUNS NOTHING. It does not touch data/universes.json, does
        not commit and does not deploy — it sets a status, and a person does the
-       rest (the design's §4). The panel says so in the footer rather than
-       letting the owner press a button and assume a verse now exists.
+       rest (the design's §4). An approved row's badge says it is not built yet.
 
        ⚠️ An APPROVED row that nobody has shipped is the state this panel exists
        to make visible: a member has been told yes and nothing exists. Anything
@@ -910,7 +877,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
        exactly like the two panels above. -->
   <details id="verse-queue" class="adv" hidden>
     <summary class="adv-summary">
-      <span class="ctl-label">Verse requests — what is waiting on your decision</span>
+      <span class="ctl-label">Verse requests</span>
       <span id="verse-queue-count" class="adv-count" hidden></span>
     </summary>
     <div id="verse-queue-body"></div>
@@ -925,7 +892,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
   <div id="controls" class="controls" hidden>
     <label class="ctl ctl-search">
       <span class="ctl-label">Name / email</span>
-      <input id="f-q" class="ctl-input" type="search" placeholder="Search name or email…" autocomplete="off">
+      <input id="f-q" class="ctl-input" type="search" placeholder="Search" autocomplete="off">
     </label>
 
     <!-- ADD MEMBER BY EMAIL (owner UI-first rule, 2026-08-14): pre-seed a
@@ -1035,8 +1002,7 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
              facet — "what may they do THERE" — asked once per site, so they
              are now one section holding one row per site, in the SAME order
              as the permission map above and every member's grid below: each
-             row is the site's name, one control labelled the same way, and
-             a muted note carrying whatever is specific to that site.
+             row is the site's name and one control labelled the same way.
 
              ⚠️ THE IDS AND ROLE_FILTER_KEYS ARE UNTOUCHED — `f-role-audiobook`,
              `f-role-library`, `f-role-games`, `f-role-library2`. They are the
@@ -1053,40 +1019,30 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
             <label class="ctl adv-site">
               <span class="ctl-label">Audiobooks/Ebooks</span>
               <select id="f-role-audiobook" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">one ladder, both shelves</span>
             </label>
             <!-- Same order and kinds as the rows. Each <select> is filled from
                  that site's own /api/admin/users, never hardcoded. -->
             <label class="ctl adv-site">
               <span class="ctl-label">Books: <span data-catalog-id="library">!Sky</span></span>
               <select id="f-role-library" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">library.heygabi.ai</span>
             </label>
             <label class="ctl adv-site">
               <span class="ctl-label">Books: <span data-catalog-id="library2">Diva</span></span>
               <select id="f-role-library2" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">padhard.heygabi.ai</span>
             </label>
             <label class="ctl adv-site">
               <span class="ctl-label">Books: <span data-catalog-id="library3">Jamie</span></span>
               <select id="f-role-library3" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">bamie.heygabi.ai</span>
             </label>
             <label class="ctl adv-site">
               <span class="ctl-label">Games: <span data-catalog-id="games">!Sky</span></span>
               <select id="f-role-games" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">boardgames.heygabi.ai</span>
             </label>
             <label class="ctl adv-site">
               <span class="ctl-label">Games: <span data-catalog-id="games2">Jamie</span></span>
               <select id="f-role-games2" class="ctl-input"><option value="any">any</option></select>
-              <span class="adv-site-note">bamie-games.heygabi.ai</span>
             </label>
           </div>
-          <p class="adv-site-note">
-            Which shelves a person SEES is the chip row above — one chip per
-            site, always visible.
-          </p>
         </div>
       </div>
     </details>
@@ -1105,13 +1061,6 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
   <p id="gaps" hidden></p>
 
   <footer>
-    <p>
-      This page is a convenience, never the only way in: owner emails
-      (<code>OWNER_EMAILS</code> on the auth Worker) are answered as approved
-      approvers regardless of what the directory says, and the directory
-      itself can be edited from the Cloudflare D1 console. If this page
-      breaks, nothing is locked.
-    </p>
     <!-- Shelf pointers (owner ask 2026-08-20: "add a link to shelf in the
          admin portal"). ⚠️ Deliberately in the FOOTER, not the header: the
          header is under a standing trim order ("less text at the top of
@@ -1129,9 +1078,8 @@ code { font-family: var(--et-font-mono); font-size: .9em; }
          own worded refusal — which is the rule about never showing a bare
          status code, honoured at the door rather than by hiding the door. -->
     <p class="shelf-links">
-      Shelf server:
-      <a href="https://shelf.heygabi.ai/">open the shelf →</a> ·
-      <a href="/runbooks/shelf/">runbook</a> ·
+      <a href="https://shelf.heygabi.ai/">Shelf</a> ·
+      <a href="/runbooks/shelf/">Runbook</a> ·
       <a href="/runbooks/shelf-justin/">Justin’s steps</a>
     </p>
     <p><a href="/">← back to the front door</a></p>

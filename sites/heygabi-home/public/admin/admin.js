@@ -257,7 +257,7 @@ function siteName(id) {
   return SITE_KINDS[id] ? `${SITE_KINDS[id]}: ${label}` : label;
 }
 
-/** Catalog ids as one grouped line: `Shared audiobooks · Books: !Sky, Diva · Games: !Sky`. */
+/** Catalog ids as one grouped line: `Audiobooks; Books: !Sky, Diva; Games: !Sky`. */
 function groupedNames(ids) {
   const groups = new Map();
   for (const id of ids) {
@@ -268,7 +268,7 @@ function groupedNames(ids) {
   return ['', 'Books', 'Games']
     .filter((kind) => groups.has(kind))
     .map((kind) => `${kind ? `${kind}: ` : ''}${groups.get(kind).join(', ')}`)
-    .join(' · ');
+    .join('; ');
 }
 
 /**
@@ -389,6 +389,13 @@ function rowName(row) {
   return SITE_KINDS[row.id] ? siteName(row.id) : row.label;
 }
 
+/** Several rows as one line, grouped like groupedNames(). */
+function rowNames(rows) {
+  const own = rows.filter((row) => !SITE_KINDS[row.id]).map((row) => row.label);
+  const kinds = groupedNames(rows.filter((row) => SITE_KINDS[row.id]).map((row) => row.id));
+  return [...own, kinds].filter(Boolean).join('; ');
+}
+
 /** Walk SITE_ROWS, calling `heading('Books')` / `heading('Games')` as each group starts. */
 function forEachRowByKind(heading, each) {
   let kind = '';
@@ -412,24 +419,23 @@ function forEachRowByKind(heading, each) {
  *
  * ⚠️ KEYED BY THE WORD, and every site's OWN words are listed, because this
  * page never translates a vocabulary (§1.2). A rung this map has no line for
- * renders WITHOUT a meaning rather than a guessed one — an unavailable fact is
- * reported unavailable, never filled in with something plausible.
+ * renders WITHOUT a meaning rather than a guessed one.
  */
 const RUNG_MEANINGS = {
-  guest: 'looks — sees whatever visibility opens, changes nothing.',
-  member: 'participates — their own ratings, reviews, TBR and notes, and may retract them.',
-  contributor: 'builds the catalog — edits works/editions/copies, curates the wishlist, uploads, free barcode scans.',
-  moderator: 'spends and moderates — photo scans and paid research (both bill), others’ notes, running a club.',
-  admin: 'runs people — approves members and changes roles; on Audiobooks/Ebooks this is also the download rung.',
-  owner: 'the recovery identity — max everywhere, forced by OWNER_EMAILS at sign-in.',
+  guest: 'Looks only',
+  member: 'Own ratings, reviews and notes',
+  contributor: 'Edits the catalog',
+  moderator: 'Can spend money; moderates',
+  admin: 'Approves people, changes roles',
+  owner: 'Everything',
   // The older per-app words. Listed because those Workers still answer them;
   // listing them is not translating them.
-  manager: 'runs that site — its catalog and its people.',
-  reader: 'looks, and tracks their own reading.',
-  viewer: 'looks.',
-  rater: 'looks, and rates.',
-  pending: 'nothing yet — waiting on a decision there.',
-  none: 'no site role — a guest: looks at whatever visibility opens.',
+  manager: 'Runs that site',
+  reader: 'Looks and tracks reading',
+  viewer: 'Looks only',
+  rater: 'Looks and rates',
+  pending: 'Nothing yet',
+  none: 'Looks only',
 };
 
 /**
@@ -506,22 +512,19 @@ const DIRECTORY_GROUPS = [
     key: 'approved',
     title: 'Current members',
     defaultOpen: () => true,
-    empty: 'Nobody is approved yet — approve someone from Pending and they appear here.',
-    hiddenNoun: (n) => (n === 1 ? 'current member' : 'current members'),
+    empty: 'Nobody yet.',
   },
   {
     key: 'pending',
     title: 'Pending',
     defaultOpen: (n) => n > 0,
     empty: 'Nobody is waiting.',
-    hiddenNoun: (n) => (n === 1 ? 'pending person' : 'pending people'),
   },
   {
     key: 'revoked',
     title: 'Revoked',
     defaultOpen: () => false,
-    empty: 'Nobody has been revoked.',
-    hiddenNoun: (n) => (n === 1 ? 'revoked person' : 'revoked people'),
+    empty: 'Nobody.',
   },
 ];
 
@@ -703,7 +706,7 @@ function setStatus(text, tone) {
 async function api(path, init, refusals) {
   const token = await idToken();
   if (!token) {
-    setStatus('Sign-in lapsed — sign in again.', 'warn');
+    setStatus('Signed out. Sign in again.', 'warn');
     return null;
   }
   let res;
@@ -719,13 +722,9 @@ async function api(path, init, refusals) {
     // On the wrong origin the browser reports CORS failures as a bare
     // network error — say the likely cause instead of "failed to fetch".
     if (location.origin !== CANONICAL_ORIGIN) {
-      setStatus(
-        `The auth Worker did not answer. Its admin API only accepts calls from ${CANONICAL_ORIGIN} — ` +
-        `this page is running on ${location.origin}, so use ${CANONICAL_ORIGIN}/admin instead.`,
-        'warn',
-      );
+      setStatus('Open this page at heygabi.ai/admin.', 'warn');
     } else {
-      setStatus('The auth Worker did not answer (network). Try again shortly.', 'warn');
+      setStatus('Could not connect. Try again shortly.', 'warn');
     }
     return null;
   }
@@ -739,24 +738,19 @@ async function api(path, init, refusals) {
 
   switch (res.status) {
     case 401:
-      setStatus('The directory did not accept the sign-in token. Sign out and back in.', 'warn');
+      setStatus('Sign out, then sign in again.', 'warn');
       break;
     case 403:
-      setStatus(
-        refusals?.forbidden ||
-        'This page needs an approver account. You are signed in, but approving members is itself an ' +
-        'approver-only power — an existing approver (or an owner email) can grant it from this page.',
-        'warn',
-      );
+      setStatus(refusals?.forbidden || 'Needs the approver role. Ask an owner.', 'warn');
       break;
     case 409:
       // e.g. promoting someone who is not yet approved — the API's own words.
-      setStatus(body?.detail || body?.error || 'That change is not coherent yet.', 'warn');
+      setStatus(body?.detail || 'That change was refused.', 'warn');
       break;
     default:
       // §1e: never a bare HTTP status — say it failed, and pass along the
       // server's own words when it gave any, but never the number alone.
-      setStatus(`Something went wrong on the server${body?.error ? ` (${body.error})` : ''}. Try again shortly.`, 'warn');
+      setStatus('Server error. Try again shortly.', 'warn');
   }
   return null;
 }
@@ -771,16 +765,16 @@ async function api(path, init, refusals) {
  */
 async function fetchAppDirectory(app) {
   const token = await idToken();
-  if (!token) return { ok: false, why: 'sign-in lapsed' };
+  if (!token) return { ok: false, why: 'signed out' };
   let res;
   try {
     res = await fetch(`${app.origin}/api/admin/users`, {
       headers: { authorization: `Bearer ${token}` },
     });
   } catch (e) {
-    return { ok: false, why: 'unreachable' };
+    return { ok: false, why: 'no answer' };
   }
-  if (res.status === 401) return { ok: false, why: 'token refused' };
+  if (res.status === 401) return { ok: false, why: 'sign in again' };
   if (res.status === 403) return { ok: false, why: 'needs an owner account there' };
   if (!res.ok) return { ok: false, why: 'server error' };
   let data;
@@ -798,7 +792,7 @@ async function fetchAppDirectory(app) {
 async function patchAppRole(app, appUserId, role) {
   const token = await idToken();
   if (!token) {
-    setStatus('Sign-in lapsed — sign in again.', 'warn');
+    setStatus('Signed out. Sign in again.', 'warn');
     return false;
   }
   let res;
@@ -809,7 +803,7 @@ async function patchAppRole(app, appUserId, role) {
       body: JSON.stringify({ role }),
     });
   } catch (e) {
-    setStatus(`${siteName(app.key)} did not answer — the role is unchanged.`, 'warn');
+    setStatus(`${siteName(app.key)} did not answer. Role unchanged.`, 'warn');
     return false;
   }
   if (res.ok) {
@@ -821,7 +815,7 @@ async function patchAppRole(app, appUserId, role) {
     body = await res.json();
   } catch (e) { /* the status code still speaks */ }
   const detail = typeof body?.detail === 'string' ? body.detail : null;
-  setStatus(`${siteName(app.key)}: ${detail || `role change refused (${res.status})`}`, 'warn');
+  setStatus(`${siteName(app.key)}: ${detail || 'Role change refused. Nothing changed.'}`, 'warn');
   return false;
 }
 
@@ -833,18 +827,18 @@ async function patchAppRole(app, appUserId, role) {
 /** The site-roles roster + vocabulary, or the reason the cell degrades. */
 async function fetchSiteRoles() {
   const token = await idToken();
-  if (!token) return { ok: false, why: 'sign-in lapsed' };
+  if (!token) return { ok: false, why: 'signed out' };
   let res;
   try {
     res = await fetch(`${AUTH_ORIGIN}/api/estate/site-roles`, {
       headers: { authorization: `Bearer ${token}` },
     });
   } catch (e) {
-    return { ok: false, why: 'unreachable' };
+    return { ok: false, why: 'no answer' };
   }
-  if (res.status === 401) return { ok: false, why: 'token refused' };
+  if (res.status === 401) return { ok: false, why: 'sign in again' };
   if (res.status === 403) return { ok: false, why: 'needs an approver account' };
-  if (res.status === 503) return { ok: false, why: 'service account not configured on the auth Worker' };
+  if (res.status === 503) return { ok: false, why: 'not set up yet' };
   if (!res.ok) return { ok: false, why: 'server error' };
   let data;
   try {
@@ -895,16 +889,16 @@ function isOwnerEmail(estateUser) {
  */
 async function fetchRoleTree() {
   const token = await idToken();
-  if (!token) return { ok: false, why: 'sign-in lapsed' };
+  if (!token) return { ok: false, why: 'signed out' };
   let res;
   try {
     res = await fetch(`${AUTH_ORIGIN}/api/estate/site-roles/tree`, {
       headers: { authorization: `Bearer ${token}` },
     });
   } catch (e) {
-    return { ok: false, why: 'unreachable' };
+    return { ok: false, why: 'no answer' };
   }
-  if (res.status === 401) return { ok: false, why: 'token refused' };
+  if (res.status === 401) return { ok: false, why: 'sign in again' };
   if (res.status === 403) return { ok: false, why: 'needs an approver account' };
   if (!res.ok) return { ok: false, why: 'server error' };
   let data;
@@ -914,7 +908,7 @@ async function fetchRoleTree() {
     return { ok: false, why: 'unreadable answer' };
   }
   if (!Array.isArray(data.capabilities) || !Array.isArray(data.ladder)) {
-    return { ok: false, why: 'unrecognized shape' };
+    return { ok: false, why: 'unreadable answer' };
   }
   return { ok: true, ladder: data.ladder, grantFloor: data.grantFloor, capabilities: data.capabilities };
 }
@@ -1021,7 +1015,7 @@ async function fetchCatalogAvailability(name) {
 async function postSiteRole(email, role) {
   const token = await idToken();
   if (!token) {
-    setStatus('Sign-in lapsed — sign in again.', 'warn');
+    setStatus('Signed out. Sign in again.', 'warn');
     return false;
   }
   let res;
@@ -1032,7 +1026,7 @@ async function postSiteRole(email, role) {
       body: JSON.stringify({ email, role }),
     });
   } catch (e) {
-    setStatus('The auth Worker did not answer — the audiobook role is unchanged.', 'warn');
+    setStatus('Could not connect. Role unchanged.', 'warn');
     return false;
   }
   if (res.ok) {
@@ -1044,7 +1038,7 @@ async function postSiteRole(email, role) {
     body = await res.json();
   } catch (e) { /* the status code still speaks */ }
   const detail = typeof body?.detail === 'string' ? body.detail : null;
-  setStatus(`audiobook: ${detail || `role change refused (${res.status}${body?.error ? `: ${body.error}` : ''})`}`, 'warn');
+  setStatus(`Audiobooks/Ebooks: ${detail || 'Role change refused. Nothing changed.'}`, 'warn');
   return false;
 }
 
@@ -1445,7 +1439,7 @@ function directorySection(group, shown, inDirectory) {
   const note = document.createElement('p');
   note.className = 'dir-empty';
   note.textContent = inDirectory
-    ? `${inDirectory} ${group.hiddenNoun(inDirectory)} hidden by the current search or filters — Reset shows ${inDirectory === 1 ? 'them' : 'them all'}.`
+    ? `${inDirectory} hidden by filters`
     : group.empty;
   details.appendChild(note);
   return details;
@@ -1483,8 +1477,7 @@ function renderFilteredList() {
         key: `other:${status}`,
         title: `Status: ${status}`,
         defaultOpen: () => true,
-        empty: `Nobody currently has the status “${status}”.`,
-        hiddenNoun: (n) => `${n === 1 ? 'person' : 'people'} with the status “${status}”`,
+        empty: 'Nobody.',
       },
       view.filter((u) => u.status === status),
       allEstateUsers.filter((u) => u.status === status).length,
@@ -1558,8 +1551,8 @@ function wireControls() {
     addInput.value = '';
     setStatus(
       data.created
-        ? `${data.user.email} added (pending) — approve them below when ready.`
-        : `${data.user.email} is already in the directory (${data.user.status}).`,
+        ? `${data.user.email} added as pending.`
+        : `${data.user.email} is already here (${data.user.status}).`,
     );
     await loadDirectory();
   };
@@ -1861,17 +1854,15 @@ function effectiveSpend(u, feature, site, row) {
  * Can this person's spending be edited on this row at all, and if not, why?
  * Returns null when it can.
  *
- * ⚠️ THE OWNER IS THE ONE THAT MATTERS. §7.2: the owner's row shows every
- * feature on and every control disabled, and the write door backs it with a
- * worded 409 — the break-glass must never be narrowable into a lockout.
+ * ⚠️ THE OWNER IS THE ONE THAT MATTERS (§7.2): never editable, and the write
+ * door backs it with a worded 409 — the break-glass must never be narrowable
+ * into a lockout.
  */
 function spendBlocked(u, row, site) {
   if (isOwnerEmail(u)) {
     return {
       cls: 'perm-owner',
-      text: 'owner · every money path on',
-      title:
-        'An estate owner’s spending cannot be switched off — the break-glass must never be narrowable into a lockout. The auth Worker refuses it too, not just this page. Switch the money path off for the whole site instead, on the Spending panel above.',
+      text: 'Always on',
     };
   }
   const truth = roleTruth(u, row);
@@ -1883,9 +1874,8 @@ function spendBlocked(u, row, site) {
   if (anyRule) return null;
   return {
     cls: 'perm-note',
-    text: 'n/a — no role here yet',
-    title:
-      'Nothing can bill on this person’s behalf on this site until they hold a rung on it, so there is nothing to switch off. Give them a role first.',
+    // No account yet is already said in the Role cell; the row stays one line.
+    text: truth.state === 'noaccount' ? '' : 'No role here',
   };
 }
 
@@ -1932,7 +1922,7 @@ async function savePermissions(u, saveBtn) {
     .map(([key]) => key);
   if (missingWhy.length) {
     setStatus(
-      `Say why first for ${missingWhy.map(describeSpendKey).join(', ')} — a switched-off money path is invisible, and that note is the only record of the reason. Nothing was saved.`,
+      `Add a reason for ${missingWhy.map(describeSpendKey).join(', ')}. Nothing saved.`,
       'warn',
     );
     // Focus the FIRST box that is actually empty, not merely the first box —
@@ -1944,7 +1934,7 @@ async function savePermissions(u, saveBtn) {
   saveBtn.disabled = true;
   setStatus('Saving…');
 
-  const saved = [];
+  let saved = 0;
   const refused = [];
   let serverWords = '';
 
@@ -1958,14 +1948,12 @@ async function savePermissions(u, saveBtn) {
       body: JSON.stringify({ visibility }),
     });
     if (data) {
-      for (const cat of visKeys) {
-        saved.push(`${siteName(cat)} ${e.vis[cat] ? 'visible' : 'hidden'}`);
-      }
+      saved += visKeys.length;
       u.visibility = visibility; // keep the row truthful until the reload lands
       e.vis = {};
     } else {
       serverWords ||= statusEl.textContent;
-      refused.push('the visible boxes');
+      refused.push('visible sites');
     }
   }
 
@@ -1990,15 +1978,15 @@ async function savePermissions(u, saveBtn) {
     } else {
       // The row it would have written to is gone (the site went unreachable, or
       // the person's account row vanished) — say so rather than posting blind.
-      serverWords ||= `${rowName(row)}: there is no account row there to change right now.`;
+      serverWords ||= `${rowName(row)}: no account there yet.`;
     }
 
     if (ok) {
-      saved.push(`${rowName(row)} role ${want}`);
+      saved += 1;
       delete e.roles[rowId];
     } else {
       serverWords ||= statusEl.textContent;
-      refused.push(`the ${rowName(row)} role`);
+      refused.push(`${rowName(row)} role`);
     }
   }
 
@@ -2048,23 +2036,22 @@ async function savePermissions(u, saveBtn) {
     }
 
     if (ok) {
-      saved.push(`${label} ${off ? 'switched off' : 'back on'}`);
+      saved += 1;
       delete e.spend[key];
     } else {
       serverWords ||= statusEl.textContent;
-      refused.push(`spending for ${label}`);
+      refused.push(label);
     }
   }
 
   pruneEmpty(u);
-  const who = u.display_name || u.email;
   const parts = [];
-  if (saved.length) parts.push(`Saved for ${who}: ${saved.join(', ')}.`);
+  if (saved) parts.push('Saved.');
   if (refused.length) {
-    parts.push(`Not saved: ${refused.join(' and ')} — still staged, tap Save to try again.`);
+    parts.push(`Not saved: ${refused.join(', ')}. Tap Save again.`);
     if (serverWords) parts.push(serverWords);
   }
-  if (!parts.length) parts.push(`Nothing was staged for ${who}.`);
+  if (!parts.length) parts.push('Nothing to save.');
 
   await loadDirectory(); // re-render from what the servers now say (clears the line)
   setStatus(parts.join(' '), refused.length ? 'warn' : '');
@@ -2101,9 +2088,8 @@ function topRung(row, dir) {
  *     anything this page can grant (owner decision 2026-08-16: "for anyone with
  *     owner rank dont even render options to change it. just always auto fill
  *     and write the max role possible for each site");
- *   - a worded REFUSAL naming its cause — no account row there yet, a rung
- *     above your own grant power, no grant power at all, or a Worker that did
- *     not answer.
+ *   - a few words naming the cause: no account yet, a rung above your level,
+ *     no grant power, or a site that did not answer.
  *
  * ⚠️ Never a disabled dropdown. A greyed control reads as "something you could
  * enable", and in every one of these cases there is nothing to enable.
@@ -2118,21 +2104,16 @@ function roleCell(u, row, onStage) {
   cell.className = 'perm-role';
   const truth = roleTruth(u, row);
 
-  const worded = (className, text, title) => {
+  const worded = (className, text) => {
     const note = document.createElement('span');
     note.className = className;
     note.textContent = text;
-    if (title) note.title = title;
     cell.appendChild(note);
     return cell;
   };
 
   if (truth.state === 'degraded') {
-    return worded(
-      'perm-warn',
-      `${truth.why} — roles here cannot be read or set right now`,
-      'This site answered with a problem rather than a roster. The estate row and every other site are unaffected; try Refresh.',
-    );
+    return worded('perm-warn', `Roles unavailable: ${truth.why}`);
   }
 
   // ⚠️ AN OWNER GETS A FACT, NOT A CONTROL — on every row (the audiobook row
@@ -2144,33 +2125,20 @@ function roleCell(u, row, onStage) {
   // per load — never from inside a render function.
   if (isOwnerEmail(u)) {
     if (truth.state !== 'role') {
-      return worded('perm-owner', 'owner · no account row there yet',
-        'Owner — the site makes its row on their first sign-in there; the max rung is written once it exists.');
+      return worded('perm-owner', 'Owner: no account yet');
     }
     const top = topRung(row, truth.dir);
     const behind = truth.role !== top;
-    const cellText = behind ? `owner · ${truth.role} → ${top}` : `owner · ${top}`;
-    // ⚠️ WHO FIXES A LAGGING OWNER DIFFERS BY ROW, so the tooltip must not
-    // claim otherwise (caught 2026-08-17 by exercising the render): only the
-    // audiobook ladder is reconciled from this page (reconcileOwnerRoles, once
-    // per load). An app row that is behind stays behind until someone fixes it
-    // in that app, and saying "being corrected" there would be a promise this
-    // page does not keep.
-    const behindNote = row.roleSource === 'audiobook'
-      ? `Currently ${truth.role}; this page corrects it automatically after each load.`
-      : `Currently ${truth.role}. Nothing here changes it — fix it in that site itself.`;
+    // An app row that is behind stays behind until someone fixes it in that app;
+    // only the audiobook ladder is reconciled from here (reconcileOwnerRoles).
     return worded(
       behind ? 'perm-owner perm-warn' : 'perm-owner',
-      cellText,
-      behind
-        ? `Owner — should hold ${top}, this site's highest rung. ${behindNote}`
-        : `Owner — holds ${top}, this site's highest rung. Not changeable here; 'owner' itself is DB-only and has no UI path, ever.`,
+      behind ? `Now ${truth.role}, should be ${top}` : top === 'owner' ? 'owner' : `owner · ${top}`,
     );
   }
 
   if (truth.state === 'noaccount') {
-    return worded('perm-note', 'no account yet — appears on first sign-in there',
-      'This site makes a person\'s row the first time they sign in there. Until then there is nothing to hold a role. Not an error.');
+    return worded('perm-note', 'No account yet');
   }
 
   let options;
@@ -2178,13 +2146,10 @@ function roleCell(u, row, onStage) {
     const grantable = Array.isArray(truth.dir.grantable) ? truth.dir.grantable : [];
     const canTouchCurrent = truth.role === 'none' || grantable.includes(truth.role);
     if (!canTouchCurrent) {
-      return worded('perm-note',
-        truth.role === 'owner' ? 'owner (DB-only — no UI path, ever)' : `${truth.role} (outranks your grant power)`,
-        'You may only grant or revoke rungs strictly beneath your own, which the auth Worker enforces server-side. This row is above that line.');
+      return worded('perm-note', `${truth.role}: above your level`);
     }
     if (!grantable.length) {
-      return worded('perm-note', 'none — you hold no grant power on this ladder',
-        'Your own rung here grants nothing beneath it, so there is no rung to offer.');
+      return worded('perm-note', 'You can’t change this');
     }
     // 'none' is a real, storable state on this ladder (guest is never written).
     // ⚠️ HIGHEST-FIRST, to match the app rows (owner, 2026-08-17: "one site is
@@ -2252,17 +2217,17 @@ async function reconcileOwnerRoles() {
   const behind = dir.ownerEmails.filter((email) => (dir.byEmail.get(email)?.role ?? 'none') !== top);
   if (!behind.length) return;
 
-  const fixed = [];
+  let fixed = false;
   for (const email of behind) {
     const ok = await postSiteRole(email, top);
     if (ok) {
       const prev = dir.byEmail.get(email);
       dir.byEmail.set(email, { ...(prev ?? { uid: '', displayName: '' }), email, role: top });
-      fixed.push(email);
+      fixed = true;
     }
   }
-  if (fixed.length) {
-    setStatus(`Owner role set to ${top} for ${fixed.join(', ')}.`, 'owner');
+  if (fixed) {
+    setStatus('Owner roles corrected.', 'owner');
     // ⚠️ This said `render()` — a function that does not exist in this module
     // and never did (found 2026-08-17 while merging the catalog rows). It threw
     // ReferenceError inside a `void`-ed async call, so it failed SILENTLY: the
@@ -2282,20 +2247,18 @@ async function reconcileOwnerRoles() {
  * what a rung does); for the app rows, which have no such endpoint, the
  * one-line meanings copied from the owner-approved role-capability-map.
  *
- * ⚠️ A rung with no documented meaning says so rather than inventing one.
+ * A rung with no documented meaning stays blank; the Role cell already names it.
  */
 function capabilityText(u, row) {
   const role = effectiveRole(u, row);
-  if (role === null) return 'no role here yet — nothing to derive.';
+  if (role === null) return '';
 
   let summary = null;
   if (row.roleSource === 'audiobook' && roleTreeDir?.ok) {
     summary = roleTreeDir.capabilities.find((c) => c.role === role)?.summary ?? null;
   }
   summary ??= RUNG_MEANINGS[role] ?? null;
-  let text = summary
-    ? `${role} — ${summary}`
-    : `${role} — no documented summary for this rung (that site answers its own vocabulary).`;
+  let text = summary ?? '';
 
   // ⚠️ THE DOWNLOAD FACT LIVES HERE NOW, AND NOWHERE ELSE (owner, 2026-08-17,
   // looking at the live page: *"what is this download: admin + role tag it
@@ -2307,7 +2270,7 @@ function capabilityText(u, row) {
   // already said it, so this never doubles up if the Worker's own wording
   // grows to mention it.
   if (row.roleSource === 'audiobook' && role === EBOOK_DOWNLOAD_RUNG && !/download/i.test(text)) {
-    text += ' Includes downloading ebook files.';
+    text += '. Can download ebooks';
   }
   return text;
 }
@@ -2328,11 +2291,14 @@ function capabilityText(u, row) {
 function spendCell(u, row, onStage) {
   const cell = permCell('perm-spend', 'Spending');
   const worded = (className, text, title) => {
-    const note = document.createElement('span');
-    note.className = className;
-    note.textContent = text;
-    if (title) note.title = title;
-    cell.appendChild(note);
+    // No words, no element: an empty cell is left out of the row (permGrid).
+    if (text) {
+      const note = document.createElement('span');
+      note.className = className;
+      note.textContent = text;
+      if (title) note.title = title;
+      cell.appendChild(note);
+    }
     return { cell, drawer: null, refresh: () => {} };
   };
 
@@ -2342,19 +2308,19 @@ function spendCell(u, row, onStage) {
     return worded(
       'perm-note',
       'not loaded',
-      'The spending rules did not answer on this load, so what this person may spend cannot be shown or changed. It is approver-gated, like the Spending panel above. Try Refresh.',
+      'Spending rules unavailable. Refresh.',
     );
   }
   const site = billingSiteFor(row);
   if (!site) {
-    return worded('perm-note', 'n/a', 'Nothing on this site can bill the model.');
+    return worded('perm-note', 'n/a', 'Nothing here costs money');
   }
   const features = spendFeaturesFor(site);
   if (!features.length) {
-    return worded('perm-note', 'n/a', 'No registered money path exists on this site.');
+    return worded('perm-note', 'n/a', 'Nothing here costs money');
   }
   const blocked = spendBlocked(u, row, site);
-  if (blocked) return worded(blocked.cls, blocked.text, blocked.title);
+  if (blocked) return worded(blocked.cls, blocked.text);
 
   const drawer = document.createElement('div');
   drawer.className = 'perm-drawer';
@@ -2378,21 +2344,13 @@ function spendCell(u, row, onStage) {
     btn.dataset.on = String(offNow.length === 0);
     if (stagedHere) btn.dataset.staged = 'true';
     else delete btn.dataset.staged;
-    btn.title = offNow.length
-      ? `${offNow.length} money path${offNow.length === 1 ? '' : 's'} switched off for this person here. Open to change it.`
-      : 'No money path on this site is switched off for this person by a rule naming them. Open to switch one off.';
 
     // Denies this column does NOT own — an everyone/system row, a rule for
     // their rung, or a wildcard. Stated, because "all on" over the top of a
     // site-wide off is the same lie as a green light on a dead wire.
     const broadOff = features.filter((f) => spendReach(u, f, site, row).broader.length > 0);
     broadNote.hidden = broadOff.length === 0;
-    broadNote.textContent = broadOff.length ? `· ${broadOff.length} off by a wider rule` : '';
-    broadNote.title = broadOff.length
-      ? `Also switched off here for everyone, for an unattended cron, or for this person's rung: ${broadOff
-          .map((f) => f.label)
-          .join(', ')}. Those rules are the Spending panel's, not this column's — this column only ever names one person.`
-      : '';
+    broadNote.textContent = broadOff.length ? `· ${broadOff.length} off by wider rule` : '';
 
     for (const fn of lineRefreshers) fn();
   };
@@ -2406,10 +2364,7 @@ function spendCell(u, row, onStage) {
 
   const head = document.createElement('p');
   head.className = 'perm-drawer-head';
-  head.textContent =
-    `What ${u.display_name || u.email} may spend on ${siteName(site)}. ` +
-    'Unticking one switches it off for this person only; ticking it back removes the rule. ' +
-    'Nothing is written until you Save this card, and a change takes effect within 10 minutes — the same delay as a revocation.';
+  head.textContent = `What ${u.display_name || u.email} may spend`;
   drawer.appendChild(head);
 
   const list = document.createElement('ul');
@@ -2420,12 +2375,6 @@ function spendCell(u, row, onStage) {
     list.appendChild(li);
   }
   drawer.appendChild(list);
-
-  const foot = document.createElement('p');
-  foot.className = 'perm-drawer-head';
-  foot.textContent =
-    'Switching a money path off only ever stops spending: the site’s own gate — a rung’s capability, a missing key, an env posture — still applies in front of this, and ticking one back on grants nobody anything they could not already do.';
-  drawer.appendChild(foot);
 
   refresh();
   return { cell, drawer, refresh };
@@ -2464,9 +2413,7 @@ function spendLine(u, row, site, feature, onStage) {
   if (!personCan) {
     const fact = document.createElement('span');
     fact.className = 'perm-note';
-    fact.textContent = '⏱ unattended — nobody triggers it, so there is nothing per-person to switch';
-    fact.title =
-      'This money path runs on a cron with no user. A per-person rule could never match it, so the only switch that works is the site-wide one on the Spending panel above.';
+    fact.textContent = '⏱ Runs by itself';
     li.append(head, fact);
     return { li, refresh: () => {} };
   }
@@ -2483,17 +2430,13 @@ function spendLine(u, row, site, feature, onStage) {
   whyLabel.className = 'ctl spend-line-why';
   const whySpan = document.createElement('span');
   whySpan.className = 'ctl-label';
-  // ⚠️ REQUIRED, and the label says WHY it is required rather than marking it
-  // with an asterisk. A switched-off money path is invisible: in six months
-  // "why can she not run cover search?" has exactly one cheap answer, and it is
-  // this box.
-  whySpan.textContent = 'Why (required — a switched-off money path is invisible, and this is the only record of the reason)';
+  // Required: in six months this note is the only record of the reason.
+  whySpan.textContent = 'Reason (required)';
   const why = document.createElement('input');
   why.type = 'text';
   why.className = 'ctl-input';
   why.maxLength = 500;
   why.dataset.spendWhy = `${u.id}|${key}`;
-  why.placeholder = 'e.g. forty research runs in one weekend';
   whyLabel.append(whySpan, why);
 
   const refresh = () => {
@@ -2505,24 +2448,20 @@ function spendLine(u, row, site, feature, onStage) {
     const { exact, broader } = spendReach(u, feature, site, row);
     const bits = [];
     if (alsoSystem) {
-      bits.push(
-        'also runs unattended — this switch covers the person half only; the cron needs the site-wide switch',
-      );
+      bits.push('Also runs by itself: see AI spending');
     }
     if (broader.length) {
       const r = broader[0];
       bits.push(
-        r.principal_kind === 'role'
-          ? `already off for the ${r.principal_value} rung here`
-          : r.principal_kind === 'system'
-            ? 'already off for the unattended run here'
-            : r.feature === '*' || r.site === '*'
-              ? `already off by a wider rule (${r.feature} on ${r.site})`
-              : 'already off for everyone on this site',
+        r.principal_kind === 'system'
+          ? 'Automatic run already off'
+          : r.principal_kind !== 'role' && (r.feature === '*' || r.site === '*')
+            ? 'Already off by a wider rule'
+            : 'Already off here',
       );
     }
     if (exact && exact.allow === false && staged === undefined) {
-      bits.push(`switched off by ${exact.updated_by} — “${exact.why}”`);
+      bits.push(`Off: “${exact.why}”, ${exact.updated_by}`);
     }
     notes.textContent = bits.join(' · ');
     notes.hidden = bits.length === 0;
@@ -2575,7 +2514,7 @@ function permCell(className, column) {
  * One row per site — the SAME rows, in the SAME order, as the "Permission map"
  * disclosure at the top — and the SAME five cells on every one of them:
  *
- *   site │ visible │ role │ what that role can do │ spending
+ *   site │ visible │ role │ can do │ spending
  *
  * ⚠️ THE FIFTH COLUMN ARRIVED 2026-09-05 (design §7.2, phase 2b) and it is the
  * per-PERSON axis of the Spending panel above, which is the per-SITE one. It
@@ -2606,7 +2545,7 @@ function permGrid(u, afterStage) {
 
   const header = document.createElement('div');
   header.className = 'perm-row perm-head';
-  for (const [label, cls] of [['Site', 'perm-name'], ['Visible', ''], ['Role', ''], ['What that role can do', ''], ['Spending', '']]) {
+  for (const [label, cls] of [['Site', 'perm-name'], ['Visible', ''], ['Role', ''], ['Can do', ''], ['Spending', '']]) {
     const h = permCell(cls);
     h.textContent = label;
     header.appendChild(h);
@@ -2621,7 +2560,7 @@ function permGrid(u, afterStage) {
     // deriving it: you see what the change would mean before you commit it.
     for (const [rowId, cell] of capCells) {
       const row = SITE_ROWS.find((r) => r.id === rowId);
-      cell.firstChild.textContent = capabilityText(u, row);
+      cell.textContent = capabilityText(u, row);
     }
     // Every spending cell repaints, not only the one that changed — the same
     // stance the derived column takes above. Four cells is cheap, and a
@@ -2648,7 +2587,7 @@ function permGrid(u, afterStage) {
     name.textContent = row.label;
     line.appendChild(name);
 
-    const vis = permCell('perm-vis', 'Visible');
+    const vis = permCell('perm-vis');
     if (Array.isArray(u.visibility)) {
       for (const catKey of row.catKeys) {
         const label = document.createElement('label');
@@ -2681,41 +2620,32 @@ function permGrid(u, afterStage) {
 
     const role = roleCell(u, row, () => onStage());
     role.classList.add('perm-cell');
-    role.dataset.col = 'Role';
     line.appendChild(role);
 
-    const cap = permCell('perm-cap', 'Can');
-    const capText = document.createElement('span');
-    capText.textContent = capabilityText(u, row);
-    cap.appendChild(capText);
-    capCells.set(row.id, cap);
-    line.appendChild(cap);
+    // Nothing to say (no account yet, or no answer): no cell, so the row stays
+    // one short line.
+    const capability = capabilityText(u, row);
+    if (capability) {
+      const cap = permCell('perm-cap');
+      cap.textContent = capability;
+      capCells.set(row.id, cap);
+      line.appendChild(cap);
+    } else {
+      line.classList.add('perm-short');
+    }
 
     // ⚠️ THE FIFTH COLUMN (§7.2). Its drawer is a full-width sibling of the
     // row, not a child of the cell — see spendCell().
     const spend = spendCell(u, row, onStage);
-    line.appendChild(spend.cell);
+    if (spend.cell.childElementCount) line.appendChild(spend.cell);
     spendRefreshers.push(spend.refresh);
 
     grid.appendChild(line);
     if (spend.drawer) grid.appendChild(spend.drawer);
   });
 
-  // ⚠️ THE `estate` SITE HAS NO ROW HERE, AND THE PAGE SAYS SO RATHER THAN
-  // LOOKING COMPLETE. This grid is one row per CATALOG — a place somebody is
-  // granted, with a rung and a visibility box. `estate` (GABI in Discord, the
-  // apex shelf scanner) is a place that BILLS but is not a catalog anyone is
-  // granted, so it has no rung, no box and no row to hang a fifth cell on.
-  // Inventing one would mean three of its four cells were worded refusals.
-  // Its money paths are switchable for everyone on the Spending panel above.
-  if (billingDir?.sites?.includes('estate') && spendFeaturesFor('estate').length) {
-    const gap = document.createElement('p');
-    gap.className = 'perm-drawer-head';
-    gap.textContent =
-      `GABI and the apex scanner are not rows here — they are not catalogues anybody is granted, so there is no rung to switch off against. ` +
-      `Their ${spendFeaturesFor('estate').length} money paths are switchable for everyone on the Spending panel above.`;
-    grid.appendChild(gap);
-  }
+  // The `estate` site (GABI, the apex scanner) has no row: nobody is granted it.
+  // Its money paths are switched on the AI spending panel above.
 
   // ── The one Save. See the header comment for why it is per member. ────────
   const foot = document.createElement('div');
@@ -2746,9 +2676,7 @@ function permGrid(u, afterStage) {
     const n = countStaged(u);
     foot.hidden = !n;
     hint.className = 'perm-unsaved';
-    hint.textContent = n
-      ? `${n} unsaved change${n === 1 ? '' : 's'} — nothing is written until you Save.`
-      : '';
+    hint.textContent = n ? `${n} unsaved` : '';
     save.disabled = !n;
   };
   refreshFoot();
@@ -2760,14 +2688,20 @@ function permGrid(u, afterStage) {
 
 /** The collapsed one-liner: what this member can see and be, at a glance. */
 function permScanLine(u) {
-  const sees = groupedNames(CATALOGS.filter((cat) => truthVis(u, cat)));
-  const roles = [];
+  const seen = CATALOGS.filter((cat) => truthVis(u, cat));
+  const sees = seen.length === CATALOGS.length ? 'all' : groupedNames(seen);
+  // One entry per role, so a role held on several sites is said once.
+  const byRole = new Map();
   for (const row of SITE_ROWS) {
     const truth = roleTruth(u, row);
-    if (truth.state === 'role' && truth.role && truth.role !== 'none') roles.push(`${truth.role} on ${rowName(row)}`);
+    if (truth.state !== 'role' || !truth.role || truth.role === 'none') continue;
+    if (!byRole.has(truth.role)) byRole.set(truth.role, []);
+    byRole.get(truth.role).push(row);
   }
   const bits = [sees ? `sees ${sees}` : 'sees nothing yet'];
-  if (roles.length) bits.push(roles.join(' · '));
+  for (const [role, rows] of byRole) {
+    bits.push(`${role} on ${rows.length === SITE_ROWS.length ? 'all' : rowNames(rows)}`);
+  }
   // ⚠️ A per-person spending deny is otherwise INVISIBLE until somebody opens
   // the card and then opens the drawer, which is two gestures too many for a
   // fact that answers "why can she not run cover search?".
@@ -2777,7 +2711,7 @@ function permScanLine(u) {
     if (!site) continue;
     for (const f of spendFeaturesFor(site)) if (truthSpend(u, f, site, row)) off++;
   }
-  if (off) bits.push(`⊘ ${off} money path${off === 1 ? '' : 's'} off`);
+  if (off) bits.push(`⊘ ${off} off`);
   const n = countStaged(u);
   if (n) bits.push(`${n} unsaved`);
   return bits.join(' · ');
@@ -2913,53 +2847,10 @@ function userCard(u) {
             mutate(`/api/estate/users/${u.id}/devops`, { is_devops: true })));
     }
 
-    // ── DEV-LANE ACCESS (0011, owner order 2026-08-17) ────────────────────
-    // *"i need a way in the estate to manage dev access for ebook, add a
-    // button for give dev access also make devops always able to see dev
-    // envs."* Both halves are here: the button, and the reason it is
-    // sometimes NOT a button.
-    //
-    // ⚠️ THREE CASES, AND ONLY ONE OF THEM IS A CONTROL — the page's standing
-    // rule that a control which cannot change the outcome must not be drawn
-    // (§9.1's third class: words that name the cause, never a disabled or
-    // no-op control):
-    //
-    //   owner              a FACT. OWNER_EMAILS forces the answer server-side
-    //                      and no button here could change it — the same
-    //                      treatment the permission grid gives owner rank.
-    //   devops / approver  a FACT. They hold the dev lane implicitly (the
-    //                      owner's "always"), computed server-side by
-    //                      devAccessAllows(), so flipping the stored flag
-    //                      would move a number and change nothing anyone can
-    //                      see. Exactly why no devops button is drawn for an
-    //                      approver two lines above.
-    //   everyone else      the two-tap button. STATUS-class, confirmBtn, the
-    //                      shared idiom from assets/estate-controls.js.
-    //
-    // ⚠️ `dev_access_effective` is READ, never re-derived. The Worker computes
-    // "devops implies dev access" in one place; a second copy of that rule
-    // living in this file is free to drift from the one that decides.
-    const devFact = (className, text, title) => {
-      const s = document.createElement('span');
-      s.className = `user-fact ${className}`;
-      s.textContent = text;
-      s.title = title;
-      return s;
-    };
-    if (isOwnerEmail(u)) {
-      actions.appendChild(devFact(
-        'perm-owner',
-        'dev access · owner, always',
-        'Owner — OWNER_EMAILS answers yes to every estate question, dev access included. Not changeable here.',
-      ));
-    } else if (u.is_approver || u.is_devops) {
-      actions.appendChild(devFact(
-        'perm-note',
-        u.is_devops ? 'dev access · via devops' : 'dev access · via approver',
-        'Devops and approvers see the dev environments implicitly (owner: "make devops always able to see dev envs"). '
-          + 'Nothing to grant — remove devops and the dev access goes with it.',
-      ));
-    } else {
+    // ── DEV-LANE ACCESS (0011, owner order 2026-08-17). Owners, approvers and
+    // devops hold it anyway (computed server-side), so a button is drawn only
+    // for everyone else: a control that changes nothing is never drawn.
+    if (!isOwnerEmail(u) && !u.is_approver && !u.is_devops) {
       actions.appendChild(u.dev_access
         ? confirmBtn('Remove dev access', 'quiet', () =>
             mutate(`/api/estate/users/${u.id}/dev-access`, { dev_access: false }))
@@ -3050,13 +2941,6 @@ function renderPermissionMap() {
     body.appendChild(row.roleSource === 'audiobook' ? audiobookLadder(row) : appLadder(row));
   });
 
-  const note = document.createElement('p');
-  note.className = 'role-tree-note';
-  note.textContent =
-    'Every ladder is cumulative and every grant is strictly beneath your own rung, enforced by the site that owns it — never by this page. ' +
-    'The words differ per site on purpose and are never translated here. ' +
-    '⚠️ The audiobook "member" rung is NOT the same thing as an approved estate member in the directory below.';
-  body.appendChild(note);
 }
 
 // ---------------------------------------------------------------------------
@@ -3140,9 +3024,9 @@ function renderSpendingPanel() {
   table.className = 'role-tree-table spend-table';
   const thead = document.createElement('thead');
   const hrow = document.createElement('tr');
-  for (const h of ['Money path', 'The code’s own estimate', ...billingDir.sites]) {
+  for (const h of ['Feature', 'Estimate', ...billingDir.sites.map(siteName)]) {
     const th = document.createElement('th');
-    th.textContent = h === 'Money path' || h.startsWith('The code') ? h : siteName(h);
+    th.textContent = h;
     hrow.appendChild(th);
   }
   thead.appendChild(hrow);
@@ -3184,10 +3068,6 @@ function spendingRow(feature) {
   const isSystem = feature.principals.includes('system');
   label.textContent = `${isSystem ? '⏱ ' : ''}${feature.label}`;
   name.appendChild(label);
-  const detail = document.createElement('span');
-  detail.className = 'spend-detail';
-  detail.textContent = feature.detail;
-  name.appendChild(detail);
   tr.appendChild(name);
 
   const cost = document.createElement('td');
@@ -3212,7 +3092,6 @@ function spendingCell(feature, site) {
     const span = document.createElement('span');
     span.className = 'spend-na';
     span.textContent = 'n/a';
-    span.title = `${feature.label} does not exist on ${siteName(site)}.`;
     td.appendChild(span);
     return td;
   }
@@ -3233,20 +3112,15 @@ function spendingCell(feature, site) {
     const some = document.createElement('span');
     some.className = 'spend-some';
     some.textContent = `⊘ ${state.count} off`;
-    some.title =
-      `On for the site, but denied for ${state.count} named ${state.count === 1 ? 'person or role' : 'people or roles'}. ` +
-      'Those rules are per-person and are managed as their own rows.';
+    some.title = `Off for ${state.count} ${state.count === 1 ? 'person or role' : 'people or roles'}`;
     td.appendChild(btn);
     td.appendChild(some);
   } else {
     td.appendChild(btn);
   }
 
-  btn.title = shown
-    ? `Switch ${feature.label} off for ${siteName(site)}.`
-    : state.why
-      ? `Switched off — “${state.why}”. Click to turn it back on.`
-      : `Switched off. Click to turn it back on.`;
+  btn.setAttribute('aria-label', `${feature.label}, ${siteName(site)}: ${shown ? 'on' : 'off'}`);
+  if (!shown && state.why) btn.title = `“${state.why}”`;
 
   btn.addEventListener('click', () => {
     // GRANT-CLASS: this stages and writes nothing (see billingStaged's header).
@@ -3271,36 +3145,19 @@ function spendingFooter() {
     // draw a feature as ON while a row in the table says otherwise.
     const warn = document.createElement('p');
     warn.className = 'spend-warn';
-    warn.textContent =
-      `${billingDir.unknown.length} stored rule${billingDir.unknown.length === 1 ? '' : 's'} ` +
-      `name${billingDir.unknown.length === 1 ? 's' : ''} a money path this estate no longer has ` +
-      `(${billingDir.unknown.map((r) => `${r.feature} on ${r.site}`).join(', ')}). ` +
-      'They are ignored — nothing is switched off by them — and they are left in place rather than deleted behind your back.';
+    warn.textContent = `${billingDir.unknown.length} old rule${billingDir.unknown.length === 1 ? '' : 's'} ignored`;
     wrap.appendChild(warn);
   }
 
-  const note = document.createElement('p');
-  note.className = 'role-tree-note';
-  // ⚠️ THE TEN-MINUTE DELAY IS SAID OUT LOUD. A panel that implies "instantly"
-  // invites pressing the switch twice, and the number is the revocation delay
-  // on purpose — the answer rides the same cache and ages with it.
-  note.textContent =
-    `${billingDir.effect_delay_note} Switching something OFF only ever stops spending: every site's own gate — ` +
-    'a role capability, a missing key, an env posture — still applies in front of this, and turning a cell back ' +
-    'on grants nobody anything they could not already do.';
-  wrap.appendChild(note);
-
   const links = document.createElement('p');
   links.className = 'role-tree-note';
-  links.append('How much has actually been spent: ');
   const meter = document.createElement('a');
   meter.href = '/status/agents/';
-  meter.textContent = 'the usage meter on /status/agents';
-  links.append(meter, '. To pause the ingestion pipeline for tonight (a TIME control, not a policy one): ');
+  meter.textContent = 'Usage';
   const pause = document.createElement('a');
   pause.href = '/status/pipelines/';
-  pause.textContent = 'the ingestion card on /status/pipelines';
-  links.append(pause, '.');
+  pause.textContent = 'Pause ingestion';
+  links.append(meter, ' · ', pause);
   wrap.appendChild(links);
 
   if (billingStaged.size === 0) return wrap;
@@ -3313,25 +3170,22 @@ function spendingFooter() {
   const off = [...billingStaged.entries()].filter(([, v]) => v === false);
   const on = [...billingStaged.entries()].filter(([, v]) => v === true);
   const parts = [];
-  if (off.length) parts.push(`switch OFF — ${off.map(([k]) => describeSpendKey(k)).join('; ')}`);
-  if (on.length) parts.push(`switch back ON — ${on.map(([k]) => describeSpendKey(k)).join('; ')}`);
-  summary.textContent = `Staged (nothing is saved yet): ${parts.join(' · ')}.`;
+  if (off.length) parts.push(`off: ${off.map(([k]) => describeSpendKey(k)).join(', ')}`);
+  if (on.length) parts.push(`on: ${on.map(([k]) => describeSpendKey(k)).join(', ')}`);
+  summary.textContent = `Not saved yet: ${parts.join(' · ')}`;
   staging.appendChild(summary);
 
   const whyLabel = document.createElement('label');
   whyLabel.className = 'ctl';
   const whySpan = document.createElement('span');
   whySpan.className = 'ctl-label';
-  // ⚠️ REQUIRED, and the label says why rather than just marking it required.
-  // A switched-off feature is INVISIBLE: in six months "why does cover search
-  // not work on padhard?" has exactly one cheap answer, and it is this box.
-  whySpan.textContent = 'Why (required — a switched-off feature is invisible, and this is the only record of the reason)';
+  // Required: in six months this note is the only record of the reason.
+  whySpan.textContent = 'Reason (required)';
   const why = document.createElement('input');
   why.id = 'spend-why';
   why.className = 'ctl-input';
   why.type = 'text';
   why.maxLength = 500;
-  why.placeholder = 'e.g. six cents a cover and the free rungs are doing fine';
   whyLabel.append(whySpan, why);
   staging.appendChild(whyLabel);
 
@@ -3340,7 +3194,7 @@ function spendingFooter() {
   const save = document.createElement('button');
   save.type = 'button';
   save.className = 'btn';
-  save.textContent = `Save spending changes (${billingStaged.size})`;
+  save.textContent = `Save (${billingStaged.size})`;
   save.addEventListener('click', () => saveSpending(why.value, save));
   const discard = document.createElement('button');
   discard.type = 'button';
@@ -3373,12 +3227,12 @@ function spendingFooter() {
 async function saveSpending(why, saveBtn) {
   const trimmed = (why || '').trim();
   if (trimmed.length < 3) {
-    setStatus('Say why first — a switched-off feature is invisible, and this note is the only record of the reason.', 'warn');
+    setStatus('Add a reason first.', 'warn');
     document.getElementById('spend-why')?.focus();
     return;
   }
   saveBtn.disabled = true;
-  setStatus('Saving spending changes…');
+  setStatus('Saving…');
 
   let done = 0;
   for (const [key, on] of billingStaged.entries()) {
@@ -3407,12 +3261,7 @@ async function saveSpending(why, saveBtn) {
           );
           if (broader) {
             ok = false;
-            setStatus(
-              `${describeSpendKey(key)} is switched off by a wider rule (${broader.feature} on ${broader.site}), not by this cell. ` +
-              'Removing it here would also turn it back on everywhere else that rule covers, so nothing was changed. ' +
-              'Remove that rule instead.',
-              'warn',
-            );
+            setStatus('Off by a wider rule. Remove that rule instead.', 'warn');
             break;
           }
           continue;
@@ -3440,8 +3289,7 @@ async function saveSpending(why, saveBtn) {
       // "it failed" without "and three of five landed" is unactionable.
       saveBtn.disabled = false;
       setStatus(
-        `Stopped after ${done} of ${billingStaged.size} change${billingStaged.size === 1 ? '' : 's'} — ` +
-        `${statusEl.textContent || 'the server refused one of them'} Reload to see what actually landed.`,
+        `Saved ${done} of ${billingStaged.size}, then stopped. ${statusEl.textContent} Reload.`,
         'warn',
       );
       return;
@@ -3451,9 +3299,7 @@ async function saveSpending(why, saveBtn) {
 
   billingStaged.clear();
   await loadDirectory();
-  setStatus(
-    `Saved ${done} spending change${done === 1 ? '' : 's'}. It takes effect within 10 minutes — the same delay as a revocation.`,
-  );
+  setStatus('Saved. Takes effect within 10 minutes.');
 }
 
 // ---------------------------------------------------------------------------
@@ -3533,17 +3379,17 @@ function renderVerseQueue() {
   if (verseQueue.error) {
     const p = document.createElement('p');
     p.className = 'perm-warn';
-    p.textContent = `${verseQueue.detail}${verseQueue.fix ? ` Fix: ${verseQueue.fix}` : ''}`;
+    p.textContent = `Not set up yet.${verseQueue.fix ? ` Fix: ${verseQueue.fix}` : ''}`;
     body.appendChild(p);
   }
 
   if (!rows.length) {
-    const p = document.createElement('p');
-    p.className = 'role-tree-note';
-    p.textContent = verseQueue.error
-      ? 'Nothing can be waiting until the migration is applied.'
-      : 'Nobody has asked for a verse. Members ask from the “+ Add a verse” button on /universes.';
-    body.appendChild(p);
+    if (!verseQueue.error) {
+      const p = document.createElement('p');
+      p.className = 'role-tree-note';
+      p.textContent = 'Nothing waiting.';
+      body.appendChild(p);
+    }
     body.appendChild(verseQueueFooter());
     return;
   }
@@ -3578,8 +3424,8 @@ function verseRow(row) {
     // The age is spelled out past the threshold instead of a colour nobody
     // decodes.
     chip.textContent = row.stale
-      ? `approved ${row.age_days} days ago, not yet in a build`
-      : 'approved — waiting on the next build';
+      ? `Approved ${row.age_days} days ago, not built`
+      : 'Approved, not built yet';
     if (row.stale) chip.dataset.stale = 'true';
   } else {
     chip.textContent = row.status;
@@ -3601,8 +3447,8 @@ function verseRow(row) {
   const payload = row.payload || {};
   for (const [label, values] of [
     ['Series', payload.series],
-    ['Also these titles', payload.titles],
-    ['Deliberately NOT', payload.notSeries],
+    ['Extra titles', payload.titles],
+    ['Leave out', payload.notSeries],
   ]) {
     if (Array.isArray(values) && values.length) {
       const line = document.createElement('span');
@@ -3617,7 +3463,7 @@ function verseRow(row) {
   if (Array.isArray(payload.near) && payload.near.length) {
     const near = document.createElement('span');
     near.className = 'spend-detail';
-    near.textContent = `Close to: ${payload.near.join(', ')} — worth a look, not a reason on its own.`;
+    near.textContent = `Close to: ${payload.near.join(', ')}`;
     wrap.appendChild(near);
   }
 
@@ -3645,7 +3491,7 @@ function verseDecisionControls(row) {
   const why = document.createElement('input');
   why.type = 'text';
   why.className = 'ctl-input verse-why-input';
-  why.placeholder = 'Reason — required to decline, optional on a yes';
+  why.placeholder = 'Reason (they will read this)';
   why.autocomplete = 'off';
 
   const approve = document.createElement('button');
@@ -3664,11 +3510,7 @@ function verseDecisionControls(row) {
     // forget, but because a person should be told before the round-trip, not
     // after it — the same sentence either way.
     if (decision === 'declined' && reason.length < 10) {
-      setStatus(
-        'A decline needs a reason of at least ten characters — the person who asked is shown it word for word. ' +
-          '“That’s The Cosmere under another name” answers the question; a bare no starts an argument.',
-        'warn',
-      );
+      setStatus('Give a reason, at least ten characters.', 'warn');
       why.focus();
       return;
     }
@@ -3696,24 +3538,12 @@ function verseQueueFooter() {
   const wrap = document.createElement('div');
   wrap.className = 'spend-footer';
 
-  const note = document.createElement('p');
-  note.className = 'role-tree-note';
-  // 🔴 THE SENTENCE THIS PANEL EXISTS TO SAY. Without it, a green Approve looks
-  // like the job is done, and the requester is told a verse exists that does not.
-  note.textContent =
-    'Approving records a decision — it does not create the verse. The universe list is data/universes.json in ' +
-    'git: a session runs `tools/universes.mjs create`, updates the tripwire test in library_catalog, and both ' +
-    'catalogs are rebuilt before anything appears on /universes. Until that happens the requester sees ' +
-    '“approved — waiting on the next build”, which is the truth.';
-  wrap.appendChild(note);
-
   const links = document.createElement('p');
   links.className = 'role-tree-note';
-  links.append('Where members ask, and where an approved verse finally shows up: ');
   const a = document.createElement('a');
   a.href = '/universes/';
-  a.textContent = 'the universes page';
-  links.append(a, '.');
+  a.textContent = 'Universes';
+  links.append(a);
   wrap.appendChild(links);
 
   return wrap;
@@ -3820,10 +3650,7 @@ function renderCatalogQueue() {
       // The Worker is ahead of its migration. Nothing is broken and nothing was
       // lost — no request has been recorded — and saying so is the difference
       // between a five-minute fix and an afternoon of debugging a route.
-      p.textContent =
-        catalogQueue.detail ||
-        'The estate directory has no catalog_request table yet — the auth Worker shipped ahead of its ' +
-        'migration. Nothing is broken and nothing was lost; no request has been recorded.';
+      p.textContent = 'Not set up yet. Run the database update.';
       body.appendChild(p);
       const fix = document.createElement('p');
       fix.className = 'role-tree-note';
@@ -3831,11 +3658,7 @@ function renderCatalogQueue() {
       body.appendChild(fix);
     } else {
       // ⚠️ §5.6: a network or server failure is NEVER rendered as a refusal.
-      // "Couldn't reach it" and "you may not" have different next actions, and
-      // mislabelling an outage sends somebody asking for access they hold.
-      p.textContent =
-        'Couldn’t reach the estate directory — that’s an outage, not a permissions problem. ' +
-        'Nothing has been decided and nothing was lost; press Refresh in a minute.';
+      p.textContent = 'Could not connect. Press Refresh.';
       body.appendChild(p);
     }
     return;
@@ -3865,9 +3688,7 @@ function renderCatalogQueue() {
   if (!rows.length) {
     const p = document.createElement('p');
     p.className = 'role-tree-note';
-    p.textContent =
-      'Nobody has asked for a catalog. Members ask from the “+” on the Books and Board games cards at heygabi.ai — ' +
-      'and only members the estate has already approved see it.';
+    p.textContent = 'Nothing waiting.';
     body.appendChild(p);
     body.appendChild(catalogQueueFooter());
     return;
@@ -3881,7 +3702,7 @@ function renderCatalogQueue() {
   } else {
     const p = document.createElement('p');
     p.className = 'role-tree-note';
-    p.textContent = 'Nothing is waiting on your decision. The decided requests are below.';
+    p.textContent = 'Nothing waiting.';
     body.appendChild(p);
   }
 
@@ -3898,8 +3719,8 @@ function renderCatalogQueue() {
     box.open = waitingToProvision > 0;
     const summary = document.createElement('summary');
     summary.textContent = waitingToProvision
-      ? `Decided — ${rest.length} · ${waitingToProvision} accepted and waiting to be provisioned`
-      : `Decided — ${rest.length}`;
+      ? `Decided (${rest.length}), ${waitingToProvision} not built`
+      : `Decided (${rest.length})`;
     box.appendChild(summary);
     const list = document.createElement('div');
     list.className = 'cat-list';
@@ -3923,23 +3744,7 @@ function renderCatalogBanner(banner, details, pending) {
     banner.hidden = true;
     return;
   }
-  const books = pending.filter((r) => r.kind === 'books').length;
-  const games = pending.filter((r) => r.kind === 'games').length;
-  const other = pending.length - books - games;
-
-  let sentence;
-  if (pending.length === 1) {
-    const one = pending[0];
-    const what = one.kind === 'games' ? 'a board-game catalog' : one.kind === 'books' ? 'a book catalog' : 'a catalog';
-    sentence = `1 estate member has asked for ${what} of their own. `;
-  } else {
-    const parts = [];
-    if (books) parts.push(`${books} book`);
-    if (games) parts.push(`${games} board-game`);
-    if (other) parts.push(`${other} of another kind`);
-    sentence = `${pending.length} catalog requests are waiting on your decision — ${parts.join(', ')}. `;
-  }
-  banner.append(sentence);
+  banner.append(`${pending.length} catalog request${pending.length === 1 ? '' : 's'} waiting `);
 
   const link = document.createElement('a');
   link.href = '#catalog-queue';
@@ -3972,7 +3777,7 @@ function catalogRow(row) {
   kind.dataset.kind = row.kind || '';
   kind.textContent = catalogKindLabel(row.kind);
   const name = document.createElement('strong');
-  name.textContent = row.display_name || '(no display name)';
+  name.textContent = row.display_name || 'No name';
   const addr = document.createElement('span');
   addr.className = 'cat-addr spend-detail';
   addr.textContent = catalogHost(row.desired_subdomain);
@@ -3983,7 +3788,7 @@ function catalogRow(row) {
   chip.dataset.status = row.status;
   // ⚠️ `accepted` is spelled out. "Accepted" alone reads as done, and it is the
   // one status where a person has been told yes and nothing exists yet.
-  chip.textContent = row.status === 'accepted' ? 'accepted — not built yet' : row.status;
+  chip.textContent = row.status === 'accepted' ? 'accepted, not built yet' : row.status;
   head.append(names, chip);
   wrap.appendChild(head);
 
@@ -4002,19 +3807,6 @@ function catalogRow(row) {
     note.className = 'cat-note';
     note.textContent = `“${extra.note.trim()}”`;
     wrap.appendChild(note);
-  }
-
-  // ⚠️ THE GAMES COST, ON THE ROW ITSELF. Not a footnote: accepting a games
-  // request commits the owner to work in another repo that has not been done.
-  if (row.kind === 'games' && (row.status === 'pending' || row.status === 'accepted')) {
-    const warn = document.createElement('p');
-    warn.className = 'perm-warn cat-note';
-    warn.textContent =
-      'Provisioning a board-game catalog needs the second-instance machinery built first — Board_Game_Catalog ' +
-      'has no [env.*] blocks and a hard-coded estate identity, so a second instance would assert the first’s. ' +
-      'Design §8 in docs/info/request-a-catalog-design.md is that work. Accepting records the decision; it does ' +
-      'not shorten that list.';
-    wrap.appendChild(warn);
   }
 
   if (row.status !== 'pending') {
@@ -4047,7 +3839,8 @@ function catalogRow(row) {
 
   if (row.status === 'pending') wrap.appendChild(catalogDecisionControls(row, wrap));
   if (row.status === 'accepted') {
-    wrap.appendChild(catalogRunbook(row));
+    // The next step stays on the row, so it survives a reload.
+    wrap.appendChild(catalogNextStep(row));
     wrap.appendChild(catalogMarkLiveControls(row));
   }
   return wrap;
@@ -4073,7 +3866,7 @@ function catalogDecisionControls(row, wrap) {
   const reason = document.createElement('input');
   reason.type = 'text';
   reason.className = 'ctl-input cat-reason-input';
-  reason.placeholder = 'Reason — required to decline, and the requester is shown it';
+  reason.placeholder = 'Reason (they will read this)';
   reason.autocomplete = 'off';
 
   const accept = confirmBtn('Accept', '', () => {
@@ -4088,11 +3881,7 @@ function catalogDecisionControls(row, wrap) {
     // forget, but because a person should be told before the round trip rather
     // than after it, in the same sentence either way.
     if (why.length < 10) {
-      setStatus(
-        'A decline needs a reason of at least ten characters — the person who asked is shown it word for word. ' +
-        '“We already run a books catalog for the house” answers the question; a bare no starts an argument.',
-        'warn',
-      );
+      setStatus('Give a reason, at least ten characters.', 'warn');
       reason.focus();
       return;
     }
@@ -4102,7 +3891,7 @@ function catalogDecisionControls(row, wrap) {
     });
     if (!data) return; // api() has already said why
     await loadDirectory();
-    setStatus(data.detail || `Request #${row.id} is declined. They can ask again — the “+” comes back for them.`, '');
+    setStatus(data.detail || 'Declined.', '');
   });
 
   box.append(reason, accept, decline);
@@ -4110,21 +3899,12 @@ function catalogDecisionControls(row, wrap) {
 }
 
 /**
- * §5.4 — the Accept panel. Restates, lets the two fields be edited, states
- * plainly that Accept never deploys, and shows the exact next step the owner
- * runs by hand.
+ * §5.4 — the Accept panel. Lets the two fields be edited, says on the button
+ * that Accept never deploys, and shows the exact next step.
  */
 function catalogAcceptPanel(row) {
   const panel = document.createElement('div');
   panel.className = 'cat-panel';
-
-  const intro = document.createElement('p');
-  intro.className = 'cat-note';
-  intro.textContent =
-    `You’re about to accept ${row.requester_display_name || row.requester_email || 'this member'}’s request for a ` +
-    `${catalogKindLabel(row.kind).toLowerCase()} catalog. You are not locked to what they typed — edit either field ` +
-    'below and it is re-validated exactly as their own submission was.';
-  panel.appendChild(intro);
 
   // --- the two editable fields (§5.4 item 2, owner decision 2026-08-24 23:48Z)
   const addrField = document.createElement('label');
@@ -4138,10 +3918,7 @@ function catalogAcceptPanel(row) {
   addr.value = row.desired_subdomain || '';
   addr.autocomplete = 'off';
   addr.spellcheck = false;
-  const addrSuffix = document.createElement('span');
-  addrSuffix.className = 'spend-detail';
-  addrSuffix.textContent = '….heygabi.ai — lowercase letters, digits and hyphens, 3–40 characters.';
-  addrField.append(addrLabel, addr, addrSuffix);
+  addrField.append(addrLabel, addr);
   panel.appendChild(addrField);
 
   const avail = document.createElement('p');
@@ -4170,7 +3947,7 @@ function catalogAcceptPanel(row) {
     const mine = ++seq;
     if (!name) {
       avail.dataset.ok = 'false';
-      avail.textContent = 'An address is required — this is the hostname the catalog will live at.';
+      avail.textContent = 'Address required.';
       return;
     }
     if (name === original) {
@@ -4179,7 +3956,7 @@ function catalogAcceptPanel(row) {
       // for answers "taken" — by itself. Saying that would read as a refusal
       // of the thing the owner is in the middle of accepting.
       avail.dataset.ok = 'true';
-      avail.textContent = `Unchanged — ${catalogHost(original)} is the address they asked for.`;
+      avail.textContent = catalogHost(original);
       return;
     }
     avail.dataset.ok = 'true';
@@ -4190,9 +3967,8 @@ function catalogAcceptPanel(row) {
       avail.dataset.ok = 'false';
       avail.textContent =
         r.cause === 'network' || r.cause === 'server'
-          ? 'Couldn’t reach the estate directory to check that address — that’s an outage, not a refusal. ' +
-            'The route re-checks it when you accept.'
-          : 'Sign-in lapsed — sign in again before accepting.';
+          ? 'Could not check the address. Try again.'
+          : 'Signed out. Sign in again.';
       return;
     }
     avail.dataset.ok = r.available ? 'true' : 'false';
@@ -4200,7 +3976,7 @@ function catalogAcceptPanel(row) {
       r.detail ||
       (r.available
         ? `${catalogHost(name)} is free.`
-        : `${catalogHost(name)} is already in use — pick another.`);
+        : `${catalogHost(name)} is taken.`);
   }
   addr.addEventListener('input', () => {
     clearTimeout(timer);
@@ -4208,13 +3984,7 @@ function catalogAcceptPanel(row) {
   });
   void check();
 
-  // --- 🔴 what Accept does NOT do, and the exact next step -------------------
-  const never = document.createElement('p');
-  never.className = 'perm-warn cat-note';
-  never.textContent =
-    'Accepting records a decision — it does not create the catalog, does not deploy and does not touch a console. ' +
-    'The requester sees “being set up”, which is the truth. Everything below is yours to run by hand.';
-  panel.appendChild(never);
+  // --- the exact next step -------------------------------------------------
   panel.appendChild(catalogNextStep(row));
 
   // --- the key, §5.4 items 3 and 4 (landed 2026-09-05) ----------------------
@@ -4233,10 +4003,7 @@ function catalogAcceptPanel(row) {
     // only 'a reader key was provided'". It is also pinned as a live marker in
     // predeploy.checks.json, so a bundle that loses this half of the panel
     // fails the deploy instead of silently dropping the one indicator.
-    sealed.textContent =
-      'AI lookups: a reader key was provided. It is sealed — you can’t see it, here or anywhere, and it ' +
-      'can’t leak; the provisioner injects it straight into the new catalog’s secret without printing it. ' +
-      'It wins over anything you set below (design §6.4 row 1).';
+    sealed.textContent = 'AI lookups: a reader key was provided.';
     panel.appendChild(sealed);
   }
 
@@ -4250,7 +4017,7 @@ function catalogAcceptPanel(row) {
     keyField.className = 'cat-field';
     const keyLabel = document.createElement('span');
     keyLabel.className = 'ctl-label';
-    keyLabel.textContent = 'Set an Anthropic key for this catalog (optional)';
+    keyLabel.textContent = 'Anthropic key (optional)';
     ownerKeyInput = document.createElement('input');
     // `password`, so a screen share or a screenshot of this panel carries
     // nothing. There is no reveal toggle on purpose.
@@ -4259,45 +4026,21 @@ function catalogAcceptPanel(row) {
     ownerKeyInput.autocomplete = 'off';
     ownerKeyInput.spellcheck = false;
     ownerKeyInput.placeholder = 'sk-ant-…';
-    const keyHint = document.createElement('span');
-    keyHint.className = 'spend-detail';
-    keyHint.textContent = readerKey
-      ? 'Only used if the reader’s key turns out to be unusable — theirs wins. Sealed in your browser; ' +
-        'once you save it, nothing can show it to you again.'
-      : 'Only used if the reader didn’t attach one — they didn’t. Sealed in your browser; once you save it, ' +
-        'nothing can show it to you again. Leave it blank to fall back to your own key below.';
-    keyField.append(keyLabel, ownerKeyInput, keyHint);
+    keyField.append(keyLabel, ownerKeyInput);
     panel.appendChild(keyField);
   }
 
-  // The three-way precedence, in words — §6.4, resolved at PROVISIONING time.
-  // ⚠️ Row 3 is a MONEY decision and it says so: the owner's own key, hourly,
-  // on somebody else's catalog. It is his standing choice, not a default the
-  // code arrived at, and the provisioner logs every instance that spends it.
-  const key = document.createElement('p');
-  key.className = 'cat-note';
-  key.textContent =
-    'AI lookups, in this order: the requester’s sealed key if they attached one; else the key you set above; ' +
-    `else YOUR own Anthropic key (your standing decision, 2026-09-05). ${
-      readerKey
-        ? 'They attached one, so this catalog spends theirs.'
-        : 'They attached none, so unless you set one above this catalog spends yours'
-    }` +
-    (readerKey ? '' : ', hourly, on its details sweep — and the provisioner logs that it did.');
-  panel.appendChild(key);
-
-  // ⚠️ §7.6's closing warning, and it is NOT the books sentence. For books,
-  // "no key from either party" still leaves a donor-only sweep healing for
-  // free against the main library. Board_Game_Catalog has no DONOR_URL and no
-  // donor route, so on a games row no key means NO self-healing at all.
-  if (row.kind === 'games' && !readerKey) {
-    const gamesKey = document.createElement('p');
-    gamesKey.className = 'perm-warn cat-note';
-    gamesKey.textContent =
-      'On a games catalog there is no donor to fall back on — Board_Game_Catalog has no donor route at all — ' +
-      'so a catalog with no key does not heal itself the way a book one does. Whichever key ends up here is ' +
-      'the only thing filling in details.';
-    panel.appendChild(gamesKey);
+  // ⚠️ A MONEY decision (§6.4 row 3): with no key from either party the owner's
+  // own key is spent, on somebody else's catalog. Kept by the owner 2026-12-31;
+  // shown only while it is true.
+  if (!readerKey) {
+    const bills = document.createElement('p');
+    bills.className = 'perm-warn';
+    bills.textContent = 'No key set: this catalog bills your Anthropic key hourly.';
+    ownerKeyInput?.addEventListener('input', () => {
+      bills.hidden = Boolean(ownerKeyInput.value.trim());
+    });
+    panel.appendChild(bills);
   }
 
   // --- the commit. GRANT class: the panel stages, this Save commits it. ------
@@ -4306,7 +4049,7 @@ function catalogAcceptPanel(row) {
   const save = document.createElement('button');
   save.type = 'button';
   save.className = 'btn small';
-  save.textContent = 'Accept request';
+  save.textContent = 'Accept (you build it after)';
   const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.className = 'btn small quiet';
@@ -4317,7 +4060,7 @@ function catalogAcceptPanel(row) {
     const nextAddr = addr.value.trim().toLowerCase();
     const nextName = dname.value.trim();
     if (!nextAddr || !nextName) {
-      setStatus('An address and a display name are both required — the catalog needs a hostname and a name to show.', 'warn');
+      setStatus('Address and name are both required.', 'warn');
       return;
     }
     save.disabled = true;
@@ -4345,8 +4088,8 @@ function catalogAcceptPanel(row) {
         } catch (err) {
           setStatus(
             err instanceof SealError
-              ? `${err.message} Nothing was accepted — fix that and press Accept again.`
-              : 'That key could not be sealed in this browser, so nothing was accepted. Try again, or leave the field blank.',
+              ? `${err.message} Nothing accepted.`
+              : 'Key not saved, nothing accepted. Try again.',
             'warn',
           );
           save.disabled = false;
@@ -4376,13 +4119,8 @@ function catalogAcceptPanel(row) {
     await loadDirectory();
     setStatus(
       keyDropped
-        ? `Request #${row.id} is accepted at ${catalogHost(nextAddr)}, but the key you set was NOT stored — ` +
-          'the directory did not record it. Nothing leaked and nothing is broken; the catalog will fall back ' +
-          'to your own key unless you set one again once the key routes are live.'
-        : data.detail ||
-          `Request #${row.id} is accepted at ${catalogHost(nextAddr)}.${
-            sentKey ? ' Your key is stored, sealed — nothing can show it to you again.' : ''
-          } Nothing is built yet — the next step is yours, and it is written out on the row.`,
+        ? 'Accepted, but your key was not saved.'
+        : data.detail || 'Accepted. Now build it.',
       keyDropped ? 'warn' : '',
     );
   });
@@ -4405,58 +4143,28 @@ function catalogNextStep(row) {
   box.appendChild(lead);
 
   if (row.kind === 'books') {
-    lead.textContent = 'Your next step, from a dev machine, in bookbuddy/library_catalog:';
+    lead.textContent = 'Next, on your PC, in library_catalog:';
     const cmd = document.createElement('pre');
     cmd.className = 'cat-cmd';
     // --dry first, always: the provisioner is step-numbered and resumable, and
     // the rehearsal is what makes the real run's pauses predictable (§7.4).
     cmd.textContent = `node scripts/provision-catalog.mjs --request ${row.id} --dry`;
     box.appendChild(cmd);
-    const after = document.createElement('p');
-    after.className = 'role-tree-note';
-    after.textContent =
-      'That prints all ten steps and changes nothing. Drop --dry to run it; it pauses at the two steps no script ' +
-      'can do — Firebase authorised domains (which has no CLI at all) and the auth-worker consumer registration. ' +
-      'When the instance answers /api/health, come back and mark this request live.';
-    box.appendChild(after);
     return box;
   }
 
   if (row.kind === 'games') {
-    lead.textContent = 'Your next step, from a dev machine, in boardbuddy/Board_Game_Catalog:';
+    lead.textContent = 'Next, on your PC, in Board_Game_Catalog:';
     const cmd = document.createElement('pre');
     cmd.className = 'cat-cmd';
     // --dry first, always — same rule as books; the games script never deploys,
     // it prints the guarded deploy command for the owner to run (§7.6 step 10).
     cmd.textContent = `npm run provision:catalog -- --request ${row.id} --dry`;
     box.appendChild(cmd);
-    const after = document.createElement('p');
-    after.className = 'role-tree-note';
-    after.textContent =
-      'That prints all twelve steps and changes nothing; run it again without --dry. It stops twice for you: once ' +
-      'to add the new hostname to Firebase’s authorised domains, and once to register the catalog as an estate ' +
-      'consumer in the auth Worker (CONSUMER_APPS, appTokenFor(), siteForApp(), BILLING_SITES and a vis_ migration) ' +
-      '— no CLI can do either, and it prints the exact edits. A games catalog has no donor and no peers, so with ' +
-      'no Claude key attached there are NO AI lookups at all on it and nothing self-heals — unlike a library, ' +
-      'which still gets a free donor sweep. When the instance answers /api/health, come back and mark this request live.';
-    box.appendChild(after);
     return box;
   }
 
-  lead.textContent =
-    `This request has an unrecognised kind (${String(row.kind)}), so there is no provisioning path to name. ` +
-    'That is news — the schema constrains kind to books or games.';
-  return box;
-}
-
-/** An accepted row keeps its runbook, so the owner can find it again after a
- *  reload rather than only in the moment they pressed Accept. */
-function catalogRunbook(row) {
-  const box = document.createElement('div');
-  const head = document.createElement('p');
-  head.className = 'perm-warn cat-note';
-  head.textContent = 'Accepted, and nothing has been built. This person has been told yes.';
-  box.append(head, catalogNextStep(row));
+  lead.textContent = 'Unknown catalog type. Tell Claude.';
   return box;
 }
 
@@ -4473,24 +4181,20 @@ function catalogMarkLiveControls(row) {
   const instance = document.createElement('input');
   instance.type = 'text';
   instance.className = 'ctl-input';
-  instance.placeholder = 'wrangler env actually created, e.g. third';
+  instance.placeholder = 'Instance name';
   instance.autocomplete = 'off';
 
   const host = document.createElement('input');
   host.type = 'text';
   host.className = 'ctl-input';
-  host.placeholder = `real hostname, e.g. ${catalogHost(row.desired_subdomain)}`;
+  host.placeholder = 'Web address';
   host.autocomplete = 'off';
 
   const mark = confirmBtn('Mark live', '', async () => {
     const env = instance.value.trim();
     const hostname = host.value.trim();
     if (!env || !hostname) {
-      setStatus(
-        'Marking a request live records the REAL instance and the REAL hostname — both are required, because this ' +
-        'row is what the estate reads to answer “who owns which catalog”.',
-        'warn',
-      );
+      setStatus('Instance and address are both required.', 'warn');
       (env ? host : instance).focus();
       return;
     }
@@ -4505,10 +4209,7 @@ function catalogMarkLiveControls(row) {
         body: JSON.stringify({ provisioned_instance: env, provisioned_host: hostname, owner_key_set: true }),
       },
       {
-        forbidden:
-          'Marking a catalog live is a devops-only action — it records what was actually built. You are signed in ' +
-          'and you may accept requests; this one step needs the devops flag, which an existing devops holder can ' +
-          'give from this page.',
+        forbidden: 'Needs the devops role. Ask a devops member.',
       },
     );
     if (!data) return;
@@ -4524,24 +4225,12 @@ function catalogQueueFooter() {
   const wrap = document.createElement('div');
   wrap.className = 'spend-footer';
 
-  const note = document.createElement('p');
-  note.className = 'role-tree-note';
-  // 🔴 THE SENTENCE THIS PANEL EXISTS TO SAY, in the same place and for the
-  // same reason the verse queue says its own.
-  note.textContent =
-    'Accepting records a decision — it does not create the catalog. A catalog exists when a wrangler env block, a ' +
-    'D1, a bucket, a hostname and a deploy exist: about ten steps across three consoles, two of which have no CLI ' +
-    'at all. Until you run them the requester sees “being set up”, which is the truth, and this row stays accepted ' +
-    'rather than live.';
-  wrap.appendChild(note);
-
   const links = document.createElement('p');
   links.className = 'role-tree-note';
-  links.append('Where members ask: the “+” on the ');
   const a = document.createElement('a');
   a.href = '/';
-  a.textContent = 'Books and Board games cards';
-  links.append(a, ' — shown only to members the estate has already approved, and only to those who own no catalog of that kind.');
+  a.textContent = 'Front door';
+  links.append(a);
   wrap.appendChild(links);
 
   return wrap;
@@ -4549,10 +4238,7 @@ function catalogQueueFooter() {
 
 /** The Audiobooks/Ebooks ladder — the rich one, straight from GET /site-roles/tree. */
 function audiobookLadder(row) {
-  const section = ladderSection(
-    row.label,
-    'One ladder over both shelves — the ebook shelf has none of its own, and downloading an ebook file is this ladder’s admin rung.',
-  );
+  const section = ladderSection(row.label);
 
   if (!roleTreeDir) {
     const p = document.createElement('p');
@@ -4564,7 +4250,7 @@ function audiobookLadder(row) {
   if (!roleTreeDir.ok) {
     const p = document.createElement('p');
     p.className = 'perm-warn';
-    p.textContent = `${roleTreeDir.why ?? 'not loaded'} — this ladder cannot be shown right now.`;
+    p.textContent = `Unavailable: ${roleTreeDir.why ?? 'not loaded'}`;
     section.appendChild(p);
     return section;
   }
@@ -4601,11 +4287,6 @@ function audiobookLadder(row) {
   }
   section.appendChild(table);
 
-  const note = document.createElement('p');
-  note.className = 'role-tree-note';
-  note.textContent =
-    'member/contributor are real and grantable here, but the audiobook site’s firestore.rules (a different, owner-gated repo) only enforces moderator/admin today — see "rules-enforced" above.';
-  section.appendChild(note);
   return section;
 }
 
@@ -4614,9 +4295,7 @@ function audiobookLadder(row) {
  *
  * ⚠️ Two columns, not four, and that is honesty rather than laziness: these
  * Workers answer their rung LIST, not per-rung capability metadata, so
- * "granted by" and "rules-enforced" would be guesses. The section note carries
- * the one fact that IS known for all of them — grants are strictly beneath the
- * caller's own rung, enforced there.
+ * "granted by" and "rules-enforced" would be guesses.
  */
 function appLadder(row) {
   const app = appFor(row);
@@ -4633,7 +4312,7 @@ function appLadder(row) {
   if (!dir.ok) {
     const p = document.createElement('p');
     p.className = 'perm-warn';
-    p.textContent = `${dir.why ?? 'not loaded'} — this site’s ladder cannot be shown right now.`;
+    p.textContent = `Unavailable: ${dir.why ?? 'not loaded'}`;
     section.appendChild(p);
     return section;
   }
@@ -4649,19 +4328,13 @@ function appLadder(row) {
     tr.appendChild(roleTd);
 
     const meaningTd = document.createElement('td');
-    const meaning = RUNG_MEANINGS[role];
-    meaningTd.textContent = meaning || 'no documented summary for this rung — this site answers its own vocabulary.';
-    if (!meaning) meaningTd.className = 'perm-note';
+    meaningTd.textContent = RUNG_MEANINGS[role] || '';
     tr.appendChild(meaningTd);
 
     tbody.appendChild(tr);
   }
   section.appendChild(table);
 
-  const note = document.createElement('p');
-  note.className = 'role-tree-note';
-  note.textContent = 'Listed in the order this site answers them; grants are strictly beneath your own rung, enforced there.';
-  section.appendChild(note);
   return section;
 }
 
@@ -4671,7 +4344,7 @@ function renderUsers(users) {
   if (!users.length) {
     usersEl.innerHTML = '';
     updateCountLine(0, 0);
-    setStatus('The directory is empty. Owner emails still work everywhere (the break-glass), and the seed script fills this list.');
+    setStatus('No members yet.');
     return;
   }
   syncControlsFromState(); // the app role vocab may have just arrived/changed — keep the bar honest
@@ -4698,9 +4371,7 @@ function renderSeedGaps(estateUsers) {
     if (!dir?.ok) continue;
     const extras = [...dir.byEmail.keys()].filter((e) => !known.has(e));
     if (extras.length) {
-      lines.push(
-        `${siteName(app.key)} also lists ${extras.join(', ')} — not in the estate directory (a seed gap; re-run the seed).`,
-      );
+      lines.push(`Only on ${siteName(app.key)}: ${extras.join(', ')}.`);
     }
   }
   gapsEl.textContent = lines.join(' ');
@@ -4881,7 +4552,7 @@ wireControls();
 syncControlsFromState(); // paint any persisted filter/sort choice into the controls before data even loads
 
 renderAuthState();
-setStatus('Sign in to see the member list. The page is API-gated — nothing loads without an approver token.');
+setStatus('Sign in to see members.');
 
 handleRedirectResult().then((err) => {
   if (err) setStatus(err, err.includes('authorised domain') ? 'owner' : 'warn');
